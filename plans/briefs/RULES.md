@@ -2,7 +2,7 @@
 
 You build one step of `plans/template.md` in this repo (`github.com/triargos/stack`). Read the plan and the decision files your brief names before writing anything.
 
-- This is product code, not a spike. Read `/Users/tim/.agents/skills/effect-ddd/SKILL.md` before writing Effect code, and write code a reader can follow: short functions, domain names, no comments that restate code.
+- This is product code, not a spike. Read the `effect-ddd` skill (`~/.agents/skills/effect-ddd/SKILL.md`) before writing Effect code, and write code a reader can follow: short functions, domain names, no comments that restate code.
 - Build only your step. Where the brief or plan leaves a design choice open (a public name, a module boundary, a data shape), take the simplest one and list it under "Decisions" in your result file. Do not ask; Tim reviews the list.
 - Read, don't recall. Stack Effect, Effect 4, `effect/ui`, Drizzle 1.0 rc and Alchemy 2 are newer than your training data. Take APIs from installed package source and docs. `spikes/` (git-ignored, on disk) holds working throwaway code for every decision file: copy from it, do not import from it.
 - Pin every dependency exactly.

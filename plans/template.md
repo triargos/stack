@@ -29,8 +29,8 @@ Nine spikes back this plan: `docs/decisions/0001`–`0009`. The stack and spike 
 - Lint: oxlint with [k-mistele/anti-slop](https://github.com/k-mistele/anti-slop) vendored into `tools/oxlint/anti-slop/` at one recorded commit (it is source to copy, not an npm package): its core, Effect, Fowler, landmines, ai-guard, enfect and `oxlint-plugin-effect` rules, and the `integrity` script. Not the Jev and diff rules (paid model calls). Plus our layer-boundary rules, and rules for `process.env` and `Effect.run*` if anti-slop does not already cover them.
 - `effect@4.2.1`, `HttpApi` with a health endpoint. The layer packages start empty.
 - Postgres 18 with `drizzle-orm@1.0.0-rc.6` on one shared `@effect/sql-pg` `PgClient` layer.
-- Dev: `pnpm dev` deploys an Alchemy stack (Postgres as `Docker.Container`, generated secrets, migrations, seed) and runs the app under `alchemy dev`, with no `.env`. Modelled on elternportal PR #1450 and #1451.
-- Ports pick their adapter by `APP_ENVIRONMENT` (`development` | `production`), as in elternportal PR #1448.
+- Dev: `pnpm dev` deploys an Alchemy stack (Postgres as `Docker.Container`, generated secrets, migrations, seed) and runs the app under `alchemy dev`, with no `.env`. Modelled on an existing internal dev stack.
+- Ports pick their adapter by `APP_ENVIRONMENT` (`development` | `production`).
 - `CurrentUser = { userId, email, name }` and the identity middleware seam. The adapter comes from the identity block chosen at create.
 - The `effect-ddd` skill and helpers vendored at one tag, `AGENTS.md`, README.
 
