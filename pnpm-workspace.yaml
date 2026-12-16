@@ -1,0 +1,4 @@
+packages: []
+minimumReleaseAgeExclude:
+  - stack-effect@0.30.0
+  - "@stack-effect/author@0.15.0"

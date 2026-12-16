@@ -1,0 +1,29 @@
+import * as Catalog from "@stack-effect/author"
+import { Effect } from "effect"
+import { ApplicationLayer } from "./targets/application/application.ts"
+import { ContractLayer } from "./targets/contract/contract.ts"
+import { DbLayer } from "./targets/db/db.ts"
+import { DomainLayer } from "./targets/domain/domain.ts"
+import { Package } from "./targets/package/package.ts"
+import { Server, ServerCore } from "./targets/server/server.ts"
+import { BaseApp, Workspace } from "./targets/workspace/workspace.ts"
+
+const definitions = [
+  Workspace,
+  BaseApp,
+  Package,
+  DomainLayer,
+  ApplicationLayer,
+  ContractLayer,
+  DbLayer,
+  Server,
+  ServerCore,
+]
+
+export default Catalog.define(
+  "stack",
+  {},
+  Effect.gen(function* () {
+    for (const definition of definitions) yield* definition
+  }),
+).pipe(Effect.provide(Catalog.BuildRoot.layer(".")))

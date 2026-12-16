@@ -1,0 +1,15 @@
+{
+  "name": "{{stack:projectName}}",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.9.1",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "start": "pnpm --filter ./apps/server start",
+    "typecheck": "pnpm -r --stream --if-present typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
