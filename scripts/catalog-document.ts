@@ -8,7 +8,7 @@ export const catalogDocumentPath = fileURLToPath(new URL("../dist/catalog.json",
 
 export class CatalogFileNotCreateOnlyError extends Schema.TaggedError<CatalogFileNotCreateOnlyError>()(
   "CatalogFileNotCreateOnlyError",
-  { paths: Schema.Array(Schema.String) },
+  { message: Schema.String },
 ) {}
 
 type Definition = CatalogDocument["targets"][number] | CatalogDocument["modules"][number]
@@ -25,7 +25,9 @@ export const buildCatalogDocument = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const { document, json } = yield* buildEntry(entry)
   const paths = [...document.targets, ...document.modules].flatMap(fileContributionsNotCreateOnly)
-  if (paths.length > 0) return yield* new CatalogFileNotCreateOnlyError({ paths })
+  if (paths.length > 0) {
+    return yield* new CatalogFileNotCreateOnlyError({ message: `not createOnly: ${paths.join(", ")}` })
+  }
   yield* fs.makeDirectory(fileURLToPath(new URL("../dist", import.meta.url)), { recursive: true })
   yield* fs.writeFileString(catalogDocumentPath, json)
   return document

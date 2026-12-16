@@ -12,8 +12,5 @@ export const ApplicationLayer = Catalog.module("application-layer", {
   on: [ApplicationPackage],
   supportedRuntimes: ["node"],
   dependencies: [Catalog.requiresModule(DomainLayer, { on: DomainPackage })],
-  contributions: [
-    copyTemplates("targets/application"),
-    Catalog.packageJson().workspace("@repo/domain"),
-  ],
+  contributions: [copyTemplates("targets/application"), Catalog.packageJson().workspace("@repo/domain")],
 })
