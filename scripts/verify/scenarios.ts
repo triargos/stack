@@ -18,16 +18,20 @@ const layerDependencies = [
   workspaceDependencies("apps/server", ["@repo/domain", "@repo/application", "@repo/contract", "@repo/db"]),
 ]
 
+const baseApp = [
+  ...layerDependencies,
+  install,
+  typecheck(basePackages),
+  serverAnswers("/health", { status: "ok" }),
+]
+
 export const scenarios: ReadonlyArray<Scenario> = [
+  { name: "base", create: ["--target", "server/"], adds: [], checks: baseApp },
   {
-    name: "base",
+    // Every `add` re-plans the whole base (0008); with createOnly files the app must stay as it was.
+    name: "add-again",
     create: ["--target", "server/"],
-    adds: [],
-    checks: [
-      ...layerDependencies,
-      install,
-      typecheck(basePackages),
-      serverAnswers("/health", { status: "ok" }),
-    ],
+    adds: [["--target", "server/"]],
+    checks: baseApp,
   },
 ]
