@@ -1,61 +1,103 @@
-# Internal app template: stack and spikes
+# Effect stack: a Stack Effect catalog of blocks
 
 ## Context
 
-A template repo for internal full-stack apps (handoff of Dec 9). This plan fixes the stack and covers the first slice only: the spikes that prove it. Scaffold, example app and deploy get their own plans after the checkpoint.
+The goal changed from one template repo to a stack you install and extend: `create` gives a running full-stack Effect app, `add <block>` adds a capability (web UI, live data, auth, email, MCP, workflows). Apps are written by agents and semi-technical people, so every step must run from flags and leave a workspace that installs, type-checks and starts with `pnpm dev`.
 
-## Stack
+Nine spikes back this plan: `docs/decisions/0001`–`0009`. The stack and spike plan this file replaced is in git history (`937e6e2`).
 
-| Layer | Pin | Note |
+## Shape
+
+- This repo is a **standalone Stack Effect catalog** (`stack-effect@0.30.0`, `@stack-effect/author@0.15.0`). It does not load the official catalog. Rejected: extending official (about 5 of ~90 modules fit, its modules would appear in our `add` menu, target names clash, it changes weekly); a shadcn registry (cannot edit existing files).
+- The generated app is a pnpm monorepo, one package per layer:
+
+| Target | Holds | May import |
 |---|---|---|
-| Runtime | Node 26, pnpm 12.9, single package | |
-| Core | `effect@4.2.1` | cluster and workflow unused |
-| API | `effect/http-api` | one endpoint per use case |
-| UI | `effect/ui`, `effect/ui/html`, `effect/ui/kit` | inside `effect`; no snapshot |
-| Live data | `@rowcast/core@0.0.1-beta.0` | HttpApi + SSE, `effect-ui` adapter |
-| Persistence | Postgres 18, `drizzle-orm@1.0.0-rc.6` on `@effect/sql-pg` | `drizzle-orm/effect-postgres` |
-| Architecture | `effect-ddd` skill + `aggregate`, `check-rules`, `match-tag` | vendored at one tag |
-| Identity | Authentik; token verified with `effect/jose` | proxy header and bearer |
-| MCP | `effect/ai` `McpServer` | bearer token from Authentik |
-| Tooling | TS 7.0.2, `effect-tsgo tsrs`, oxlint + `tsrslint`, oxfmt, vitest | rowcast's setup |
-| Deploy | one image, Traefik, GitHub Actions | |
+| `packages/domain` | aggregates, states, rules, events | nothing |
+| `packages/application` | use cases, ports, policies, later workflows | domain |
+| `packages/contract` | `HttpApi` groups, row schemas for live data | domain |
+| `packages/db` | Drizzle schema, repositories, views, migrations | domain, application |
+| `apps/server` | handlers, identity middleware, wiring | all packages |
+| `apps/web` (block) | `effect/ui` app | contract |
+| `apps/runner` (block, later) | workflow engine | application, db |
+
+- Prerequisites for an app author: node, pnpm, git, docker. Alchemy manages everything else.
+
+## Base (what `create` always gives)
+
+- Workspace: Node 26, pnpm 12.9.1, TS 7 with `effect-tsgo tsrs`, oxfmt, vitest. Every dependency pinned exactly.
+- Lint: oxlint with [k-mistele/anti-slop](https://github.com/k-mistele/anti-slop) vendored into `tools/oxlint/anti-slop/` at one recorded commit (it is source to copy, not an npm package): its core, Effect, Fowler, landmines, ai-guard, enfect and `oxlint-plugin-effect` rules, and the `integrity` script. Not the Jev and diff rules (paid model calls). Plus our layer-boundary rules, and rules for `process.env` and `Effect.run*` if anti-slop does not already cover them.
+- `effect@4.2.1`, `HttpApi` with a health endpoint. The layer packages start empty.
+- Postgres 18 with `drizzle-orm@1.0.0-rc.6` on one shared `@effect/sql-pg` `PgClient` layer.
+- Dev: `pnpm dev` deploys an Alchemy stack (Postgres as `Docker.Container`, generated secrets, migrations, seed) and runs the app under `alchemy dev`, with no `.env`. Modelled on elternportal PR #1450 and #1451.
+- Ports pick their adapter by `APP_ENVIRONMENT` (`development` | `production`), as in elternportal PR #1448.
+- `CurrentUser = { userId, email, name }` and the identity middleware seam. The adapter comes from the identity block chosen at create.
+- The `effect-ddd` skill and helpers vendored at one tag, `AGENTS.md`, README.
+
+## Blocks
+
+| Block | Adds | Needs | Proof |
+|---|---|---|---|
+| `identity-dev` | fixed fake user; refuses to start in production | | |
+| `identity-better-auth` | Better Auth on the app's `PgClient` via `better-auth-effect@1.0.2`; magic link, GitHub; 12 stock tables in `public`; login and consent pages | `email` | 0007, 0009 |
+| `identity-authentik` | verifies the forwarded or bearer token; register script | Authentik deploy | 0005 |
+| `example` | one aggregate through every layer: `Note { id, text, createdBy, createdAt }`, one command (create; rule: text not empty), one list query, tests | | |
+| `email` | `EmailService` port (`sendEmail`); Resend in production, file outbox in development | | 0007 |
+| `web` | `apps/web` on `effect/ui`, served by the server | | 0002 |
+| `live` | rowcast in its own `rowcast` schema, HttpApi + SSE, `effect-ui` adapter | `web` | 0001, 0003 |
+| `mcp` | `/mcp` with `effect/ai` `McpServer`, same `CurrentUser` | an identity block | 0006, 0007 |
+| `workflows` | `apps/runner`, `Workflow`/`Activity` in `application` | deferred | none |
+| `deploy` | Dockerfile, Compose with Traefik, GitHub Actions | deferred | 0005 |
+
+Blocks are wiring only. A block's demo (a page in `web`, a live list in `live`, a tool in `mcp`) is a separate small module that requires `example`. The verify script always adds `example`. Each block ships a skill page saying how to use it.
 
 ## Decisions
 
-- Layout follows the skill: `src/<module>/{domain,application,view,infrastructure,http}`, `src/lib`, `src/shared`. Rejected: the handoff's layer-first folders.
-- Identity is the user only: `CurrentUser = { userId, email, name }`. No permission port, roles or organization scope in the template; the local skill says how an app adds them.
-- One contract for every caller: the app verifies a token signed by the identity provider. Rejected: trusting plain proxy headers; Better Auth inside each app.
-- Authentik for the reference deploy. Cost: no resource indicators, so MCP token audience binding is weaker than with Keycloak.
-- Example app: requests board; only the submitter closes a request; one fixed-key audience until rowcast has `Audience.Public`.
-- Drizzle repository and view pages go upstream into `effect-ddd`. The template's local skill holds only rowcast wiring, `effect/ui` conventions and the deploy contract.
-- Skill and helpers are committed at one recorded tag; `check` fails when they differ from it.
+- Identity is chosen at `create` and fixed. Switching provider later is agent work, described in a skill page. Reason: Stack Effect stores no record of installed blocks and has no `remove`, so a stub cannot be swapped out (0008). Rejected: a dev stub that a block replaces.
+- Identity is the user only. No roles, organizations or permission port; a skill page says how an app adds them.
+- Better Auth uses `better-auth-effect` (one maintainer). Fallback if it goes stale: Better Auth's own `pg` pool, proven in 0007; only the block's wiring changes.
+- Postgres only. Rejected: SQLite, PGlite as runtime.
+- rowcast tables live in the schema `rowcast` (built on branch `table-schema` of sync-engine, not yet verified here).
+- Workflows on Effect cluster matter but come after base, web and auth. `packages/application` exists from the start so they fit without a move.
 - No effect-machine in this version.
-- Postgres only. Rejected: SQLite (second dialect for every repository, no rowcast storage); PGlite as an embedded option.
-- Later, after the template: a small generator that switches adapters at the ports only (identity, roles, MCP, deploy preset). The core stays locked. Until then identity and roles stay strictly behind their ports, and Traefik lives only in the reference Compose file.
+
+## What the catalog must do (from 0008)
+
+- Mark every target and block file `createOnly`; otherwise a later `add` overwrites hand edits and earlier block wiring. Cost: catalog updates never reach existing apps.
+- Hang the base off `workspace.requiredModules` and a `base-app` module, because `init` takes no target.
+- Name a pulled-in target's required modules in the dependent module; they do not attach on their own.
+- Layer packages use the `package` kind so they get `@repo/<name>`.
+- Serve the catalog from a stable https URL; it is saved in each app's `stack.effect.json`.
+- `add` needs `--trust` to run install and finalize scripts.
+- No `remove` or `update` exists. Removing a block is agent work.
+
+## Open
+
+1. Identity without a capability: with the `identity` capability unpinned, `init` and every later `add` fail as ambiguous unless the provider is restated. My plan: no capability; the three identity blocks are plain modules, the README gives one `create` command per provider, and the server fails to type-check without one.
+2. Is `web` part of the default `create` command? My plan: yes, the documented commands include it; it stays a block.
+4. The catalog's https URL. The repo is `github.com/triargos/stack` (not created yet).
+5. anti-slop pins `oxlint@1.96.0`, `tsrs@7.1.0-beta.tsrs8` and `@effect/tsgo@0.74.4`; our spikes ran on TypeScript 7.0.2. Step 2 settles one set of pins and whether all its rules pass on our base code.
+6. Where workflows run (in the server, one runner, or a cluster), when that block starts.
 
 ## Steps
 
-Each spike is throwaway code in `spikes/<name>/` and one result file in `docs/decisions/`.
+Each step ends with the catalog's verify script green: from an empty directory it runs `create` and every `add` sequence we support, then install, typecheck, lint and tests in the generated app (the script from `spikes/catalog` grown up).
 
-Each spike runs as its own Opus agent in a Rex block, so you can watch and step in:
-`rex run --label <name> --cwd spikes/<name> --keep-open -- pi --model anthropic/claude-opus-5-5 @BRIEF.md`.
-I write each `BRIEF.md` (claim to prove, pins, stop rule, result file), start the blocks, follow them with `rex capture` and `rex wait`, and check each result myself before the checkpoint. The `rex` CLI covers this; rex-sdk is not needed yet.
-
-- Wave 1, in parallel: 1, 2, 4, 5. Each has its own folder, Compose project and ports.
-- Wave 2: 3 (after 1 and 2), 6 (after 5, on its Authentik).
-
-- [x] 1 `drizzle-rowcast-transaction`: a Drizzle write and `AppSync.publish` commit and roll back together on one `PgClient`; rowcast's `sync_*` reads still work with Drizzle's raw date type parsers.
-- [x] 2 `effect-ui`: one component, one route, one query; `@effect/ui-devtools` MCP server reachable from the local agent.
-- [x] 3 `rowcast-end-to-end`: one view, the fixed-key audience, one optimistic action over HttpApi + SSE with the `effect-ui` adapter; two browser tabs.
-- [x] 4 `typecheck-speed`: cold and incremental time with `effect-tsgo tsrs`.
-- [x] 5 `authentik-identity`: Traefik forward auth through Authentik; the app verifies the forwarded token against Authentik's keys and decodes `CurrentUser`; two apps with different login options.
-- [x] 6 `mcp-auth`: an `McpServer` endpoint with one tool; an MCP client signs in through Authentik and calls it as the same `CurrentUser`.
-- [ ] Checkpoint: report results.
-
-Stop rules: 1 fails → Effect SQL in repositories. 2 fails → React with effect-atom. 5 fails → oauth2-proxy with plain headers. 6 fails → MCP leaves this version; identity stays bearer-capable. Stop and report on any of them; no patching around.
+- [ ] 1 Catalog repo: author setup, hosting, the verify script, CI.
+- [ ] 2 Base workspace and tooling; the two custom lint rules.
+- [ ] 3 Base app: layer packages, server, Drizzle; the `example` block and its tests.
+- [ ] 4 Alchemy dev stack: `pnpm dev`, `pnpm dev db ...`.
+- [ ] 5 `identity-dev`, `email`, `identity-better-auth`.
+- [ ] 6 `web`.
+- [ ] 7 `live`, after the rowcast `table-schema` build is verified and spikes 1 and 3 rerun against it.
+- [ ] 8 `mcp`.
+- [ ] 9 `identity-authentik` and `deploy`.
+- [ ] 10 Skill pages, `AGENTS.md`, README; Drizzle pages upstream in `effect-ddd`.
+- [ ] 11 Cold test: a fresh agent builds a small app from the README alone.
+- [ ] Later: `workflows`, after its own spike.
 
 ## Verification
 
-- Each spike has one test or script that shows its claim, named in its decision file.
-- Spike 1 and 3 run against a real Postgres 18 in Docker.
-- Spike 3, 5 and 6 are checked in a browser or with a real MCP client, not only in process.
+- The verify script per step, as above.
+- Steps 4 to 9 also run the generated app: `pnpm dev`, then a browser or MCP client test against it.
+- Step 11 is the acceptance test.
