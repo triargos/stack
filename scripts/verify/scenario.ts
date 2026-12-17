@@ -35,7 +35,8 @@ export interface Scenario {
   readonly checks: ReadonlyArray<Check>
 }
 
-const lastLines = (output: string) => output.trimEnd().split("\n").slice(-25).join("\n")
+/** The end of a command's output, for a FAIL line. */
+export const lastLines = (output: string) => output.trimEnd().split("\n").slice(-25).join("\n")
 
 export const exitedZero = (label: string, result: CommandResult) =>
   result.exitCode === 0

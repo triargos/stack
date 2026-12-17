@@ -4,10 +4,17 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "effect-tsgo tsrs -b",
+    "typecheck:tsc": "tsc -b",
+    "test": "vitest run"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.1",
     "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.1",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

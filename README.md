@@ -4,12 +4,15 @@ A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `st
 
 ## Use
 
-The catalog is not hosted yet. `pnpm verify` serves it on a loopback port; until it has an https URL, an app created from it records that port in `stack.effect.json`.
+The catalog is served from GitHub Pages at `https://triargos.github.io/stack/catalog.json` (`.github/workflows/pages.yml` publishes it on every push to `main`).
 
 ```sh
-stack-effect create my-app --yes --package-manager pnpm --typescript 7 --catalog stack=<url>/catalog.json --target server/
-cd my-app && pnpm install && pnpm typecheck && pnpm start   # GET /health -> {"status":"ok"}
+pnpm dlx stack-effect@0.30.0 create my-app --yes --package-manager pnpm --typescript 7 \
+  --catalog stack=https://triargos.github.io/stack/catalog.json --target server/
+cd my-app && pnpm install && pnpm check && pnpm test && pnpm start   # GET /health -> {"status":"ok"}
 ```
+
+The app's `pnpm check` runs `lint` (oxlint with the vendored anti-slop rules and `tools/oxlint/boundaries`), `format:check` (oxfmt) and `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm test` runs vitest in every package. `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
 
 ## Build and verify
 
@@ -31,10 +34,11 @@ catalog/catalog.ts              the entry: registers every definition
 catalog/templates.ts            copyTemplates / copyTemplate, always createOnly
 catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
+catalog/targets/workspace/{gitignore,oxlintrc.json}  copied as dotfiles; outside templates/ so they do not act on this repo
 scripts/build.ts                pnpm build
 scripts/verify.ts               pnpm verify
 scripts/verify/scenarios.ts     the scenarios, as data
-scripts/verify/checks.ts        the checks scenarios use
+scripts/verify/checks.ts        the checks scenarios use, among them `rejects`: a file that must fail one rule
 ```
 
 ## Add a block

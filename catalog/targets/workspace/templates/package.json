@@ -3,11 +3,23 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "effect-tsgo patch --typescript",
     "start": "pnpm --filter ./apps/server start",
-    "typecheck": "pnpm -r --stream --if-present typecheck"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck",
+    "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
+    "typecheck:tsc": "pnpm -r --no-bail --stream --if-present typecheck:tsc",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "pnpm -r --no-bail --stream --if-present test",
+    "integrity": "node tools/oxlint/anti-slop/integrity/run.ts"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.74.4",
     "@types/node": "26.6.11",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tsrs": "7.1.0-beta.tsrs8",
     "typescript": "7.0.2"
   },
   "engines": {

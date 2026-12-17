@@ -3,6 +3,7 @@ import { Api } from "@repo/contract"
 import { Config, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- NodeHttpServer takes the node:http server factory; it has no layer that builds one.
 import { createServer } from "node:http"
 import { HealthController } from "./health-controller.ts"
 
