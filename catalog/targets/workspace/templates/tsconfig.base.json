@@ -181,14 +181,7 @@
           "unsafeEffectTypeAssertion": "error",
           "unstableApiUsage": "error",
           "yieldInCallArgument": "error"
-        },
-        "overrides": [
-          {
-            // An entrypoint hands node:http's createServer to NodeHttpServer.
-            "include": ["**/src/main.ts"],
-            "options": { "diagnosticSeverity": { "nodeBuiltinImport": "off" } }
-          }
-        ]
+        }
       }
     ]
   }

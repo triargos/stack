@@ -53,8 +53,23 @@ const violations: ReadonlyArray<Violation> = [
     script: "lint",
     // No file may run an Effect: entrypoints use NodeRuntime.runMain, tests use it.effect.
     file: "apps/server/test/violation.ts",
-    source: 'import { Effect } from "effect"\n\nexport const answer = Effect.runSync(Effect.succeed(42))\n',
+    source: ['import { Effect } from "effect"', "", "export const run = Effect.runPromiseWith", ""].join(
+      "\n",
+    ),
     rules: ["boundaries(no-effect-run)"],
+  },
+  {
+    script: "lint",
+    // Only apps/*/src/main.ts starts the program.
+    file: "apps/server/src/violation.ts",
+    source: [
+      'import { NodeRuntime } from "@effect/platform-node"',
+      'import { Effect } from "effect"',
+      "",
+      "Effect.void.pipe(NodeRuntime.runMain)",
+      "",
+    ].join("\n"),
+    rules: ["boundaries(no-run-main)"],
   },
   {
     script: "lint",

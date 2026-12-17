@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "error"
   },
   "ignorePatterns": [".agents/**", ".claude/**", ".pi/**", "tools/oxlint/**"],
   "jsPlugins": [
@@ -17,7 +17,7 @@
   ],
   "rules": {
     "oxc/no-accumulating-spread": "error",
-    "complexity": ["warn", { "max": 15 }],
+    "complexity": ["error", { "max": 15 }],
     "typescript/no-non-null-assertion": "error",
     "eqeqeq": "error",
     "curly": "error",
@@ -122,18 +122,18 @@
     "enfect/no-cause-in-http-response": "error",
     "enfect/no-effect-ignore-then-as": "error",
     "enfect/avoid-expect-in-if": "error",
-    "enfect/yield-in-for-loop": "warn",
+    "enfect/yield-in-for-loop": "error",
     "enfect/prefer-duration-constructors": "error",
     "enfect/avoid-mutable-state": "error",
     "enfect/prefer-option-over-null": "error",
 
-    "anti-slop-martinfowler/global-data": "warn",
-    "anti-slop-martinfowler/long-function": "warn",
-    "anti-slop-martinfowler/long-parameter-list": "warn",
-    "anti-slop-martinfowler/loops": "warn",
-    "anti-slop-martinfowler/mutable-data": "warn",
-    "anti-slop-martinfowler/mysterious-name": "warn",
-    "anti-slop-martinfowler/repeated-switches": "warn",
+    "anti-slop-martinfowler/global-data": "error",
+    "anti-slop-martinfowler/long-function": "error",
+    "anti-slop-martinfowler/long-parameter-list": "error",
+    "anti-slop-martinfowler/loops": "error",
+    "anti-slop-martinfowler/mutable-data": "error",
+    "anti-slop-martinfowler/mysterious-name": "error",
+    "anti-slop-martinfowler/repeated-switches": "error",
 
     "no-restricted-imports": [
       "error",
@@ -147,7 +147,8 @@
       }
     ],
     "boundaries/no-process-env": "error",
-    "boundaries/no-effect-run": "error"
+    "boundaries/no-effect-run": "error",
+    "boundaries/no-run-main": "error"
   },
   "overrides": [
     {
@@ -156,19 +157,9 @@
       "rules": { "unicorn/require-module-specifiers": "off" }
     },
     {
-      // Tests throw inside Effect generators and fan out fixtures on purpose.
-      "files": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**"],
-      "rules": {
-        "complexity": "off",
-        "typescript/no-explicit-any": "off",
-        "typescript/no-unsafe-argument": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-member-access": "off",
-        "anti-slop-effect/throw-in-effect-gen": "off",
-        "effect/noUnboundedConcurrency": "off",
-        "enfect/effect-promise-vs-trypromise": "off",
-        "enfect/avoid-option-getorthrow": "off"
-      }
+      // The entrypoint is the one place that starts the program.
+      "files": ["apps/*/src/main.ts"],
+      "rules": { "boundaries/no-run-main": "off" }
     },
     {
       // Drizzle lives in the db package only.

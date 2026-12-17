@@ -3,14 +3,8 @@ import type { ESTree } from "@oxlint/plugins"
 
 // These rules only detect a use. Where it is allowed is set by `overrides` in .oxlintrc.json.
 
-const runFunctions = new Set([
-  "runPromise",
-  "runPromiseExit",
-  "runSync",
-  "runSyncExit",
-  "runFork",
-  "runCallback",
-])
+/** Every runner Effect exports: runPromise, runSync, runFork, runCallback, and their Exit and With forms. */
+const isRunFunction = (name: string): boolean => /^run[A-Z]/.test(name)
 
 const importedName = (specifier: ESTree.ImportSpecifier): string =>
   specifier.imported.type === "Identifier" ? specifier.imported.name : specifier.imported.value
@@ -31,9 +25,9 @@ const propertyName = (node: ESTree.MemberExpression): string | undefined => {
 const noEffectRun = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Run Effects only in entrypoints (apps/*/src/main.ts) and tests." },
+    docs: { description: "No file runs an Effect by hand." },
     messages: {
-      run: "Don't call Effect.{{name}} here: return the Effect, and run it in an entrypoint (apps/*/src/main.ts) or a test.",
+      run: "Don't call Effect.{{name}}: return the Effect. The entrypoint runs the program with NodeRuntime.runMain, and tests use it.effect.",
     },
   },
   createOnce(context) {
@@ -73,15 +67,40 @@ const noEffectRun = defineRule({
             effectModuleNames.add(specifier.local.name)
           }
 
-          if (source === "effect/Effect" && runFunctions.has(name)) {
+          if (source === "effect/Effect" && isRunFunction(name)) {
             context.report({ node: specifier, messageId: "run", data: { name } })
           }
         }
       },
       MemberExpression(node) {
         const name = propertyName(node)
-        if (name !== undefined && runFunctions.has(name) && isEffectModule(node.object)) {
+        if (name !== undefined && isRunFunction(name) && isEffectModule(node.object)) {
           context.report({ node, messageId: "run", data: { name } })
+        }
+      },
+    }
+  },
+})
+
+/** `NodeRuntime.runMain(...)`, `.pipe(NodeRuntime.runMain)` and `import { runMain } from "@effect/platform-node/NodeRuntime"`. */
+const noRunMain = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Only an entrypoint (apps/*/src/main.ts) starts the program." },
+    messages: {
+      runMain: "Don't call runMain here: only an entrypoint (apps/*/src/main.ts) starts the program.",
+    },
+  },
+  createOnce(context) {
+    return {
+      ImportSpecifier(node) {
+        if (importedName(node) === "runMain") {
+          context.report({ node, messageId: "runMain" })
+        }
+      },
+      MemberExpression(node) {
+        if (propertyName(node) === "runMain") {
+          context.report({ node, messageId: "runMain" })
         }
       },
     }
@@ -129,5 +148,5 @@ const noProcessEnv = defineRule({
 
 export default eslintCompatPlugin({
   meta: { name: "boundaries" },
-  rules: { "no-effect-run": noEffectRun, "no-process-env": noProcessEnv },
+  rules: { "no-effect-run": noEffectRun, "no-run-main": noRunMain, "no-process-env": noProcessEnv },
 })

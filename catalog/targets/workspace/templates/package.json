@@ -8,7 +8,7 @@
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
     "typecheck:tsc": "pnpm -r --no-bail --stream --if-present typecheck:tsc",
-    "lint": "oxlint --type-aware",
+    "lint": "oxlint --type-aware --deny-warnings",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "pnpm -r --no-bail --stream --if-present test",
