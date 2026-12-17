@@ -13,7 +13,7 @@ import { add, type Scenario } from "./scenario.ts"
 
 const basePackages = [
   "packages/domain",
-  "packages/application",
+  "packages/modules",
   "packages/contract",
   "packages/db",
   "apps/server",
@@ -22,10 +22,10 @@ const basePackages = [
 /** Each base package and the workspace packages it may import, from the plan's target table. */
 const layerDependencies = [
   workspaceDependencies("packages/domain", []),
-  workspaceDependencies("packages/application", ["@repo/domain", "@repo/db"]),
+  workspaceDependencies("packages/modules", ["@repo/domain", "@repo/contract", "@repo/db"]),
   workspaceDependencies("packages/contract", ["@repo/domain"]),
   workspaceDependencies("packages/db", []),
-  workspaceDependencies("apps/server", ["@repo/domain", "@repo/application", "@repo/contract", "@repo/db"]),
+  workspaceDependencies("apps/server", ["@repo/domain", "@repo/modules", "@repo/contract", "@repo/db"]),
 ]
 
 /** One violation per rule family, so a family that stops loading fails verify. */

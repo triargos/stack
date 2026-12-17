@@ -1,5 +1,5 @@
 import * as Catalog from "@stack-effect/author"
-import { ApplicationPackage } from "../../targets/application/application.ts"
+import { ModulesPackage } from "../../targets/modules/modules.ts"
 import { ContractPackage } from "../../targets/contract/contract.ts"
 import { DbPackage } from "../../targets/db/db.ts"
 import { DomainPackage } from "../../targets/domain/domain.ts"
@@ -8,7 +8,7 @@ import { copyTemplates } from "../../templates.ts"
 
 const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
 
-/** The block brings the first tests to domain and application. */
+/** The block brings the first tests to domain and modules. */
 const vitest = [
   Catalog.packageJson().script("test", "vitest run"),
   Catalog.packageJson().devDependency("@effect/vitest", "4.2.1"),
@@ -29,14 +29,14 @@ const ExampleDomain = Catalog.module("example-domain", {
   ],
 })
 
-const ExampleApplication = Catalog.module("example-application", {
-  title: "Example: application",
+const ExampleModules = Catalog.module("example-modules", {
+  title: "Example: modules",
   description: "The createNote use case, the NoteViews port, and their Drizzle adapters",
   visibility: "internal",
-  on: [ApplicationPackage],
+  on: [ModulesPackage],
   supportedRuntimes: ["node"],
   contributions: [
-    copyTemplates("blocks/example/application"),
+    copyTemplates("blocks/example/modules"),
     exportFile("./create-note-service", "./src/note/application/create-note-service.ts"),
     exportFile("./note-views", "./src/note/view/note-views.ts"),
     exportFile("./drizzle-note-views", "./src/note/infrastructure/drizzle-note-views.ts"),
@@ -78,7 +78,7 @@ export const Example = Catalog.module("example", {
   supportedRuntimes: ["node"],
   dependencies: [
     Catalog.requiresModule(ExampleDomain, { on: DomainPackage }),
-    Catalog.requiresModule(ExampleApplication, { on: ApplicationPackage }),
+    Catalog.requiresModule(ExampleModules, { on: ModulesPackage }),
     Catalog.requiresModule(ExampleContract, { on: ContractPackage }),
     Catalog.requiresModule(ExampleDb, { on: DbPackage }),
   ],
@@ -92,4 +92,4 @@ export const Example = Catalog.module("example", {
   ],
 })
 
-export const exampleDefinitions = [ExampleDomain, ExampleApplication, ExampleContract, ExampleDb, Example]
+export const exampleDefinitions = [ExampleDomain, ExampleModules, ExampleContract, ExampleDb, Example]

@@ -7,7 +7,7 @@ import { TestClock } from "effect/testing"
 import { CreateNoteService } from "../src/note/application/create-note-service.ts"
 
 class InsertedNotes extends Context.Service<InsertedNotes, Ref.Ref<ReadonlyArray<InsertNoteInput>>>()(
-  "@repo/application/test/create-note-service.test/InsertedNotes",
+  "@repo/modules/test/create-note-service.test/InsertedNotes",
 ) {}
 
 /** The repository port as a fake that records each insert, so the use case runs without a database. */

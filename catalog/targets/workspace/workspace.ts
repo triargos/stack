@@ -24,7 +24,7 @@ export const Workspace = Catalog.target({
 /** A pulled-in target does not attach its own required modules, so name `server-core` here. */
 export const BaseApp = Catalog.module("base-app", {
   title: "Base app",
-  description: "The server on the domain, application, contract and db packages",
+  description: "The server on the domain, modules, contract and db packages",
   visibility: "internal",
   on: [Workspace],
   supportedRuntimes: ["node"],

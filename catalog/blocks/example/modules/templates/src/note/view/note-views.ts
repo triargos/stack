@@ -9,4 +9,4 @@ export class NoteViews extends Context.Service<
     /** Every note, newest first. */
     readonly listNotes: Effect.Effect<ReadonlyArray<Note>>
   }
->()("@repo/application/note/view/note-views/NoteViews") {}
+>()("@repo/modules/note/view/note-views/NoteViews") {}

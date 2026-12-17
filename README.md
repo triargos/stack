@@ -20,11 +20,11 @@ The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` a
 | ---------------------- | -------------------------------------------------------------------------------------------------- | ---------- |
 | `packages/domain`      | per module: aggregate, rules, errors, the repository port                                          | nothing    |
 | `packages/db`          | the `Db` service, tables, migrations, the migrate entrypoint                                       | nothing    |
-| `packages/application` | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters) | domain, db |
+| `packages/modules` | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters) | domain, db |
 | `packages/contract`    | `Api`, its groups and HTTP errors, `CurrentUser` and `IdentityMiddleware`                          | domain     |
 | `apps/server`          | controllers and the wiring                                                                         | all        |
 
-Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/application/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
+Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 
 `--target server/:example` (or `stack-effect add --yes --target server/:example` in an existing app) adds the `example` block: one `Note` aggregate through every layer, with `POST /notes` (answers the note, read back) and `GET /notes`, a test of the use case on `layerNoDeps` with a fake repository, and a test of the Drizzle adapters against a migrated `DATABASE_URL`. Copy it for the next aggregate. The block's server edits print imports with semicolons, so run `pnpm format` after it (stack-effect lists it as a skipped script).
 
@@ -34,7 +34,7 @@ The app has one `PgClient` (`@effect/sql-pg`), built by `Db.layer` in `packages/
 
 - `pnpm db:generate`: drizzle-kit writes a migration to `packages/db/drizzle/` from the `src/*-table.ts` files.
 - `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`.
-- `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/application`). That test inserts notes with fresh ids and leaves them.
+- `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/modules`). That test inserts notes with fresh ids and leaves them.
 
 Requests act for a `CurrentUser { userId, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. In development the server wires `DevIdentity`, a fixed user; an identity block replaces that one line in `apps/server/src/main.ts`.
 

@@ -141,7 +141,7 @@
         "patterns": [
           {
             "group": ["drizzle-orm", "drizzle-orm/*", "@repo/db", "@repo/db/*"],
-            "message": "Drizzle and the db package belong in packages/db and the adapters under packages/application/src/<module>/infrastructure: put the query behind a repository or view port."
+            "message": "Drizzle and the db package belong in packages/db and the adapters under packages/modules/src/<module>/infrastructure: put the query behind a repository or view port."
           }
         ]
       }
@@ -158,12 +158,12 @@
     },
     {
       // An adapter implements a port that another file declares, so the port cannot own the adapter's constructor.
-      "files": ["packages/application/src/**/infrastructure/**"],
+      "files": ["packages/modules/src/**/infrastructure/**"],
       "rules": { "anti-slop-effect/require-service-make-layer": "off" }
     },
     {
       // Drizzle and the db package: the db package itself and the adapters that query it.
-      "files": ["packages/db/**", "packages/application/src/**/infrastructure/**"],
+      "files": ["packages/db/**", "packages/modules/src/**/infrastructure/**"],
       "rules": { "no-restricted-imports": "off" }
     },
     {

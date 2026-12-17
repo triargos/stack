@@ -13,15 +13,15 @@ Nine spikes back this plan: `docs/decisions/0001`–`0009`. The stack and spike 
 
 | Target | Holds | May import |
 |---|---|---|
-| `packages/domain` | per module: aggregate, rules, errors, the repository port | nothing |
+| `packages/domain` | per module: aggregate, rules, errors, the repository port. Pure. | nothing |
 | `packages/db` | the `Db` service, table definitions, migrations | nothing |
-| `packages/application` | per module, the skill's folders: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters); later workflows | domain, db |
-| `packages/contract` | `HttpApi` groups, `CurrentUser`, row schemas for live data | domain |
-| `apps/server` | controllers, identity middleware, wiring | all packages |
+| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, the identity middleware with `CurrentUser`; no server-only code, so the web app builds its client from it alone. Later row schemas for live data | domain |
+| `packages/modules` | per module, the skill's folders: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters); later workflows | domain, contract, db |
+| `apps/server` | controllers, error mapping, identity adapter, wiring | all packages |
 | `apps/web` (block) | `effect/ui` app | contract |
-| `apps/runner` (block, later) | workflow engine | application |
+| `apps/runner` (block, later) | workflow engine | modules |
 
-Adapters live in `packages/application` because a use case's `layer` names its default adapter and the adapter implements a port: across two packages that is a cycle. Imports are subpaths (`@repo/domain/note`); no barrel files.
+Adapters live in `packages/modules` because a use case's `layer` names its default adapter and the adapter implements a port: across two packages that is a cycle. Imports are subpaths (`@repo/domain/note`); no barrel files.
 
 - Prerequisites for an app author: node, pnpm, git, docker. Alchemy manages everything else.
 
@@ -48,7 +48,7 @@ Adapters live in `packages/application` because a use case's `layer` names its d
 | `web` | `apps/web` on `effect/ui`, served by the server | | 0002 |
 | `live` | rowcast in its own `rowcast` schema, HttpApi + SSE, `effect-ui` adapter | `web` | 0001, 0003 |
 | `mcp` | `/mcp` with `effect/ai` `McpServer`, same `CurrentUser` | an identity block | 0006, 0007 |
-| `workflows` | `apps/runner`, `Workflow`/`Activity` in `application` | deferred | none |
+| `workflows` | `apps/runner`, `Workflow`/`Activity` in `modules` | deferred | none |
 | `deploy` | Dockerfile, Compose with Traefik, GitHub Actions | deferred | 0005 |
 
 Blocks are wiring only. A block's demo (a page in `web`, a live list in `live`, a tool in `mcp`) is a separate small module that requires `example`. The verify script always adds `example`. Each block ships a skill page saying how to use it.
@@ -60,7 +60,7 @@ Blocks are wiring only. A block's demo (a page in `web`, a live list in `live`, 
 - Better Auth uses `better-auth-effect` (one maintainer). Fallback if it goes stale: Better Auth's own `pg` pool, proven in 0007; only the block's wiring changes.
 - Postgres only. Rejected: SQLite, PGlite as runtime.
 - rowcast tables live in the schema `rowcast` (built on branch `table-schema` of sync-engine, not yet verified here).
-- Workflows on Effect cluster matter but come after base, web and auth. `packages/application` exists from the start so they fit without a move.
+- Workflows on Effect cluster matter but come after base, web and auth. `packages/modules` exists from the start so they fit without a move.
 - No effect-machine in this version.
 
 ## What the catalog must do (from 0008)

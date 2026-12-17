@@ -15,13 +15,13 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | `packages/domain`      | per module: aggregate, rules, errors, and the repository port (`<module>/<module>-repository.ts`)                                        | nothing    |
 | `packages/db`          | the `Db` service, table definitions (`src/<module>-table.ts`), migrations, the migrate entrypoint                                        | nothing    |
-| `packages/application` | per module, the skill's folders: `application/` (use cases), `view/` (views port and view schemas), `infrastructure/` (Drizzle adapters) | domain, db |
+| `packages/modules` | per module, the skill's folders: `application/` (use cases), `view/` (views port and view schemas), `infrastructure/` (Drizzle adapters) | domain, db |
 | `packages/contract`    | the skill's `http/` API side: `<module>-api.ts`, `<module>-http-errors.ts`, and `Api`                                                    | domain     |
 | `apps/server`          | the skill's `http/` controllers (`<module>/<module>-controller.ts`) and the wiring in `src/main.ts`                                      | all        |
 
-Only `packages/db` and `packages/application/src/<module>/infrastructure/` may import `drizzle-orm` or `@repo/db/*`; lint enforces it.
+Only `packages/db` and `packages/modules/src/<module>/infrastructure/` may import `drizzle-orm` or `@repo/db/*`; lint enforces it.
 
-Persistence is Drizzle where the skill's pages show Prisma. When the `example` block is installed, `packages/application/src/note/infrastructure/drizzle-note-repository.ts` and `drizzle-note-views.ts` are the reference adapters, and the `note` module is the reference slice.
+Persistence is Drizzle where the skill's pages show Prisma. When the `example` block is installed, `packages/modules/src/note/infrastructure/drizzle-note-repository.ts` and `drizzle-note-views.ts` are the reference adapters, and the `note` module is the reference slice.
 
 ## Imports
 

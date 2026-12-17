@@ -11,7 +11,7 @@ export class CreateNoteService extends Context.Service<
   {
     createNote(request: CreateNoteRequest): Effect.Effect<NoteId, NoteTextInvalidError>
   }
->()("@repo/application/note/application/create-note-service/CreateNoteService", {
+>()("@repo/modules/note/application/create-note-service/CreateNoteService", {
   make: Effect.gen(function* () {
     const noteRepository = yield* NoteRepository
     const secureRandom = yield* SecureRandom.SecureRandom

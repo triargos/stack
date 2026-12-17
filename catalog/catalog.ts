@@ -1,7 +1,7 @@
 import * as Catalog from "@stack-effect/author"
 import { Effect } from "effect"
 import { exampleDefinitions } from "./blocks/example/example.ts"
-import { ApplicationLayer } from "./targets/application/application.ts"
+import { ModulesLayer } from "./targets/modules/modules.ts"
 import { ContractLayer } from "./targets/contract/contract.ts"
 import { DbLayer } from "./targets/db/db.ts"
 import { DomainLayer } from "./targets/domain/domain.ts"
@@ -14,7 +14,7 @@ const definitions = [
   BaseApp,
   Package,
   DomainLayer,
-  ApplicationLayer,
+  ModulesLayer,
   ContractLayer,
   DbLayer,
   Server,
