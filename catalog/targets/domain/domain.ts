@@ -10,5 +10,5 @@ export const DomainLayer = Catalog.module("domain-layer", {
   visibility: "internal",
   on: [DomainPackage],
   supportedRuntimes: ["node"],
-  contributions: [copyTemplates("targets/domain")],
+  contributions: [copyTemplates("targets/domain"), Catalog.packageJson().dependency("effect", "4.2.1")],
 })

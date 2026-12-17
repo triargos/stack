@@ -22,7 +22,7 @@ const definitions = [
 
 export default Catalog.define(
   "stack",
-  {},
+  { finalizeScripts: "allow" },
   Effect.gen(function* () {
     for (const definition of definitions) yield* definition
   }),

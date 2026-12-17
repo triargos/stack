@@ -29,4 +29,12 @@ export const BaseApp = Catalog.module("base-app", {
   on: [Workspace],
   supportedRuntimes: ["node"],
   dependencies: [Catalog.requiresModule(ServerCore, { on: Server.named("") })],
+  // Every add re-plans the base, so this runs (or, without --trust, is listed) after each one.
+  scripts: [
+    {
+      label: "Format the workspace: structured edits write imports with semicolons",
+      command: "pnpm format",
+      phase: "post-finalize",
+    },
+  ],
 })

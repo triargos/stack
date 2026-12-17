@@ -152,14 +152,19 @@
   },
   "overrides": [
     {
-      // An empty layer package is still a module: domain, application and db start as `export {}`.
-      "files": ["packages/*/src/index.ts"],
+      // An empty layer package is still a module: the base gives application nothing yet, so it starts as `export {}`.
+      "files": ["packages/application/src/index.ts"],
       "rules": { "unicorn/require-module-specifiers": "off" }
     },
     {
-      // The entrypoint is the one place that starts the program.
-      "files": ["apps/*/src/main.ts"],
+      // Entrypoints are the only places that start a program.
+      "files": ["apps/*/src/main.ts", "packages/db/src/migrate.ts"],
       "rules": { "boundaries/no-run-main": "off" }
+    },
+    {
+      // The db package holds adapters: each provides a port that packages/application declares, so the port cannot own the constructor.
+      "files": ["packages/db/src/**"],
+      "rules": { "anti-slop-effect/require-service-make-layer": "off" }
     },
     {
       // Drizzle lives in the db package only.
