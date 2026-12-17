@@ -1,9 +1,10 @@
-import { CreateNoteService, NoteViews } from "@repo/application/note"
-import { Api, CurrentUser } from "@repo/contract"
-import { NoteTextInvalidHttpError } from "@repo/contract/note"
-import { DrizzleNoteRepository, DrizzleNoteViews } from "@repo/db/note"
+import { CreateNoteService } from "@repo/application/create-note-service"
+import { DrizzleNoteViews } from "@repo/application/drizzle-note-views"
+import { NoteViews } from "@repo/application/note-views"
+import { Api } from "@repo/contract/api"
+import { CurrentUser } from "@repo/contract/identity"
+import { noteHttpErrorFromNoteError } from "@repo/contract/note-http-errors"
 import { Effect, Layer } from "effect"
-import { SecureRandom } from "effect/crypto"
 import { HttpApiBuilder } from "effect/http-api"
 
 const NoteControllerNoDeps = HttpApiBuilder.group(
@@ -14,23 +15,21 @@ const NoteControllerNoDeps = HttpApiBuilder.group(
     const noteViews = yield* NoteViews
 
     return handlers.handleAll({
-      createNote: ({ payload }) =>
-        Effect.gen(function* () {
-          const currentUser = yield* CurrentUser
+      createNote: Effect.fn("NoteController.createNote")(function* ({ payload }) {
+        const currentUser = yield* CurrentUser
 
-          const id = yield* createNoteService.createNote({
-            text: payload.text,
-            createdBy: currentUser.userId,
-          })
+        const noteId = yield* createNoteService.createNote({
+          text: payload.text,
+          createdBy: currentUser.userId,
+        })
 
-          return { id }
-        }).pipe(Effect.catchTag("NoteTextInvalidError", () => NoteTextInvalidHttpError.make({}))),
+        return yield* noteViews.getNoteById({ noteId })
+      }, Effect.mapError(noteHttpErrorFromNoteError)),
       listNotes: () => noteViews.listNotes,
     })
   }),
 )
 
 export const NoteController = NoteControllerNoDeps.pipe(
-  Layer.provide(CreateNoteService.layer),
-  Layer.provide([DrizzleNoteRepository, DrizzleNoteViews, SecureRandom.layerWebCrypto]),
+  Layer.provide([CreateNoteService.layer, DrizzleNoteViews.layer]),
 )

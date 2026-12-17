@@ -208,25 +208,21 @@ export const serverAnswers = (path: string, expectedBody: unknown): Check => ({
     }).pipe(Effect.scoped),
 })
 
-const CreatedNote = Schema.Struct({ id: Schema.String })
-
-const ListedNotes = Schema.Array(
-  Schema.Struct({
-    id: Schema.String,
-    text: Schema.String,
-    createdBy: Schema.String,
-    createdAt: Schema.String,
-  }),
-)
+const NoteBody = Schema.Struct({
+  noteId: Schema.String,
+  text: Schema.String,
+  createdBy: Schema.String,
+  createdAt: Schema.String,
+})
 
 const decode =
   <S extends Schema.Top & { readonly DecodingServices: never }>(schema: S) =>
   (body: unknown) =>
     Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failWith))
 
-/** Starts the app, creates a note with `POST /notes`, and passes when `GET /notes` lists it as the dev user's. */
+/** Starts the app and passes when `POST /notes` answers the dev user's new note and `GET /notes` lists it unchanged. */
 export const notesRoundTrip: Check = {
-  name: "pnpm start, then POST /notes creates a note and GET /notes lists it",
+  name: "pnpm start, then POST /notes answers the new note and GET /notes lists it",
   run: (app) =>
     Effect.gen(function* () {
       const server = yield* startServer(app)
@@ -237,17 +233,17 @@ export const notesRoundTrip: Check = {
         HttpClient.execute,
         Effect.mapError(failWith),
         Effect.flatMap((response) => jsonWithStatus(response, 201)),
-        Effect.flatMap(decode(CreatedNote)),
+        Effect.flatMap(decode(NoteBody)),
       )
       const notes = yield* HttpClient.get(server.url("/notes")).pipe(
         Effect.mapError(failWith),
         Effect.flatMap((response) => jsonWithStatus(response, 200)),
-        Effect.flatMap(decode(ListedNotes)),
+        Effect.flatMap(decode(Schema.Array(NoteBody))),
       )
-      const listed = notes.find((note) => note.id === created.id)
-      if (listed?.text !== text || listed.createdBy !== "dev-user") {
+      const listed = notes.find((note) => note.noteId === created.noteId)
+      if (created.text !== text || created.createdBy !== "dev-user" || !isDeepStrictEqual(listed, created)) {
         return yield* new CheckFailedError({
-          detail: `created ${created.id}, listed ${JSON.stringify(notes)}`,
+          detail: `created ${JSON.stringify(created)}, listed ${JSON.stringify(notes)}`,
         })
       }
     }).pipe(Effect.scoped),
