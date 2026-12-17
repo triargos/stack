@@ -1,5 +1,6 @@
 import * as Catalog from "@stack-effect/author"
 import { Effect } from "effect"
+import { exampleDefinitions } from "./blocks/example/example.ts"
 import { ApplicationLayer } from "./targets/application/application.ts"
 import { ContractLayer } from "./targets/contract/contract.ts"
 import { DbLayer } from "./targets/db/db.ts"
@@ -18,6 +19,7 @@ const definitions = [
   DbLayer,
   Server,
   ServerCore,
+  ...exampleDefinitions,
 ]
 
 export default Catalog.define(
