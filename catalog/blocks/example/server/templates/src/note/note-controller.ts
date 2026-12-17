@@ -3,9 +3,16 @@ import { DrizzleNoteViews } from "@repo/modules/drizzle-note-views"
 import { NoteViews } from "@repo/modules/note-views"
 import { Api } from "@repo/contract/api"
 import { CurrentUser } from "@repo/contract/identity"
-import { noteHttpErrorFromNoteError } from "@repo/contract/note-http-errors"
-import { Effect, Layer } from "effect"
+import { NoteNotFoundHttpError, NoteTextInvalidHttpError } from "@repo/contract/note-http-errors"
+import type { NoteError } from "@repo/domain/note"
+import { Effect, Layer, Match } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
+
+const noteHttpErrorFromNoteError = (error: NoteError) =>
+  Match.valueTags(error, {
+    NoteTextInvalidError: () => NoteTextInvalidHttpError.make({}),
+    NoteNotFoundError: () => NoteNotFoundHttpError.make({}),
+  })
 
 const NoteControllerNoDeps = HttpApiBuilder.group(
   Api,

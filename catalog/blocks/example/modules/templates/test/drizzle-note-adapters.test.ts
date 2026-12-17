@@ -1,4 +1,5 @@
 import { assert, layer } from "@effect/vitest"
+import { NoteView } from "@repo/contract/note-view"
 import { Note, NoteId, NoteNotFoundError, NoteRepository, NoteText } from "@repo/domain/note"
 import { UserId } from "@repo/domain/user"
 import { Array, DateTime, Effect, Layer } from "effect"
@@ -19,27 +20,25 @@ const freshNoteId = SecureRandom.SecureRandom.use((secureRandom) => secureRandom
 )
 
 layer(TestLayer)("DrizzleNoteRepository and DrizzleNoteViews", (it) => {
-  it.effect("read an inserted note back with every field as it was stored", () =>
+  it.effect("read an inserted note back as a NoteView with every field as it was stored", () =>
     Effect.gen(function* () {
       const noteRepository = yield* NoteRepository
       const noteViews = yield* NoteViews
       const noteId = yield* freshNoteId
 
-      const note = Note.make({
-        noteId,
-        text: NoteText.make("Buy milk"),
-        createdBy: UserId.make("alice"),
-        createdAt: DateTime.makeUnsafe("2026-03-01T10:00:00.123Z"),
-      })
+      const alice = UserId.make("alice")
+      const createdAt = DateTime.makeUnsafe("2026-03-01T10:00:00.123Z")
+      const note = Note.make({ noteId, text: NoteText.make("Buy milk"), createdBy: alice, createdAt })
 
       yield* noteRepository.insertNote({ after: note })
 
       const found = yield* noteViews.getNoteById({ noteId })
       const listed = yield* noteViews.listNotes
-      assert.deepStrictEqual(found, note)
+      const expected = NoteView.make({ noteId, text: "Buy milk", createdBy: alice, createdAt })
+      assert.deepStrictEqual(found, expected)
       assert.deepStrictEqual(
         Array.filter(listed, (listedNote) => listedNote.noteId === noteId),
-        [note],
+        [expected],
       )
     }),
   )

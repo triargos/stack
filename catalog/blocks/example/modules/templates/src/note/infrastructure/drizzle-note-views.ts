@@ -1,13 +1,14 @@
 import { Db } from "@repo/db/db"
 import { noteTable } from "@repo/db/note-table"
-import { Note, NoteNotFoundError } from "@repo/domain/note"
+import { NoteView } from "@repo/contract/note-view"
+import { NoteNotFoundError } from "@repo/domain/note"
 import { desc, eq } from "drizzle-orm"
 import { Array, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { NoteViews } from "../view/note-views.ts"
 
 type NoteRow = typeof noteTable.$inferSelect
 
-const noteFieldsFromRow = (row: NoteRow): typeof Note.Encoded => ({
+const noteViewFieldsFromRow = (row: NoteRow): typeof NoteView.Encoded => ({
   noteId: row.id,
   text: row.text,
   createdBy: row.createdBy,
@@ -15,7 +16,8 @@ const noteFieldsFromRow = (row: NoteRow): typeof Note.Encoded => ({
 })
 
 /** A row that does not decode is corrupt: it dies. */
-const noteFromRow = (row: NoteRow) => Schema.decodeEffect(Note)(noteFieldsFromRow(row)).pipe(Effect.orDie)
+const noteViewFromRow = (row: NoteRow) =>
+  Schema.decodeEffect(NoteView)(noteViewFieldsFromRow(row)).pipe(Effect.orDie)
 
 const make = Effect.gen(function* () {
   const db = yield* Db
@@ -26,7 +28,7 @@ const make = Effect.gen(function* () {
 
       return yield* Option.match(Array.head(rows), {
         onNone: () => NoteNotFoundError.make({ noteId }),
-        onSome: noteFromRow,
+        onSome: noteViewFromRow,
       })
     }),
     listNotes: Effect.gen(function* () {
@@ -36,7 +38,7 @@ const make = Effect.gen(function* () {
         .orderBy(desc(noteTable.createdAt), desc(noteTable.id))
         .pipe(Effect.orDie)
 
-      return yield* Effect.forEach(rows, noteFromRow, { concurrency: 1 })
+      return yield* Effect.forEach(rows, noteViewFromRow, { concurrency: 1 })
     }).pipe(Effect.withSpan("DrizzleNoteViews.listNotes")),
   })
 })

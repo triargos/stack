@@ -1,12 +1,13 @@
-import type { Note, NoteId, NoteNotFoundError } from "@repo/domain/note"
+import type { NoteView } from "@repo/contract/note-view"
+import type { NoteId, NoteNotFoundError } from "@repo/domain/note"
 import { Context, type Effect } from "effect"
 
-/** What clients read. The view is `Note` itself: the API shows every field it has, and `packages/contract` can only see domain types. */
+/** What clients read: `NoteView`, straight from storage. */
 export class NoteViews extends Context.Service<
   NoteViews,
   {
-    getNoteById(input: { readonly noteId: NoteId }): Effect.Effect<Note, NoteNotFoundError>
+    getNoteById(input: { readonly noteId: NoteId }): Effect.Effect<NoteView, NoteNotFoundError>
     /** Every note, newest first. */
-    readonly listNotes: Effect.Effect<ReadonlyArray<Note>>
+    readonly listNotes: Effect.Effect<ReadonlyArray<NoteView>>
   }
 >()("@repo/modules/note/view/note-views/NoteViews") {}

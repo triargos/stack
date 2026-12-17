@@ -55,6 +55,7 @@ const ExampleContract = Catalog.module("example-contract", {
   contributions: [
     copyTemplates("blocks/example/contract"),
     exportFile("./note-http-errors", "./src/note/note-http-errors.ts"),
+    exportFile("./note-view", "./src/note/note-view.ts"),
     Catalog.typescript(Catalog.targetPath("src/api.ts"), {
       from: "./note/note-api.ts",
       named: ["NoteApi"],

@@ -1,5 +1,4 @@
-import type { NoteError } from "@repo/domain/note"
-import { Effect, Match, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 export class NoteTextInvalidHttpError extends Schema.TaggedError<
   NoteTextInvalidHttpError,
@@ -22,9 +21,3 @@ export class NoteNotFoundHttpError extends Schema.TaggedError<
   { message: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("This note doesn't exist."))) },
   { httpApiStatus: 404 },
 ) {}
-
-export const noteHttpErrorFromNoteError = (error: NoteError) =>
-  Match.valueTags(error, {
-    NoteTextInvalidError: () => NoteTextInvalidHttpError.make({}),
-    NoteNotFoundError: () => NoteNotFoundHttpError.make({}),
-  })
