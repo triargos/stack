@@ -16,13 +16,13 @@ pnpm db:migrate && pnpm test && pnpm start   # GET /health -> {"status":"ok"}
 
 The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
 
-| Package                | Holds                                                                                              | Imports    |
-| ---------------------- | -------------------------------------------------------------------------------------------------- | ---------- |
-| `packages/domain`      | per module: aggregate, rules, errors, the repository port                                          | nothing    |
-| `packages/db`          | the `Db` service, tables, migrations, the migrate entrypoint                                       | nothing    |
-| `packages/modules` | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters) | domain, db |
-| `packages/contract`    | `Api`, its groups and HTTP errors, `CurrentUser` and `IdentityMiddleware`                          | domain     |
-| `apps/server`          | controllers and the wiring                                                                         | all        |
+| Package             | Holds                                                                                                                                                      | Imports              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing              |
+| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing              |
+| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain               |
+| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db |
+| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | all                  |
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 

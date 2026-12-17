@@ -11,13 +11,13 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Where the skill's folders live here
 
-| Package                | Holds                                                                                                                                    | Imports    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `packages/domain`      | per module: aggregate, rules, errors, and the repository port (`<module>/<module>-repository.ts`)                                        | nothing    |
-| `packages/db`          | the `Db` service, table definitions (`src/<module>-table.ts`), migrations, the migrate entrypoint                                        | nothing    |
-| `packages/modules` | per module, the skill's folders: `application/` (use cases), `view/` (views port and view schemas), `infrastructure/` (Drizzle adapters) | domain, db |
-| `packages/contract`    | the skill's `http/` API side: `<module>-api.ts`, `<module>-http-errors.ts`, and `Api`                                                    | domain     |
-| `apps/server`          | the skill's `http/` controllers (`<module>/<module>-controller.ts`) and the wiring in `src/main.ts`                                      | all        |
+| Package             | Holds                                                                                                                                                                                                                                                                                                            | Imports              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `packages/domain`   | per module: aggregate, rules, errors, and the repository port (`<module>/<module>-repository.ts`). Pure.                                                                                                                                                                                                         | nothing              |
+| `packages/db`       | the `Db` service, table definitions (`src/<module>-table.ts`), migrations, the migrate entrypoint                                                                                                                                                                                                                | nothing              |
+| `packages/contract` | everything a client sees, the skill's `http/` API side: `<module>-api.ts` (endpoints, payloads), `<module>-http-errors.ts`, the view schemas (`<module>-view.ts`), `Api`, and the identity middleware with `CurrentUser`. The web app builds its client from this package alone, so it holds no server-only code | domain               |
+| `packages/modules`  | per module, the skill's folders: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                                                                                                                                                          | domain, contract, db |
+| `apps/server`       | the skill's `http/` controllers with their error mapping (`<module>/<module>-controller.ts`), the identity adapter, and the wiring in `src/main.ts`                                                                                                                                                              | all                  |
 
 Only `packages/db` and `packages/modules/src/<module>/infrastructure/` may import `drizzle-orm` or `@repo/db/*`; lint enforces it.
 
