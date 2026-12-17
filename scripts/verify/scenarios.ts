@@ -2,6 +2,8 @@ import {
   commandSucceeds,
   install,
   integrityRejects,
+  lintHookFormats,
+  lintHookRejects,
   notesRoundTrip,
   rejects,
   serverAnswers,
@@ -26,6 +28,16 @@ const layerDependencies = [
   workspaceDependencies("packages/db", []),
   workspaceDependencies("apps/server", ["@repo/domain", "@repo/modules", "@repo/contract", "@repo/db"]),
 ]
+
+const floatingEffect = [
+  'import { Effect } from "effect"',
+  "",
+  "export const program = Effect.gen(function* () {",
+  '  Effect.log("lost")',
+  "  yield* Effect.void",
+  "})",
+  "",
+].join("\n")
 
 const violations: ReadonlyArray<Violation> = [
   {
@@ -90,15 +102,7 @@ const violations: ReadonlyArray<Violation> = [
   {
     script: "typecheck",
     file: "apps/server/src/violation.ts",
-    source: [
-      'import { Effect } from "effect"',
-      "",
-      "export const program = Effect.gen(function* () {",
-      '  Effect.log("lost")',
-      "  yield* Effect.void",
-      "})",
-      "",
-    ].join("\n"),
+    source: floatingEffect,
     rules: ["effect(floatingEffect)"],
   },
 ]
@@ -123,6 +127,16 @@ const baseApp = [
     source:
       'import { expect, it } from "@effect/vitest"\n\nit.only("adds", () => {\n  expect(1 + 1).toBe(2)\n})\n',
     finding: "ai-guard/integrity-test-focused",
+  }),
+  lintHookFormats({
+    file: "apps/server/src/misformatted.ts",
+    source: "export const   sum = (a: number, b: number) => a+b;\n",
+    formatted: "export const sum = (a: number, b: number) => a + b\n",
+  }),
+  lintHookRejects({
+    file: "apps/server/src/violation.ts",
+    source: floatingEffect,
+    rule: "effecttsgo(floating-effect)",
   }),
 ]
 
