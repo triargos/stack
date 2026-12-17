@@ -3,7 +3,7 @@ import { HttpClient } from "effect/http"
 import { createServer } from "node:net"
 import { isDeepStrictEqual } from "node:util"
 import { runCommand, startCommand } from "./command.ts"
-import { CheckFailedError, exitedZero, type Check } from "./scenario.ts"
+import { CheckFailedError, exitedZero, lastLines, type Check } from "./scenario.ts"
 
 /** Runs a command in the app root and passes when it exits 0. */
 export const commandSucceeds = (executable: string, args: ReadonlyArray<string>): Check => ({
@@ -65,7 +65,7 @@ export const rejects = (violation: Violation): Check => ({
       const reported = [...new Set(reportedRules(violation.script, result.output))].sort()
       if (result.exitCode === 0 || !isDeepStrictEqual(reported, [...violation.rules].sort())) {
         return yield* new CheckFailedError({
-          detail: `exited ${result.exitCode}, reported: ${reported.join(", ") || "nothing"}`,
+          detail: `exited ${result.exitCode}, reported: ${reported.join(", ") || "nothing"}\n${lastLines(result.output)}`,
         })
       }
     }).pipe(Effect.scoped),
