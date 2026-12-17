@@ -95,6 +95,7 @@ const baseApp = [
   install,
   typecheck(basePackages),
   commandSucceeds("pnpm", ["check"]),
+  commandSucceeds("pnpm", ["test"]),
   commandSucceeds("pnpm", ["typecheck:tsc"]),
   serverAnswers("/health", { status: "ok" }),
   ...violations.map(rejects),

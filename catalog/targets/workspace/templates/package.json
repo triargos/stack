@@ -5,7 +5,7 @@
   "scripts": {
     "prepare": "effect-tsgo patch --typescript",
     "start": "pnpm --filter ./apps/server start",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
     "typecheck:tsc": "pnpm -r --no-bail --stream --if-present typecheck:tsc",
     "lint": "oxlint --type-aware",

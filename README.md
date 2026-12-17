@@ -9,10 +9,10 @@ The catalog is served from GitHub Pages at `https://triargos.github.io/stack/cat
 ```sh
 pnpm dlx stack-effect@0.30.0 create my-app --yes --package-manager pnpm --typescript 7 \
   --catalog stack=https://triargos.github.io/stack/catalog.json --target server/
-cd my-app && pnpm install && pnpm check && pnpm start   # GET /health -> {"status":"ok"}
+cd my-app && pnpm install && pnpm check && pnpm test && pnpm start   # GET /health -> {"status":"ok"}
 ```
 
-The app's `pnpm check` runs `lint` (oxlint with the vendored anti-slop rules and `tools/oxlint/boundaries`), `format:check` (oxfmt), `typecheck` (`effect-tsgo tsrs -b` in every package) and `test` (vitest). `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
+The app's `pnpm check` runs `lint` (oxlint with the vendored anti-slop rules and `tools/oxlint/boundaries`), `format:check` (oxfmt) and `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm test` runs vitest in every package. `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
 
 ## Build and verify
 
