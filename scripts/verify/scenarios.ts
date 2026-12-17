@@ -9,7 +9,7 @@ import {
   workspaceDependencies,
   type Violation,
 } from "./checks.ts"
-import type { Scenario } from "./scenario.ts"
+import { add, type Scenario } from "./scenario.ts"
 
 const basePackages = [
   "packages/domain",
@@ -111,9 +111,13 @@ const violations: ReadonlyArray<Violation> = [
 
 const migrate = commandSucceeds("pnpm", ["db:migrate"])
 
+// `pnpm install` runs the root `prepare`, which links `.claude/skills` to the vendored `.agents/skills`.
+const skillLinked = commandSucceeds("test", ["-f", ".claude/skills/effect-ddd/SKILL.md"])
+
 const baseApp = [
   ...layerDependencies,
   install,
+  skillLinked,
   typecheck(basePackages),
   commandSucceeds("pnpm", ["check"]),
   commandSucceeds("pnpm", ["test"]),
@@ -136,6 +140,7 @@ const baseApp = [
 const exampleApp = [
   ...layerDependencies,
   install,
+  skillLinked,
   commandSucceeds("pnpm", ["format"]),
   typecheck(basePackages),
   commandSucceeds("pnpm", ["check"]),
@@ -159,9 +164,10 @@ export const scenarios: ReadonlyArray<Scenario> = [
   },
   { name: "example", create: ["--target", "server/:example"], adds: [], checks: exampleApp },
   {
+    // As a user would: install the base app (which links .claude/skills), then add the block to it.
     name: "add-example",
     create: ["--target", "server/"],
-    adds: [["--target", "server/:example"]],
-    checks: exampleApp,
+    adds: [],
+    checks: [install, skillLinked, add(["--target", "server/:example"]), ...exampleApp],
   },
 ]

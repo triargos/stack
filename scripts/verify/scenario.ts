@@ -71,7 +71,7 @@ const create = (scenario: Scenario): Check => ({
     }),
 })
 
-const add = (flags: ReadonlyArray<string>): Check => ({
+export const add = (flags: ReadonlyArray<string>): Check => ({
   name: `stack-effect add ${flags.join(" ")}`,
   run: (app) =>
     runStackEffect(app.directory, ["add", "--yes", ...flags]).pipe(

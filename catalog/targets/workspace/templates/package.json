@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "effect-tsgo patch --typescript",
+    "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
     "start": "pnpm --filter ./apps/server start",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",

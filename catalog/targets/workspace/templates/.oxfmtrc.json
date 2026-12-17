@@ -4,5 +4,6 @@
   "printWidth": 110,
   // The Stack Effect CLI and pnpm write package.json; their key order is kept.
   "sortPackageJson": false,
-  "ignorePatterns": ["pnpm-lock.yaml", "tools/oxlint/anti-slop/**"]
+  // The vendored skill stays byte-for-byte as skills-lock.json hashed it.
+  "ignorePatterns": ["pnpm-lock.yaml", "tools/oxlint/anti-slop/**", ".agents/**", "skills-lock.json"]
 }

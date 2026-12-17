@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "effect-ddd": {
+      "commit": "6eac1ae44ca299934b3cd084762cf92f0f24419d",
+      "computedHash": "2a5d058cf2d209722d23464e0541d3c547a2ae3d0f9dace3b5f292383e96aa7b",
+      "skillPath": "skills/effect-ddd/SKILL.md",
+      "source": "timzolleis/effect-ddd",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
