@@ -3,6 +3,7 @@ import { Console, Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { buildCatalogDocument, catalogDocumentPath } from "./catalog-document.ts"
 import { serveCatalog } from "./verify/catalog-server.ts"
+import { Postgres } from "./verify/postgres.ts"
 import { runScenario } from "./verify/scenario.ts"
 import { scenarios } from "./verify/scenarios.ts"
 import { VerifyRun } from "./verify/verify-run.ts"
@@ -24,7 +25,12 @@ const verify = Effect.gen(function* () {
   yield* buildCatalogDocument
   const catalogUrl = yield* serveCatalog(catalogDocumentPath)
   const passed = yield* runScenarios.pipe(
-    Effect.provide(Layer.mergeAll(VerifyRun.layer(catalogUrl), FetchHttpClient.layer)),
+    Effect.provide(
+      Layer.mergeAll(
+        Postgres.layer.pipe(Layer.provideMerge(VerifyRun.layer(catalogUrl))),
+        FetchHttpClient.layer,
+      ),
+    ),
   )
   if (!passed) yield* Effect.sync(() => (process.exitCode = 1))
 }).pipe(Effect.scoped)

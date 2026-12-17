@@ -3,10 +3,13 @@ import type { HttpClient } from "effect/http"
 import type { PlatformError } from "effect/PlatformError"
 import type { ChildProcessSpawner } from "effect/process"
 import { runStackEffect, type CommandResult } from "./command.ts"
+import { Postgres } from "./postgres.ts"
 import { VerifyRun } from "./verify-run.ts"
 
 export interface GeneratedApp {
   readonly directory: string
+  /** Variables for commands that reach the app's database: `DATABASE_URL` */
+  readonly environment: Record<string, string>
 }
 
 export class CheckFailedError extends Schema.TaggedError<CheckFailedError>()("CheckFailedError", {
@@ -15,6 +18,7 @@ export class CheckFailedError extends Schema.TaggedError<CheckFailedError>()("Ch
 
 export type CheckServices =
   | VerifyRun
+  | Postgres
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
   | Path.Path
@@ -84,7 +88,13 @@ const report = (scenario: string, outcome: "PASS" | "FAIL" | "SKIP", check: stri
 export const runScenario = Effect.fn("runScenario")(function* (scenario: Scenario) {
   const run = yield* VerifyRun
   const path = yield* Path.Path
-  const app: GeneratedApp = { directory: path.join(run.directory, scenario.name) }
+  const postgres = yield* Postgres
+  // A database per scenario, named after it, so no app sees another's tables.
+  const databaseUrl = yield* postgres.createDatabase(scenario.name)
+  const app: GeneratedApp = {
+    directory: path.join(run.directory, scenario.name),
+    environment: { DATABASE_URL: databaseUrl },
+  }
   const steps: ReadonlyArray<Check> = [create(scenario), ...scenario.adds.map(add), ...scenario.checks]
   let failed = false
   for (const step of steps) {

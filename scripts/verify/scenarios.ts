@@ -2,6 +2,7 @@ import {
   commandSucceeds,
   install,
   integrityRejects,
+  notesRoundTrip,
   rejects,
   serverAnswers,
   typecheck,
@@ -82,7 +83,7 @@ const violations: ReadonlyArray<Violation> = [
     script: "lint",
     file: "packages/domain/src/violation.ts",
     source: 'export type { SQL } from "drizzle-orm"\n',
-    // The base app does not install drizzle-orm yet, so ai-guard reports the import as well.
+    // drizzle-orm is a dependency of packages/db only, so ai-guard reports the import as well.
     rules: ["eslint(no-restricted-imports)", "ai-guard(no-undeclared-import)"],
   },
   {
@@ -108,6 +109,8 @@ const violations: ReadonlyArray<Violation> = [
   },
 ]
 
+const migrate = commandSucceeds("pnpm", ["db:migrate"])
+
 const baseApp = [
   ...layerDependencies,
   install,
@@ -115,6 +118,7 @@ const baseApp = [
   commandSucceeds("pnpm", ["check"]),
   commandSucceeds("pnpm", ["test"]),
   commandSucceeds("pnpm", ["typecheck:tsc"]),
+  migrate,
   serverAnswers("/health", { status: "ok" }),
   ...violations.map(rejects),
   integrityRejects({
@@ -125,6 +129,25 @@ const baseApp = [
   }),
 ]
 
+/**
+ * The block's structured edits print imports with semicolons; the base's post-finalize `pnpm format`
+ * fixes them, and without `--trust` stack-effect lists it for the user to run, as here.
+ */
+const exampleApp = [
+  ...layerDependencies,
+  install,
+  commandSucceeds("pnpm", ["format"]),
+  typecheck(basePackages),
+  commandSucceeds("pnpm", ["check"]),
+  commandSucceeds("pnpm", ["typecheck:tsc"]),
+  migrate,
+  // Twice: a second migrate finds nothing to apply.
+  migrate,
+  commandSucceeds("pnpm", ["test"]),
+  serverAnswers("/health", { status: "ok" }),
+  notesRoundTrip,
+]
+
 export const scenarios: ReadonlyArray<Scenario> = [
   { name: "base", create: ["--target", "server/"], adds: [], checks: baseApp },
   {
@@ -133,5 +156,12 @@ export const scenarios: ReadonlyArray<Scenario> = [
     create: ["--target", "server/"],
     adds: [["--target", "server/"]],
     checks: baseApp,
+  },
+  { name: "example", create: ["--target", "server/:example"], adds: [], checks: exampleApp },
+  {
+    name: "add-example",
+    create: ["--target", "server/"],
+    adds: [["--target", "server/:example"]],
+    checks: exampleApp,
   },
 ]
