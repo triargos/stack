@@ -42,8 +42,14 @@ export interface Violation {
   readonly rules: ReadonlyArray<string>
 }
 
-const lintError = /^\S+:\d+:\d+: error (\S+\(\S+\)):/gm
+const lintError = /^\S+:\d+:\d+: .* \[Error\/(\S+\(\S+\))\]$/gm
 const typecheckError = /: error (TS\d+): .*?(effect\(\w+\))?$/gm
+
+/** oxlint picks its output format from the environment (annotations on GitHub Actions), so the check names one. */
+const scriptArguments = {
+  lint: ["lint", "--format", "unix"],
+  typecheck: ["typecheck"],
+} as const
 
 const reportedRules = (script: Violation["script"], output: string) =>
   script === "lint"
@@ -61,7 +67,7 @@ export const rejects = (violation: Violation): Check => ({
       yield* Effect.acquireRelease(fs.writeFileString(file, violation.source), () =>
         fs.remove(file).pipe(Effect.orDie),
       )
-      const result = yield* runCommand(app.directory, "pnpm", [violation.script])
+      const result = yield* runCommand(app.directory, "pnpm", scriptArguments[violation.script])
       const reported = [...new Set(reportedRules(violation.script, result.output))].sort()
       if (result.exitCode === 0 || !isDeepStrictEqual(reported, [...violation.rules].sort())) {
         return yield* new CheckFailedError({
