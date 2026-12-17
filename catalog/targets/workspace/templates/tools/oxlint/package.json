@@ -1,0 +1,19 @@
+{
+  "name": "@repo/oxlint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -b"
+  },
+  "devDependencies": {
+    "@enfect/oxlint": "0.10.1",
+    "@interfere/landmines": "0.1.0",
+    "@oxlint/plugins": "1.96.0",
+    "@typescript-eslint/parser": "8.73.0",
+    "effect": "4.2.1",
+    "eslint": "10.15.0",
+    "eslint-plugin-ai-guard": "1.4.8",
+    "oxlint-plugin-effect": "0.32.4",
+    "typescript": "6.0.3"
+  }
+}

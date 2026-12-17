@@ -1,22 +1,23 @@
 import * as Catalog from "@stack-effect/author"
 import { Server, ServerCore } from "../server/server.ts"
-import { copyTemplate } from "../../templates.ts"
+import { copyTemplate, copyTemplates } from "../../templates.ts"
 
-const template = (file: string) => `targets/workspace/templates/${file}`
-
-/** `init` and `create` always select the workspace, so the base app hangs off its required `base-app` module. */
+/**
+ * `init` and `create` always select the workspace, so the base app hangs off its required `base-app` module.
+ * `.gitignore` and `.oxlintrc.json` sit beside this file, not in `templates/`: there they would act on the
+ * catalog project itself.
+ */
 export const Workspace = Catalog.target({
   kind: "workspace",
   title: "Workspace",
-  description: "pnpm workspace on Node 26 and TypeScript 7",
+  description: "pnpm workspace on Node 26 and TypeScript 7, with typecheck, lint, format and test",
   visibility: "internal",
   supportedRuntimes: ["node"],
   requiredModules: ["base-app"],
   contributions: [
-    copyTemplate(template("package.json"), "package.json"),
-    copyTemplate(template("pnpm-workspace.yaml"), "pnpm-workspace.yaml"),
-    copyTemplate(template("tsconfig.base.json"), "tsconfig.base.json"),
-    copyTemplate(template("_gitignore"), ".gitignore"),
+    copyTemplates("targets/workspace"),
+    copyTemplate("targets/workspace/gitignore", ".gitignore"),
+    copyTemplate("targets/workspace/oxlintrc.json", ".oxlintrc.json"),
   ],
 })
 
