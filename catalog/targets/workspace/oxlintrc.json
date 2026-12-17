@@ -156,7 +156,7 @@
       "rules": { "unicorn/require-module-specifiers": "off" }
     },
     {
-      // Tests throw inside Effect generators, run Effects, and fan out fixtures on purpose.
+      // Tests throw inside Effect generators and fan out fixtures on purpose.
       "files": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**"],
       "rules": {
         "complexity": "off",
@@ -167,19 +167,8 @@
         "anti-slop-effect/throw-in-effect-gen": "off",
         "effect/noUnboundedConcurrency": "off",
         "enfect/effect-promise-vs-trypromise": "off",
-        "enfect/avoid-option-getorthrow": "off",
-        "boundaries/no-effect-run": "off"
+        "enfect/avoid-option-getorthrow": "off"
       }
-    },
-    {
-      // Entrypoints run Effects.
-      "files": ["apps/*/src/main.ts"],
-      "rules": { "boundaries/no-effect-run": "off" }
-    },
-    {
-      // Config files read the environment.
-      "files": ["**/src/config/**", "**/*.config.ts"],
-      "rules": { "boundaries/no-process-env": "off" }
     },
     {
       // Drizzle lives in the db package only.

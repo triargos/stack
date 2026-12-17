@@ -64,6 +64,7 @@ export const rejects = (violation: Violation): Check => ({
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const file = path.join(app.directory, violation.file)
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true })
       yield* Effect.acquireRelease(fs.writeFileString(file, violation.source), () =>
         fs.remove(file).pipe(Effect.orDie),
       )

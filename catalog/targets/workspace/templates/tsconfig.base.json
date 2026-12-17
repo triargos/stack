@@ -187,16 +187,6 @@
             // An entrypoint hands node:http's createServer to NodeHttpServer.
             "include": ["**/src/main.ts"],
             "options": { "diagnosticSeverity": { "nodeBuiltinImport": "off" } }
-          },
-          {
-            // Config files read the environment.
-            "include": ["**/src/config/**/*"],
-            "options": { "diagnosticSeverity": { "processEnv": "off", "processEnvInEffect": "off" } }
-          },
-          {
-            // Adapters may call fetch.
-            "include": ["**/infrastructure/**/*"],
-            "options": { "diagnosticSeverity": { "globalFetch": "off", "globalFetchInEffect": "off" } }
           }
         ]
       }

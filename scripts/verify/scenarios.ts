@@ -51,13 +51,15 @@ const violations: ReadonlyArray<Violation> = [
   },
   {
     script: "lint",
-    file: "apps/server/src/violation.ts",
+    // No file may run an Effect: entrypoints use NodeRuntime.runMain, tests use it.effect.
+    file: "apps/server/test/violation.ts",
     source: 'import { Effect } from "effect"\n\nexport const answer = Effect.runSync(Effect.succeed(42))\n',
     rules: ["boundaries(no-effect-run)"],
   },
   {
     script: "lint",
-    file: "apps/server/src/violation.ts",
+    // No file may read the environment: config goes through Effect's Config.
+    file: "apps/server/src/config/violation.ts",
     source: 'export const port = process.env["PORT"]\n',
     rules: ["boundaries(no-process-env)"],
   },
@@ -70,7 +72,8 @@ const violations: ReadonlyArray<Violation> = [
   },
   {
     script: "typecheck",
-    file: "apps/server/src/violation.ts",
+    // No file may call fetch: adapters use Effect's HttpClient.
+    file: "apps/server/src/infrastructure/violation.ts",
     source: 'export const load = () => fetch("https://example.com")\n',
     rules: ["effect(globalFetch)"],
   },
