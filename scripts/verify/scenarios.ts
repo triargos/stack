@@ -22,9 +22,9 @@ const basePackages = [
 /** Each base package and the workspace packages it may import, from the plan's target table. */
 const layerDependencies = [
   workspaceDependencies("packages/domain", []),
-  workspaceDependencies("packages/application", ["@repo/domain"]),
+  workspaceDependencies("packages/application", ["@repo/domain", "@repo/db"]),
   workspaceDependencies("packages/contract", ["@repo/domain"]),
-  workspaceDependencies("packages/db", ["@repo/domain", "@repo/application"]),
+  workspaceDependencies("packages/db", []),
   workspaceDependencies("apps/server", ["@repo/domain", "@repo/application", "@repo/contract", "@repo/db"]),
 ]
 

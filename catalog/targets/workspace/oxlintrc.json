@@ -140,8 +140,8 @@
       {
         "patterns": [
           {
-            "group": ["drizzle-orm", "drizzle-orm/*"],
-            "message": "drizzle-orm belongs in packages/db: put the query behind a repository or view port."
+            "group": ["drizzle-orm", "drizzle-orm/*", "@repo/db", "@repo/db/*"],
+            "message": "Drizzle and the db package belong in packages/db and the adapters under packages/application/src/<module>/infrastructure: put the query behind a repository or view port."
           }
         ]
       }
@@ -152,23 +152,18 @@
   },
   "overrides": [
     {
-      // An empty layer package is still a module: the base gives application nothing yet, so it starts as `export {}`.
-      "files": ["packages/application/src/index.ts"],
-      "rules": { "unicorn/require-module-specifiers": "off" }
-    },
-    {
       // Entrypoints are the only places that start a program.
       "files": ["apps/*/src/main.ts", "packages/db/src/migrate.ts"],
       "rules": { "boundaries/no-run-main": "off" }
     },
     {
-      // The db package holds adapters: each provides a port that packages/application declares, so the port cannot own the constructor.
-      "files": ["packages/db/src/**"],
+      // An adapter implements a port that another file declares, so the port cannot own the adapter's constructor.
+      "files": ["packages/application/src/**/infrastructure/**"],
       "rules": { "anti-slop-effect/require-service-make-layer": "off" }
     },
     {
-      // Drizzle lives in the db package only.
-      "files": ["packages/db/**"],
+      // Drizzle and the db package: the db package itself and the adapters that query it.
+      "files": ["packages/db/**", "packages/application/src/**/infrastructure/**"],
       "rules": { "no-restricted-imports": "off" }
     },
     {

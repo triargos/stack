@@ -2,9 +2,7 @@
   "name": "{{stack:packageName}}",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
+  "exports": {},
   "scripts": {
     "typecheck": "effect-tsgo tsrs -b",
     "typecheck:tsc": "tsc -b"

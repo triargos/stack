@@ -1,5 +1,5 @@
-import { UserId } from "@repo/domain"
-import { CurrentUser, IdentityMiddleware } from "@repo/contract"
+import { UserId } from "@repo/domain/user"
+import { CurrentUser, IdentityMiddleware } from "@repo/contract/identity"
 import { Effect, Layer } from "effect"
 
 const devUser = CurrentUser.of({

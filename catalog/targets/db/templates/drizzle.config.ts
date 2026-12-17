@@ -1,8 +1,8 @@
 import { defineConfig } from "drizzle-kit"
 
-// Every block adds its tables as `src/<module>/<module>-table.ts`.
+// Every block adds its table as `src/<module>-table.ts`.
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./src/**/*-table.ts",
+  schema: "./src/*-table.ts",
   out: "./drizzle",
 })

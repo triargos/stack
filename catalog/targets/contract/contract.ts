@@ -7,13 +7,16 @@ export const ContractPackage = Package.named("contract")
 
 export const ContractLayer = Catalog.module("contract-layer", {
   title: "Contract layer",
-  description: "HttpApi groups and row schemas. Imports domain.",
+  description: "The Api, its groups and HTTP errors, and the caller's identity. Imports domain.",
   visibility: "internal",
   on: [ContractPackage],
   supportedRuntimes: ["node"],
   dependencies: [Catalog.requiresModule(DomainLayer, { on: DomainPackage })],
   contributions: [
     copyTemplates("targets/contract"),
+    Catalog.packageJson().export("./api", "./src/api.ts"),
+    Catalog.packageJson().export("./health", "./src/health-api.ts"),
+    Catalog.packageJson().export("./identity", "./src/identity.ts"),
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().dependency("effect", "4.2.1"),
   ],

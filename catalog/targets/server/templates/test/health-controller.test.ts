@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
-import { HealthApi } from "@repo/contract"
+import { HealthApi } from "@repo/contract/health"
 import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiTest } from "effect/http-api"
 import { HealthController } from "../src/health-controller.ts"

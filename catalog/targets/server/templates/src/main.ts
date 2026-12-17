@@ -1,6 +1,5 @@
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
-import { Api } from "@repo/contract"
-import { Db } from "@repo/db"
+import { Api } from "@repo/contract/api"
 import { Config, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
@@ -11,11 +10,7 @@ import { DevIdentity } from "./identity/dev-identity.ts"
 
 const Controllers = Layer.mergeAll(HealthController)
 
-const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide(Controllers),
-  Layer.provide(DevIdentity),
-  Layer.provide(Db.layer),
-)
+const ApiRoutes = HttpApiBuilder.layer(Api).pipe(Layer.provide(Controllers), Layer.provide(DevIdentity))
 
 const HttpServer = HttpRouter.serve(ApiRoutes).pipe(
   Layer.provide(
