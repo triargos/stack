@@ -5,24 +5,22 @@
   "scripts": {
     "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
     "start": "pnpm --filter ./apps/server start",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck",
+    "check": "effect-tsgo vp check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
     "typecheck:tsc": "pnpm -r --no-bail --stream --if-present typecheck:tsc",
-    "lint": "oxlint --type-aware --deny-warnings",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
+    "lint": "effect-tsgo vp lint",
+    "format": "vp fmt",
+    "format:check": "vp fmt --check",
     "test": "pnpm -r --no-bail --stream --if-present test",
     "integrity": "node tools/oxlint/anti-slop/integrity/run.ts",
     "db:generate": "pnpm --filter @repo/db generate",
     "db:migrate": "pnpm --filter @repo/db migrate"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.74.4",
+    "@effect/tsgo": "0.76.2",
     "@types/node": "26.6.11",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "tsrs": "7.1.0-beta.tsrs8",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vite-plus": "1.9.0"
   },
   "engines": {
     "node": ">=26"
