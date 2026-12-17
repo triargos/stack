@@ -13,13 +13,15 @@ Nine spikes back this plan: `docs/decisions/0001`–`0009`. The stack and spike 
 
 | Target | Holds | May import |
 |---|---|---|
-| `packages/domain` | aggregates, states, rules, events | nothing |
-| `packages/application` | use cases, ports, policies, later workflows | domain |
-| `packages/contract` | `HttpApi` groups, row schemas for live data | domain |
-| `packages/db` | Drizzle schema, repositories, views, migrations | domain, application |
-| `apps/server` | handlers, identity middleware, wiring | all packages |
+| `packages/domain` | per module: aggregate, rules, errors, the repository port | nothing |
+| `packages/db` | the `Db` service, table definitions, migrations | nothing |
+| `packages/application` | per module, the skill's folders: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters); later workflows | domain, db |
+| `packages/contract` | `HttpApi` groups, `CurrentUser`, row schemas for live data | domain |
+| `apps/server` | controllers, identity middleware, wiring | all packages |
 | `apps/web` (block) | `effect/ui` app | contract |
-| `apps/runner` (block, later) | workflow engine | application, db |
+| `apps/runner` (block, later) | workflow engine | application |
+
+Adapters live in `packages/application` because a use case's `layer` names its default adapter and the adapter implements a port: across two packages that is a cycle. Imports are subpaths (`@repo/domain/note`); no barrel files.
 
 - Prerequisites for an app author: node, pnpm, git, docker. Alchemy manages everything else.
 
