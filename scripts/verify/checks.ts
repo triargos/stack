@@ -86,14 +86,14 @@ const gitIdentity = {
   GIT_COMMITTER_EMAIL: "verify@localhost",
 }
 
-/** Commits the app as it is on `main`, the base that `pnpm integrity` and `lint.sh changed` compare with. */
+/** Commits the app as it is on `main`, the base that `pnpm integrity` compares with. */
 const commitAsMain = (app: GeneratedApp) =>
   Effect.forEach(
     [
       ["init", "--initial-branch=main"],
       ["add", "--all"],
       // The machine's git config may sign commits through an agent that is not there.
-      ["-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "base"],
+      ["-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base"],
     ],
     (args) =>
       runCommand(app.directory, "git", args, gitIdentity).pipe(
@@ -119,40 +119,66 @@ export const integrityRejects = (change: {
     }).pipe(Effect.scoped),
 })
 
-const lintHook = "tools/agent/lint.sh"
+const HookCommand = Schema.Struct({ command: Schema.String })
 
-export const lintHookFormats = (change: {
+const ClaudeSettings = Schema.fromJsonString(
+  Schema.Struct({
+    hooks: Schema.Struct({
+      PostToolUse: Schema.Array(Schema.Struct({ hooks: Schema.Array(HookCommand) })),
+      Stop: Schema.Array(Schema.Struct({ hooks: Schema.Array(HookCommand) })),
+    }),
+  }),
+)
+
+type ClaudeHookEvent = "PostToolUse" | "Stop"
+
+/** Runs the app's Claude Code hook for `event` from `.claude/settings.json`, as Claude Code does: through a shell. */
+const runClaudeHook = (app: GeneratedApp, event: ClaudeHookEvent) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const text = yield* fs.readFileString(path.join(app.directory, ".claude", "settings.json"))
+    const settings = yield* Schema.decodeUnknownEffect(ClaudeSettings)(text).pipe(
+      Effect.mapError((issue) => new CheckFailedError({ detail: String(issue) })),
+    )
+    const command = settings.hooks[event][0]?.hooks[0]?.command
+    if (command === undefined) {
+      return yield* new CheckFailedError({ detail: `no ${event} hook in .claude/settings.json` })
+    }
+    return yield* runCommand(app.directory, "sh", ["-c", command], { CLAUDE_PROJECT_DIR: app.directory })
+  })
+
+export const claudeEditHookFormats = (change: {
   readonly file: string
   readonly source: string
   readonly formatted: string
 }): Check => ({
-  name: `lint.sh format ${change.file} formats it and prints formatted`,
+  name: `Claude's PostToolUse hook formats ${change.file}`,
   run: (app) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const file = yield* writeUntilClosed(app, change.file, change.source)
-      const result = yield* runCommand(app.directory, "bash", [lintHook, "format", change.file])
+      const result = yield* runClaudeHook(app, "PostToolUse")
       const after = yield* fs.readFileString(file)
-      if (result.exitCode !== 0 || result.output.trim() !== "formatted" || after !== change.formatted) {
+      if (result.exitCode !== 0 || after !== change.formatted) {
         return yield* new CheckFailedError({
-          detail: `exited ${result.exitCode}, printed ${JSON.stringify(result.output)}, left ${JSON.stringify(after)}`,
+          detail: `exited ${result.exitCode}, left ${JSON.stringify(after)}\n${lastLines(result.output)}`,
         })
       }
     }).pipe(Effect.scoped),
 })
 
-export const lintHookRejects = (change: {
+export const claudeStopHookRejects = (change: {
   readonly file: string
   readonly source: string
   readonly rule: string
 }): Check => ({
-  name: `lint.sh changed rejects ${change.file} with ${change.rule}`,
+  name: `Claude's Stop hook rejects ${change.file} with ${change.rule}`,
   run: (app) =>
     Effect.gen(function* () {
-      yield* commitAsMain(app)
       yield* writeUntilClosed(app, change.file, change.source)
-      const result = yield* runCommand(app.directory, "bash", [lintHook, "changed"])
-      if (result.exitCode !== 1 || !result.output.includes(change.rule)) {
+      const result = yield* runClaudeHook(app, "Stop")
+      if (result.exitCode !== 2 || !result.output.includes(change.rule)) {
         return yield* new CheckFailedError({
           detail: `exited ${result.exitCode}\n${lastLines(result.output)}`,
         })

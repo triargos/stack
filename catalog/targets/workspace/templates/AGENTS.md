@@ -12,8 +12,8 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Hooks
 
-- After every edit, Claude Code and Pi format the edited file (`tools/agent/lint.sh format`); read it again before the next edit.
-- Before the agent stops, `tools/agent/lint.sh changed` formats and lints every file the branch changed and sends what is left back once.
+- After every edit, Claude Code and Pi run `pnpm format`; read the file again before the next edit.
+- Before the agent stops, they run `pnpm check` and hand back what fails.
 - Claude Code runs them from `.claude/settings.json`; Pi from `.pi/extensions/lint.ts`, only once the project is trusted (`/trust`). Without hooks, run `pnpm check` before you finish.
 
 ## Where the skill's folders live here
