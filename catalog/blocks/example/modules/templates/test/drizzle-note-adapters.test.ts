@@ -8,7 +8,6 @@ import { DrizzleNoteRepository } from "../src/note/infrastructure/drizzle-note-r
 import { DrizzleNoteViews } from "../src/note/infrastructure/drizzle-note-views.ts"
 import { NoteViews } from "../src/note/view/note-views.ts"
 
-// Runs against the database in DATABASE_URL once `pnpm db:migrate` ran. Every note gets a fresh id, so runs never collide.
 const TestLayer = Layer.mergeAll(
   DrizzleNoteRepository.layer,
   DrizzleNoteViews.layer,

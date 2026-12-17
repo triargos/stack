@@ -8,7 +8,6 @@ import { copyTemplates } from "../../templates.ts"
 
 const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
 
-/** The block brings the first tests to domain and modules. */
 const vitest = [
   Catalog.packageJson().script("test", "vitest run"),
   Catalog.packageJson().devDependency("@effect/vitest", "4.2.1"),

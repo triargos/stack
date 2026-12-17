@@ -15,7 +15,6 @@ const noteViewFieldsFromRow = (row: NoteRow): typeof NoteView.Encoded => ({
   createdAt: DateTime.fromDateUnsafe(row.createdAt),
 })
 
-/** A row that does not decode is corrupt: it dies. */
 const noteViewFromRow = (row: NoteRow) =>
   Schema.decodeEffect(NoteView)(noteViewFieldsFromRow(row)).pipe(Effect.orDie)
 

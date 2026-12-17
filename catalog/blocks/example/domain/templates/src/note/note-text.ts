@@ -3,7 +3,6 @@ import { NoteTextInvalidError } from "./note-error.ts"
 
 const hasContent = (text: string) => String.isNonEmpty(String.trim(text))
 
-/** The text of a note: not empty, and not only whitespace. */
 export const NoteText = Schema.String.check(Schema.makeFilter(hasContent)).pipe(Schema.brand("NoteText"))
 
 export type NoteText = typeof NoteText.Type

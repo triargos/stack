@@ -1,9 +1,6 @@
 import { defineRule, eslintCompatPlugin } from "@oxlint/plugins"
 import type { ESTree } from "@oxlint/plugins"
 
-// These rules only detect a use. Where it is allowed is set by `overrides` in .oxlintrc.json.
-
-/** Every runner Effect exports: runPromise, runSync, runFork, runCallback, and their Exit and With forms. */
 const isRunFunction = (name: string): boolean => /^run[A-Z]/.test(name)
 
 const importedName = (specifier: ESTree.ImportSpecifier): string =>
@@ -21,7 +18,6 @@ const propertyName = (node: ESTree.MemberExpression): string | undefined => {
   return undefined
 }
 
-/** `Effect.runPromise`, `Fx.runPromise`, `E.Effect.runPromise` and `import { runPromise } from "effect/Effect"`. */
 const noEffectRun = defineRule({
   meta: {
     type: "problem",
@@ -82,7 +78,6 @@ const noEffectRun = defineRule({
   },
 })
 
-/** `NodeRuntime.runMain(...)`, `.pipe(NodeRuntime.runMain)` and `import { runMain } from "@effect/platform-node/NodeRuntime"`. */
 const noRunMain = defineRule({
   meta: {
     type: "problem",
@@ -119,7 +114,6 @@ const isEnvKey = (property: ESTree.ObjectPattern["properties"][number]): boolean
   ((property.key.type === "Identifier" && property.key.name === "env") ||
     (property.key.type === "Literal" && property.key.value === "env"))
 
-/** `process.env`, `process["env"]`, `globalThis.process.env` and `const { env } = process`. */
 const noProcessEnv = defineRule({
   meta: {
     type: "problem",

@@ -10,7 +10,6 @@ class InsertedNotes extends Context.Service<InsertedNotes, Ref.Ref<ReadonlyArray
   "@repo/modules/test/create-note-service.test/InsertedNotes",
 ) {}
 
-/** The repository port as a fake that records each insert, so the use case runs without a database. */
 const RecordingNoteRepository = Layer.effect(
   NoteRepository,
   Effect.gen(function* () {

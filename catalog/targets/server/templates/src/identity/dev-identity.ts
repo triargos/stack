@@ -8,7 +8,6 @@ const devUser = CurrentUser.of({
   name: "Dev User",
 })
 
-/** Development identity: every request acts for the same fixed user. */
 export const DevIdentity = Layer.succeed(
   IdentityMiddleware,
   IdentityMiddleware.of((httpEffect) => Effect.provideService(httpEffect, CurrentUser, devUser)),

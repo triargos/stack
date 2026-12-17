@@ -18,7 +18,6 @@ const environment = (run: VerifyRun["Service"], extra: Record<string, string>) =
   ...extra,
 })
 
-/** Stdin is closed, so a command that prompts fails instead of waiting. */
 const command = (
   run: VerifyRun["Service"],
   directory: string,
@@ -33,7 +32,6 @@ const command = (
     stdin: "ignore",
   })
 
-/** Runs a command to its end; its output goes to the run log. */
 export const runCommand = Effect.fn("runCommand")(function* (
   directory: string,
   executable: string,
@@ -49,7 +47,6 @@ export const runCommand = Effect.fn("runCommand")(function* (
   return { exitCode, output }
 }, Effect.scoped)
 
-/** Starts a long-running command; it is killed with its process group when the scope closes. */
 export const startCommand = Effect.fn("startCommand")(function* (
   directory: string,
   executable: string,

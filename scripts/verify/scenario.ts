@@ -8,7 +8,6 @@ import { VerifyRun } from "./verify-run.ts"
 
 export interface GeneratedApp {
   readonly directory: string
-  /** Variables for commands that reach the app's database: `DATABASE_URL` */
   readonly environment: Record<string, string>
 }
 
@@ -29,17 +28,13 @@ export interface Check {
   readonly run: (app: GeneratedApp) => Effect.Effect<void, CheckFailedError | PlatformError, CheckServices>
 }
 
-/** `create` with flags only, then each `add` in order, then the checks in the generated app. */
 export interface Scenario {
   readonly name: string
-  /** Flags after `create <name>`, at least one `--target` */
   readonly create: ReadonlyArray<string>
-  /** Flags of each `add` */
   readonly adds: ReadonlyArray<ReadonlyArray<string>>
   readonly checks: ReadonlyArray<Check>
 }
 
-/** The end of a command's output, for a FAIL line. */
 export const lastLines = (output: string) => output.trimEnd().split("\n").slice(-25).join("\n")
 
 export const exitedZero = (label: string, result: CommandResult) =>
@@ -84,12 +79,10 @@ const report = (scenario: string, outcome: "PASS" | "FAIL" | "SKIP", check: stri
     `${outcome} [${scenario}] ${check}${detail === "" ? "" : `\n  ${detail.replaceAll("\n", "\n  ")}`}`,
   )
 
-/** Runs every step in order and stops at the first failure, reporting the rest as SKIP. */
 export const runScenario = Effect.fn("runScenario")(function* (scenario: Scenario) {
   const run = yield* VerifyRun
   const path = yield* Path.Path
   const postgres = yield* Postgres
-  // A database per scenario, named after it, so no app sees another's tables.
   const databaseUrl = yield* postgres.createDatabase(scenario.name)
   const app: GeneratedApp = {
     directory: path.join(run.directory, scenario.name),

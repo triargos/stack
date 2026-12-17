@@ -5,7 +5,6 @@ import { isDeepStrictEqual } from "node:util"
 import { runCommand, startCommand } from "./command.ts"
 import { CheckFailedError, exitedZero, lastLines, type Check, type GeneratedApp } from "./scenario.ts"
 
-/** Runs a command in the app root, with the app's database, and passes when it exits 0. */
 export const commandSucceeds = (executable: string, args: ReadonlyArray<string>): Check => ({
   name: `${executable} ${args.join(" ")}`,
   run: (app) =>
@@ -17,7 +16,6 @@ export const commandSucceeds = (executable: string, args: ReadonlyArray<string>)
 // CI sets pnpm's frozen-lockfile default; a fresh app has no lockfile yet.
 export const install = commandSucceeds("pnpm", ["install", "--no-frozen-lockfile", "--reporter=append-only"])
 
-/** Passes when `pnpm typecheck` exits 0 and ran in every one of `packageDirectories`. */
 export const typecheck = (packageDirectories: ReadonlyArray<string>): Check => ({
   name: `pnpm typecheck in ${packageDirectories.join(", ")}`,
   run: (app) =>
@@ -32,13 +30,10 @@ export const typecheck = (packageDirectories: ReadonlyArray<string>): Check => (
     }),
 })
 
-/** A file that breaks exactly `rules`, written into the app for one run of a root script. */
 export interface Violation {
   readonly script: "lint" | "typecheck"
-  /** Relative to the app root */
   readonly file: string
   readonly source: string
-  /** As the script prints them: `anti-slop(no-instanceof)`, `effect(floatingEffect)`, `TS2345` */
   readonly rules: ReadonlyArray<string>
 }
 
@@ -56,7 +51,6 @@ const reportedRules = (script: Violation["script"], output: string) =>
     ? [...output.matchAll(lintError)].map((match) => match[1] ?? "")
     : [...output.matchAll(typecheckError)].map((match) => match[2] ?? match[1] ?? "")
 
-/** Passes when `pnpm <script>` fails with errors from exactly `violation.rules` once the file is in place. */
 export const rejects = (violation: Violation): Check => ({
   name: `pnpm ${violation.script} rejects ${violation.file} with ${violation.rules.join(", ")}`,
   run: (app) =>
@@ -85,10 +79,6 @@ const gitIdentity = {
   GIT_COMMITTER_EMAIL: "verify@localhost",
 }
 
-/**
- * Commits the app as `main`, then passes when `pnpm integrity` fails with `finding` once the file is in place.
- * Leaves the app a git repository, so it runs last.
- */
 export const integrityRejects = (change: {
   readonly file: string
   readonly source: string
@@ -102,7 +92,8 @@ export const integrityRejects = (change: {
       for (const args of [
         ["init", "--initial-branch=main"],
         ["add", "--all"],
-        ["commit", "--quiet", "-m", "base"],
+        // The machine's git config may sign commits through an agent that is not there.
+        ["-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base"],
       ]) {
         yield* exitedZero(`git ${args[0]}`, yield* runCommand(app.directory, "git", args, gitIdentity))
       }
@@ -121,7 +112,6 @@ const PackageManifest = Schema.fromJsonString(
   Schema.Struct({ dependencies: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)) }),
 )
 
-/** Passes when the package's `@repo/*` dependencies are exactly `expected`. */
 export const workspaceDependencies = (packageDirectory: string, expected: ReadonlyArray<string>): Check => ({
   name: `${packageDirectory} depends on ${expected.length === 0 ? "no workspace package" : expected.join(", ")}`,
   run: (app) =>
@@ -155,7 +145,6 @@ const startupTimeout = Duration.seconds(30)
 
 const failWith = (error: { readonly message: string }) => new CheckFailedError({ detail: error.message })
 
-/** Starts the app with `pnpm start` on a free port; it stops when the scope closes. */
 const startServer = Effect.fn("startServer")(function* (app: GeneratedApp) {
   const port = yield* freePort
   const server = yield* startCommand(app.directory, "pnpm", ["start"], {
@@ -170,7 +159,6 @@ const startServer = Effect.fn("startServer")(function* (app: GeneratedApp) {
 
 type StartedServer = Effect.Success<ReturnType<typeof startServer>>
 
-/** The first answer to `GET path`, retried while the server is still starting. */
 const firstAnswer = (server: StartedServer, path: string) =>
   HttpClient.get(server.url(path)).pipe(
     Effect.retry({
@@ -194,7 +182,6 @@ const jsonWithStatus = (response: HttpClientResponse.HttpClientResponse, status:
     return body
   })
 
-/** Starts the app and passes when `GET path` answers 200 with `expectedBody`. */
 export const serverAnswers = (path: string, expectedBody: unknown): Check => ({
   name: `pnpm start, then GET ${path} answers ${JSON.stringify(expectedBody)}`,
   run: (app) =>
@@ -220,7 +207,6 @@ const decode =
   (body: unknown) =>
     Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failWith))
 
-/** Starts the app and passes when `POST /notes` answers the dev user's new note and `GET /notes` lists it unchanged. */
 export const notesRoundTrip: Check = {
   name: "pnpm start, then POST /notes answers the new note and GET /notes lists it",
   run: (app) =>

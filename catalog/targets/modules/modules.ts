@@ -6,7 +6,6 @@ import { Package } from "../package/package.ts"
 
 export const ModulesPackage = Package.named("modules")
 
-/** No files: a block adds a module's use cases, views and adapters, and the exports for them. */
 export const ModulesLayer = Catalog.module("modules-layer", {
   title: "Modules layer",
   description:

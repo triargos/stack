@@ -5,10 +5,8 @@ import { runCommand } from "./command.ts"
 import { CheckFailedError, exitedZero } from "./scenario.ts"
 import { VerifyRun } from "./verify-run.ts"
 
-/** Postgres 18.6, the image decision 0001 ran on. */
 const image = "postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b"
 
-/** The ports this repo may bind for Postgres. */
 const allowedPorts = [54340, 54341, 54342, 54343, 54344, 54345, 54346, 54347, 54348, 54349]
 
 const password = "verify"
@@ -38,7 +36,6 @@ const docker = (label: string, args: ReadonlyArray<string>) =>
     yield* exitedZero(label, result)
   })
 
-/** Runs the container until the scope closes; `--rm` removes it once stopped. */
 const startContainer = (container: string, port: number) =>
   Effect.acquireRelease(
     docker("docker run", [
@@ -75,11 +72,9 @@ const awaitReady = (container: string) =>
     }),
   )
 
-/** One Postgres container for the whole verify run; each generated app gets its own database in it. */
 export class Postgres extends Context.Service<
   Postgres,
   {
-    /** Creates the database and returns its URL */
     readonly createDatabase: (database: string) => Effect.Effect<string, CheckFailedError>
   }
 >()("verify/Postgres") {

@@ -19,7 +19,6 @@ const basePackages = [
   "apps/server",
 ]
 
-/** Each base package and the workspace packages it may import, from the plan's target table. */
 const layerDependencies = [
   workspaceDependencies("packages/domain", []),
   workspaceDependencies("packages/modules", ["@repo/domain", "@repo/contract", "@repo/db"]),
@@ -28,7 +27,6 @@ const layerDependencies = [
   workspaceDependencies("apps/server", ["@repo/domain", "@repo/modules", "@repo/contract", "@repo/db"]),
 ]
 
-/** One violation per rule family, so a family that stops loading fails verify. */
 const violations: ReadonlyArray<Violation> = [
   {
     script: "lint",
@@ -52,7 +50,6 @@ const violations: ReadonlyArray<Violation> = [
   },
   {
     script: "lint",
-    // No file may run an Effect: entrypoints use NodeRuntime.runMain, tests use it.effect.
     file: "apps/server/test/violation.ts",
     source: ['import { Effect } from "effect"', "", "export const run = Effect.runPromiseWith", ""].join(
       "\n",
@@ -61,7 +58,6 @@ const violations: ReadonlyArray<Violation> = [
   },
   {
     script: "lint",
-    // Only apps/*/src/main.ts starts the program.
     file: "apps/server/src/violation.ts",
     source: [
       'import { NodeRuntime } from "@effect/platform-node"',
@@ -74,7 +70,6 @@ const violations: ReadonlyArray<Violation> = [
   },
   {
     script: "lint",
-    // No file may read the environment: config goes through Effect's Config.
     file: "apps/server/src/config/violation.ts",
     source: 'export const port = process.env["PORT"]\n',
     rules: ["boundaries(no-process-env)"],
@@ -88,7 +83,6 @@ const violations: ReadonlyArray<Violation> = [
   },
   {
     script: "typecheck",
-    // No file may call fetch: adapters use Effect's HttpClient.
     file: "apps/server/src/infrastructure/violation.ts",
     source: 'export const load = () => fetch("https://example.com")\n',
     rules: ["effect(globalFetch)"],
@@ -111,7 +105,6 @@ const violations: ReadonlyArray<Violation> = [
 
 const migrate = commandSucceeds("pnpm", ["db:migrate"])
 
-// `pnpm install` runs the root `prepare`, which links `.claude/skills` to the vendored `.agents/skills`.
 const skillLinked = commandSucceeds("test", ["-f", ".claude/skills/effect-ddd/SKILL.md"])
 
 const baseApp = [
@@ -156,7 +149,6 @@ const exampleApp = [
 export const scenarios: ReadonlyArray<Scenario> = [
   { name: "base", create: ["--target", "server/"], adds: [], checks: baseApp },
   {
-    // Every `add` re-plans the whole base (0008); with createOnly files the app must stay as it was.
     name: "add-again",
     create: ["--target", "server/"],
     adds: [["--target", "server/"]],
@@ -164,7 +156,6 @@ export const scenarios: ReadonlyArray<Scenario> = [
   },
   { name: "example", create: ["--target", "server/:example"], adds: [], checks: exampleApp },
   {
-    // As a user would: install the base app (which links .claude/skills), then add the block to it.
     name: "add-example",
     create: ["--target", "server/"],
     adds: [],
