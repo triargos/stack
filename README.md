@@ -38,7 +38,9 @@ The app has one `PgClient` (`@effect/sql-pg`), built by `Db.layer` in `packages/
 
 Requests act for a `CurrentUser { userId, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. In development the server wires `DevIdentity`, a fixed user; an identity block replaces that one line in `apps/server/src/main.ts`.
 
-The app's `pnpm check` runs `lint` (oxlint with the vendored anti-slop rules and `tools/oxlint/boundaries`), `format:check` (oxfmt) and `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm test` runs vitest in every package. `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
+The app lints and formats through Vite+, configured in one root `vite.config.ts`. Its `pnpm check` runs `effect-tsgo vp check` (the format check, then lint: the vendored anti-slop rules, `tools/oxlint/boundaries`, the import restrictions and every Effect language-service rule, all errors) and then `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm lint`, `pnpm format` and `pnpm format:check` run one part. `pnpm test` runs vitest in every package. `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
+
+Claude Code (`.claude/settings.json`) and Pi (`.pi/extensions/lint.ts`, in a trusted project) run `tools/agent/lint.sh` in the app: after every edit it formats the edited file, and before the agent stops it formats and lints every file the branch changed and hands back what is left, once.
 
 ## Build and verify
 
@@ -62,8 +64,8 @@ catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
 catalog/blocks/<block>/<block>.ts  a block: modules that add files and structured edits to targets
 catalog/blocks/<block>/<layer>/templates/  the files a block copies into one layer package
-catalog/targets/workspace/{gitignore,oxlintrc.json}  copied as dotfiles; outside templates/ so they do not act on this repo
-catalog/targets/workspace/templates/.agents/skills/effect-ddd/  the vendored skill, byte-for-byte (oxfmt ignores it)
+catalog/targets/workspace/gitignore  copied as .gitignore; outside templates/ so it does not act on this repo
+catalog/targets/workspace/templates/.agents/skills/effect-ddd/  the vendored skill, byte-for-byte (the formatters ignore it)
 scripts/build.ts                pnpm build
 scripts/verify.ts               pnpm verify
 scripts/verify/scenarios.ts     the scenarios, as data
