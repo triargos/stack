@@ -16,6 +16,8 @@ import * as ChildProcess from 'effect/process/ChildProcess';
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
 import type * as Redacted from 'effect/Redacted';
 import * as Schema from 'effect/Schema';
+import * as Stdio from 'effect/Stdio';
+import * as Stream from 'effect/Stream';
 
 import * as os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -44,21 +46,31 @@ export const attached = (
   options: {
     readonly env?: Readonly<Record<string, string | Redacted.Redacted<string> | undefined>>;
     readonly cwd?: string;
+    // Output through this process instead of inherited: an Alchemy CLI ends its stdout as it exits, and when that is a
+    // socket (a parent's pipe from Node), the socket shuts for every process that shares it, this one included.
+    readonly forward?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const stdio = yield* Stdio.Stdio;
+    const output = options.forward ? 'pipe' : 'inherit';
     const handle = yield* spawner.spawn(
       ChildProcess.make(command, args, {
         ...(options.env === undefined ? {} : { env: options.env, extendEnv: true }),
         ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
         stdin: 'inherit',
-        stdout: 'inherit',
-        stderr: 'inherit',
+        stdout: output,
+        stderr: output,
         detached: false,
       }),
     );
-    return yield* handle.exitStatus.pipe(
+    const forwarded = options.forward
+      ? Effect.all([Stream.run(handle.stdout, stdio.stdout()), Stream.run(handle.stderr, stdio.stderr())], {
+          concurrency: 2,
+        })
+      : Effect.void;
+    return yield* Effect.zipWith(handle.exitStatus, forwarded, (status) => status, { concurrent: true }).pipe(
       Effect.map(
         Match.valueTags({
           Exited: ({ code }) => Number(code),

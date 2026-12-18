@@ -52,6 +52,8 @@ const proxy = (...args: ReadonlyArray<string>) =>
       attached(`${repoRoot}/node_modules/.bin/alchemy`, [...args, '--config', 'dev/platform/proxy.ts'], {
         cwd: repoRoot,
         env: { ALCHEMY_STAGE: stage, ALCHEMY_DIR: proxyState, DO_NOT_TRACK: '1' },
+        // `alchemy dev` writes to this process's stdout after this stack's CLI has exited.
+        forward: true,
       }),
     ),
     Effect.flatMap((code) =>
