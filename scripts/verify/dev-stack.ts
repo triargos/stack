@@ -1,14 +1,16 @@
-import { Deferred, Duration, Effect, Path, Ref } from "effect"
+import { NodeHttpClient } from "@effect/platform-node"
+import { Deferred, Duration, Effect, FileSystem, Path, Ref, String } from "effect"
 import type { PlatformError } from "effect/PlatformError"
 import { notesRoundTripAt } from "./checks.ts"
 import { runCommand, startCommand } from "./command.ts"
 import { CheckFailedError, exitedZero, type Check, type GeneratedApp } from "./scenario.ts"
+import { VerifyRun } from "./verify-run.ts"
 
 const startupTimeout = Duration.minutes(3)
 
 const stopTimeout = Duration.seconds(30)
 
-const answersAt = /answers at (http:\/\/\S+)/
+const answersAt = /answers at (https:\/\/\S+)/
 
 /** A failure in one step of the check, named by the step. */
 const inStep =
@@ -37,6 +39,51 @@ const stageResources = (app: GeneratedApp) =>
       containers: yield* ids(["ps", "--all", "--quiet", "--no-trunc"]),
       volumes: yield* ids(["volume", "ls", "--quiet"]),
     }
+  })
+
+/**
+ * A branch of the run's own, so the app's host (`<branch>.<app>.localhost`) is one no other run or checkout routes:
+ * the machine's proxy refuses a host that another route file claims. The branch needs a commit to have a name.
+ */
+const ownBranch = (app: GeneratedApp) =>
+  Effect.gen(function* () {
+    const run = yield* VerifyRun
+    const path = yield* Path.Path
+    const git = (...args: ReadonlyArray<string>) =>
+      runCommand(app.directory, "git", args).pipe(
+        Effect.flatMap((result) => exitedZero(`git ${args.join(" ")}`, result)),
+      )
+    yield* git("init", "--quiet", "--initial-branch", path.basename(run.directory))
+    yield* git(
+      "-c",
+      "user.name=verify",
+      "-c",
+      "user.email=verify@localhost",
+      "commit",
+      "--quiet",
+      "--allow-empty",
+      "-m",
+      "verify",
+    )
+  })
+
+/**
+ * The proxy's CA, as the app's environment names it (`NODE_EXTRA_CA_CERTS`), as a client that trusts it for this
+ * check's requests only.
+ */
+const trustingTheProxy = (app: GeneratedApp) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const result = yield* runCommand(app.directory, "pnpm", [
+      "--silent",
+      "dev",
+      "run",
+      "printenv",
+      "NODE_EXTRA_CA_CERTS",
+    ])
+    yield* exitedZero("pnpm dev run printenv NODE_EXTRA_CA_CERTS", result)
+    const ca = yield* fs.readFileString(String.trim(result.output))
+    return NodeHttpClient.layerUndiciOptions({ connect: { ca } })
   })
 
 /**
@@ -84,8 +131,10 @@ export const devStackRoundTrip: Check = {
       const before = yield* stageResources(app)
       // Runs after `pnpm dev` stopped, so a failed step leaves nothing behind.
       yield* Effect.addFinalizer(() => Effect.ignore(runCommand(app.directory, "pnpm", ["dev", "down"])))
+      yield* ownBranch(app)
       const dev = yield* startDev(app).pipe(inStep("pnpm dev"))
-      yield* notesRoundTripAt(dev.url).pipe(inStep("POST /notes, then GET /notes"))
+      const client = yield* trustingTheProxy(app).pipe(inStep("the proxy's CA"))
+      yield* notesRoundTripAt(dev.url).pipe(Effect.provide(client), inStep("POST /notes, then GET /notes"))
       yield* runCommand(app.directory, "pnpm", ["dev", "run", "pnpm", "test"]).pipe(
         Effect.flatMap((result) => exitedZero("pnpm dev run pnpm test", result)),
       )

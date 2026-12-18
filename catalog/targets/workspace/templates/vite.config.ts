@@ -22,7 +22,8 @@ export default defineConfig({
       correctness: "error",
       suspicious: "error",
     },
-    ignorePatterns: [".agents/**", ".claude/**", ".pi/**", "tools/oxlint/**"],
+    // Vendored: the dev platform stays as elternportal wrote it (dev/platform/UPSTREAM.md).
+    ignorePatterns: [".agents/**", ".claude/**", ".pi/**", "tools/oxlint/**", "dev/platform/**"],
     jsPlugins: [
       { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
       { name: "anti-slop-effect", specifier: "./tools/oxlint/anti-slop/effect/index.ts" },
@@ -181,7 +182,7 @@ export default defineConfig({
     overrides: [
       {
         // Entrypoints are the only places that start a program.
-        files: ["apps/*/src/main.ts", "packages/db/src/migrate.ts", "dev/cli.ts"],
+        files: ["apps/*/src/main.ts", "packages/db/src/migrate.ts"],
         rules: { "boundaries/no-run-main": "off" },
       },
       {
@@ -222,7 +223,13 @@ export default defineConfig({
     printWidth: 110,
     // The Stack Effect CLI and pnpm write package.json; their key order is kept.
     sortPackageJson: false,
-    // The vendored skill stays byte-for-byte as skills-lock.json hashed it.
-    ignorePatterns: ["pnpm-lock.yaml", "tools/oxlint/anti-slop/**", ".agents/**", "skills-lock.json"],
+    // The vendored skill stays byte-for-byte as skills-lock.json hashed it, and the dev platform as elternportal wrote it.
+    ignorePatterns: [
+      "pnpm-lock.yaml",
+      "tools/oxlint/anti-slop/**",
+      ".agents/**",
+      "skills-lock.json",
+      "dev/platform/**",
+    ],
   },
 })

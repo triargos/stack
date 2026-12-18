@@ -1,5 +1,18 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
-  "include": ["*.ts"]
+  "compilerOptions": {
+    "types": ["node"],
+    // `platform/` is vendored (platform/UPSTREAM.md) and compiles as elternportal compiles it: without this option,
+    // and without Effect diagnostics here. Lint still runs every Effect rule on `stack.ts`, with the options below.
+    "noUncheckedIndexedAccess": false,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnostics": false,
+        // The command line and child processes run `pnpm dev`.
+        "allowedUnstableApis": ["effect/cli", "effect/process"]
+      }
+    ]
+  },
+  "include": ["**/*.ts"]
 }
