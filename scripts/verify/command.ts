@@ -47,17 +47,23 @@ export const runCommand = Effect.fn("runCommand")(function* (
   return { exitCode, output }
 }, Effect.scoped)
 
+/** Starts a command until the scope closes; its output goes to the log and to `onOutput`. */
 export const startCommand = Effect.fn("startCommand")(function* (
   directory: string,
   executable: string,
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
+  onOutput: (text: string) => Effect.Effect<void> = () => Effect.void,
 ) {
   const run = yield* VerifyRun
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   yield* run.log(`\n$ (${directory}) ${executable} ${args.join(" ")} &\n`)
   const handle = yield* spawner.spawn(command(run, directory, executable, args, env))
-  yield* handle.all.pipe(Stream.decodeText(), Stream.runForEach(run.log), Effect.forkScoped)
+  yield* handle.all.pipe(
+    Stream.decodeText(),
+    Stream.runForEach((text) => Effect.andThen(run.log(text), onOutput(text))),
+    Effect.forkScoped,
+  )
   return handle
 })
 

@@ -285,30 +285,36 @@ const decode =
   (body: unknown) =>
     Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failWith))
 
+/** POST /notes answers the new note under the dev user, and GET /notes lists it unchanged. */
+export const notesRoundTripAt = (url: (path: string) => string) =>
+  Effect.gen(function* () {
+    const text = `Buy milk ${Date.now()}`
+    const created = yield* HttpClientRequest.post(url("/notes")).pipe(
+      HttpClientRequest.bodyJsonUnsafe({ text }),
+      HttpClient.execute,
+      Effect.mapError(failWith),
+      Effect.flatMap((response) => jsonWithStatus(response, 201)),
+      Effect.flatMap(decode(NoteBody)),
+    )
+    const notes = yield* HttpClient.get(url("/notes")).pipe(
+      Effect.mapError(failWith),
+      Effect.flatMap((response) => jsonWithStatus(response, 200)),
+      Effect.flatMap(decode(Schema.Array(NoteBody))),
+    )
+    const listed = notes.find((note) => note.noteId === created.noteId)
+    if (created.text !== text || created.createdBy !== "dev-user" || !isDeepStrictEqual(listed, created)) {
+      return yield* new CheckFailedError({
+        detail: `created ${JSON.stringify(created)}, listed ${JSON.stringify(notes)}`,
+      })
+    }
+  })
+
 export const notesRoundTrip: Check = {
   name: "pnpm start, then POST /notes answers the new note and GET /notes lists it",
   run: (app) =>
     Effect.gen(function* () {
       const server = yield* startServer(app)
       yield* firstAnswer(server, "/health")
-      const text = `Buy milk ${Date.now()}`
-      const created = yield* HttpClientRequest.post(server.url("/notes")).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ text }),
-        HttpClient.execute,
-        Effect.mapError(failWith),
-        Effect.flatMap((response) => jsonWithStatus(response, 201)),
-        Effect.flatMap(decode(NoteBody)),
-      )
-      const notes = yield* HttpClient.get(server.url("/notes")).pipe(
-        Effect.mapError(failWith),
-        Effect.flatMap((response) => jsonWithStatus(response, 200)),
-        Effect.flatMap(decode(Schema.Array(NoteBody))),
-      )
-      const listed = notes.find((note) => note.noteId === created.noteId)
-      if (created.text !== text || created.createdBy !== "dev-user" || !isDeepStrictEqual(listed, created)) {
-        return yield* new CheckFailedError({
-          detail: `created ${JSON.stringify(created)}, listed ${JSON.stringify(notes)}`,
-        })
-      }
+      yield* notesRoundTripAt(server.url)
     }).pipe(Effect.scoped),
 }
