@@ -181,7 +181,7 @@ export default defineConfig({
     overrides: [
       {
         // Entrypoints are the only places that start a program.
-        files: ["apps/*/src/main.ts", "packages/db/src/migrate.ts"],
+        files: ["apps/*/src/main.ts", "packages/db/src/migrate.ts", "dev/cli.ts"],
         rules: { "boundaries/no-run-main": "off" },
       },
       {

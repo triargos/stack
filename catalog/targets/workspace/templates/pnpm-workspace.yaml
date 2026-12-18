@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - tools/oxlint
+  - dev
 overrides:
   # anti-slop is tested with landmines on the same @oxlint/plugins as oxlint.
   "@interfere/landmines>@oxlint/plugins": 1.96.0

@@ -1,5 +1,7 @@
 node_modules
 *.tsbuildinfo
+# The dev stack's state (`pnpm dev`).
+.alchemy
 # Pi's local state; its project extensions are shared.
 .pi/*
 !.pi/extensions/
