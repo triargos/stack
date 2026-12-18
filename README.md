@@ -44,7 +44,7 @@ The app's Claude Code hooks (`.claude/settings.json`) and Pi extension (`.pi/ext
 
 ## Build and verify
 
-Node 26, pnpm 12.9.1.
+Node 26.15.1 or later, pnpm 12.9.1.
 
 ```sh
 pnpm install

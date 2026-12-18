@@ -1,6 +1,6 @@
 # {{stack:projectName}}
 
-An Effect 4 monorepo. It needs Node 26, pnpm, git and Docker.
+An Effect 4 monorepo. It needs Node 26.15.1 or later, pnpm, git and Docker.
 
 ```sh
 pnpm install
