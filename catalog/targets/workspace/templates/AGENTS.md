@@ -4,11 +4,14 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Commands
 
+- `pnpm dev`: starts Postgres in Docker, applies the migrations, and runs the server in watch mode. Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C stops the server; Postgres keeps running. It needs Docker and no `.env` file.
+- `pnpm dev run <command…>`: runs a command with the app's environment (`DATABASE_URL`, `PORT`) once `pnpm dev` has started. Tests that use the database run as `pnpm dev run pnpm test`.
+- `pnpm dev db psql`: opens psql on the app's database; its arguments pass to psql (`pnpm dev db psql -c '\dt'`). `pnpm dev db reset` empties the database and applies the migrations again.
+- `pnpm dev down`: removes the Postgres container and its data. Stop `pnpm dev` first.
 - `pnpm check`: format check and lint (Vite+, with the Effect rules), then typecheck. No tests.
 - `pnpm format`, `pnpm lint`, `pnpm typecheck` run one of those; `pnpm integrity` fails a branch that weakens the checks.
-- `pnpm test`: vitest in every package. Database tests need `DATABASE_URL`, migrated.
-- `pnpm db:migrate`: applies `packages/db/drizzle/` to `DATABASE_URL`.
-- `pnpm db:generate`: writes a migration from the `packages/db/src/*-table.ts` files.
+- `pnpm test`: vitest in every package.
+- `pnpm db:generate`: writes a migration from the `packages/db/src/*-table.ts` files. `pnpm dev` applies it.
 
 ## Hooks
 

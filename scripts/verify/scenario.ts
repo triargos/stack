@@ -30,6 +30,8 @@ export interface Check {
 
 export interface Scenario {
   readonly name: string
+  /** The verify run's own Postgres, handed to every check as `DATABASE_URL`, or the app's `pnpm dev` stack. */
+  readonly database: "verify" | "pnpm dev"
   readonly create: ReadonlyArray<string>
   readonly adds: ReadonlyArray<ReadonlyArray<string>>
   readonly checks: ReadonlyArray<Check>
@@ -79,14 +81,18 @@ const report = (scenario: string, outcome: "PASS" | "FAIL" | "SKIP", check: stri
     `${outcome} [${scenario}] ${check}${detail === "" ? "" : `\n  ${detail.replaceAll("\n", "\n  ")}`}`,
   )
 
+const verifyDatabase = (name: string) =>
+  Effect.gen(function* () {
+    const postgres = yield* Postgres
+    return { DATABASE_URL: yield* postgres.createDatabase(name) }
+  })
+
 export const runScenario = Effect.fn("runScenario")(function* (scenario: Scenario) {
   const run = yield* VerifyRun
   const path = yield* Path.Path
-  const postgres = yield* Postgres
-  const databaseUrl = yield* postgres.createDatabase(scenario.name)
   const app: GeneratedApp = {
     directory: path.join(run.directory, scenario.name),
-    environment: { DATABASE_URL: databaseUrl },
+    environment: scenario.database === "verify" ? yield* verifyDatabase(scenario.name) : {},
   }
   const steps: ReadonlyArray<Check> = [create(scenario), ...scenario.adds.map(add), ...scenario.checks]
   let failed = false

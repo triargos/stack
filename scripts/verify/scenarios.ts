@@ -11,6 +11,7 @@ import {
   workspaceDependencies,
   type Violation,
 } from "./checks.ts"
+import { devStackRoundTrip } from "./dev-stack.ts"
 import { add, type Scenario } from "./scenario.ts"
 
 const basePackages = [
@@ -19,6 +20,7 @@ const basePackages = [
   "packages/contract",
   "packages/db",
   "apps/server",
+  "dev",
 ]
 
 const layerDependencies = [
@@ -161,18 +163,33 @@ const exampleApp = [
 ]
 
 export const scenarios: ReadonlyArray<Scenario> = [
-  { name: "base", create: ["--target", "server/"], adds: [], checks: baseApp },
+  { name: "base", database: "verify", create: ["--target", "server/"], adds: [], checks: baseApp },
   {
     name: "add-again",
+    database: "verify",
     create: ["--target", "server/"],
     adds: [["--target", "server/"]],
     checks: baseApp,
   },
-  { name: "example", create: ["--target", "server/:example"], adds: [], checks: exampleApp },
+  {
+    name: "example",
+    database: "verify",
+    create: ["--target", "server/:example"],
+    adds: [],
+    checks: exampleApp,
+  },
   {
     name: "add-example",
+    database: "verify",
     create: ["--target", "server/"],
     adds: [],
     checks: [install, skillLinked, add(["--target", "server/:example"]), ...exampleApp],
+  },
+  {
+    name: "dev-stack",
+    database: "pnpm dev",
+    create: ["--target", "server/:example"],
+    adds: [],
+    checks: [install, devStackRoundTrip],
   },
 ]

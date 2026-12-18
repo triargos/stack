@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node dev/cli.ts",
     "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
     "start": "pnpm --filter ./apps/server start",
     "check": "effect-tsgo vp check && pnpm typecheck",

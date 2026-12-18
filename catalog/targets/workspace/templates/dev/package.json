@@ -1,0 +1,15 @@
+{
+  "name": "@repo/dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -b",
+    "typecheck:tsc": "tsc -b"
+  },
+  "dependencies": {
+    "@alchemy.run/docker": "2.0.0-beta.88",
+    "@effect/platform-node": "4.2.1",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.1"
+  }
+}
