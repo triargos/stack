@@ -17,6 +17,9 @@ export const proxyLock = `${proxyHome}/deploy.pid`;
 export const routesDir = `${proxyHome}/routes`;
 const dataDir = `${proxyHome}/data`;
 const configDir = `${proxyHome}/config`;
+// Created by `pnpm dev` before the container (`cli.ts`): Docker would create a missing bind-mount folder as root, and
+// on Linux Caddy runs as this user and could not write there.
+export const proxyFolders = [routesDir, dataDir, configDir] as const;
 // Caddy's local CA: written when Caddy starts, kept in `dataDir` across recreated containers.
 export const rootCa = `${dataDir}/caddy/pki/authorities/local/root.crt`;
 

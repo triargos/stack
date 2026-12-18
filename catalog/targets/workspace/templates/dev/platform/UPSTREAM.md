@@ -9,7 +9,10 @@
   `env.ts`, `host-port.ts`, `passthrough.ts`, `postgres.ts`, `proxy.ts`, `route.ts`, `stage.ts`.
 - **Left out**, because this app has no use for them and no file that stays imports them: `bucket.ts`,
   `object-storage.ts`, `redis.ts`, `references.ts`, `secrets.ts`, `traces.ts`, `traces-maple.ts`, `placeholders.ts`.
-- **Local edits**: one fix, in two files; it belongs upstream.
+- **Local edits**: two fixes; both belong upstream.
+  - `proxy.ts` exports `proxyFolders`, and `cli.ts` creates them before the proxy stack deploys. Why: Docker creates a
+    missing bind-mount folder as root; on Linux Caddy runs as the user and failed with "mkdir /data/caddy: permission
+    denied". Upstream's cloud sessions run as root, so it never showed there.
   - `stage.ts`: `attached` takes `forward`, which sends the child's stdout and stderr through this process instead of
     letting it inherit them. `cli.ts`: the proxy stack's `alchemy deploy` runs with `forward: true`.
   - Why: Alchemy's CLI ends its stdout and stderr as it exits (`exitingTeardown`, alchemy 2.0.0-beta.88). When

@@ -21,7 +21,7 @@ import stack from '../stack.ts';
 import { Commands } from './commands.ts';
 import { describe } from './describe.ts';
 import { passthroughArgv } from './passthrough.ts';
-import { proxyLock, proxyState, rootCa } from './proxy.ts';
+import { proxyFolders, proxyLock, proxyState, rootCa } from './proxy.ts';
 import { attached, compile, holdPidFile, holdStage, lastUrl, repoRoot, runningPid, stage } from './stage.ts';
 import * as os from 'node:os';
 
@@ -48,6 +48,11 @@ const proxy = (...args: ReadonlyArray<string>) =>
       orElse: () =>
         Effect.fail(new ProxyError({ reason: `is held by another \`pnpm dev\` for 3 minutes (${proxyLock})` })),
     }),
+    Effect.andThen(
+      Effect.flatMap(FileSystem.FileSystem, (fs) =>
+        Effect.forEach(proxyFolders, (folder) => fs.makeDirectory(folder, { recursive: true }), { discard: true }),
+      ).pipe(Effect.orDie),
+    ),
     Effect.andThen(
       attached(`${repoRoot}/node_modules/.bin/alchemy`, [...args, '--config', 'dev/platform/proxy.ts'], {
         cwd: repoRoot,
