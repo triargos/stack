@@ -23,16 +23,11 @@
       {
         "name": "@effect/language-service",
         // HttpApi, the HTTP router, SecureRandom, platform-node, sql-pg and @effect/vitest are marked unstable in Effect 4; the stack is built on them.
-        // The command line, child processes and Stdio run `pnpm dev` (dev/cli.ts).
         "allowedUnstableApis": [
           "effect/http-api",
           "effect/http",
           "effect/crypto",
-          "effect/cli",
-          "effect/process",
-          "effect/Stdio",
           "@effect/platform-node",
-          "@effect/platform-node-shared",
           "@effect/sql-pg",
           "@effect/vitest"
         ],

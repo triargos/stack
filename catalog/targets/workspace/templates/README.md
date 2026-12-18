@@ -4,11 +4,15 @@ An Effect 4 monorepo. It needs Node 26, pnpm, git and Docker.
 
 ```sh
 pnpm install
-pnpm dev                     # Postgres in Docker, migrations, the server in watch mode; prints the app's URL
+pnpm dev                     # Postgres in Docker, migrations, the server in watch mode; prints the app's HTTPS URL
+pnpm dev proxy trust         # once per machine: browsers trust the URL (macOS)
 pnpm dev run pnpm test       # the tests, on the dev database
-pnpm dev db psql             # psql on the dev database; `pnpm dev db reset` empties and migrates it
+pnpm dev psql                # psql on the dev database; `pnpm dev reset` empties and migrates it
 pnpm dev down                # remove the Postgres container and its data
 pnpm check                   # format check, lint and typecheck
 ```
+
+The app answers at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`), through one HTTPS proxy
+per machine on port 443: that port must be free, or held by this proxy already. `dev/README.md` has the details.
 
 `AGENTS.md` describes the packages, the commands and the rules they follow.

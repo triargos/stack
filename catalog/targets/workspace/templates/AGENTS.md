@@ -4,10 +4,11 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Commands
 
-- `pnpm dev`: starts Postgres in Docker, applies the migrations, and runs the server in watch mode. Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C stops the server; Postgres keeps running. It needs Docker and no `.env` file.
-- `pnpm dev run <command…>`: runs a command with the app's environment (`DATABASE_URL`, `PORT`) once `pnpm dev` has started. Tests that use the database run as `pnpm dev run pnpm test`.
-- `pnpm dev db psql`: opens psql on the app's database; its arguments pass to psql (`pnpm dev db psql -c '\dt'`). `pnpm dev db reset` empties the database and applies the migrations again.
-- `pnpm dev down`: removes the Postgres container and its data. Stop `pnpm dev` first.
+- `pnpm dev`: starts Postgres in Docker, applies the migrations, and runs the server in watch mode at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C or `pnpm dev stop` stops the server; Postgres keeps running. It needs Docker, port 443 free or already held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
+- `pnpm dev run <command…>`: runs a command with the app's environment (`DATABASE_URL`, `BASE_URL`, `NODE_EXTRA_CA_CERTS`) once `pnpm dev` has started. Tests that use the database run as `pnpm dev run pnpm test`.
+- `pnpm dev psql`: opens psql on the app's database; its arguments pass to psql (`pnpm dev psql -c '\dt'`). `pnpm dev reset` replaces the database with an empty one and applies the migrations.
+- `pnpm dev down`: removes the Postgres container and its data. Stop `pnpm dev` first. `pnpm dev describe` lists every dev command.
+- `pnpm dev proxy trust`: once per machine, so browsers trust the HTTPS URL (macOS keychain).
 - `pnpm check`: format check and lint (Vite+, with the Effect rules), then typecheck. No tests.
 - `pnpm format`, `pnpm lint`, `pnpm typecheck` run one of those; `pnpm integrity` fails a branch that weakens the checks.
 - `pnpm test`: vitest in every package.
