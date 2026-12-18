@@ -1,4 +1,4 @@
-import { Api } from "@repo/contract"
+import { Api } from "@repo/contract/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

@@ -1,6 +1,5 @@
 import { Context, Effect, FileSystem, Layer, Path } from "effect"
 
-/** One verify run: a fresh temp directory that holds every generated app and the command log. */
 export class VerifyRun extends Context.Service<
   VerifyRun,
   {

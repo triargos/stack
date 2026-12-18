@@ -6,9 +6,13 @@ export const DomainPackage = Package.named("domain")
 
 export const DomainLayer = Catalog.module("domain-layer", {
   title: "Domain layer",
-  description: "Aggregates, states, rules, events. Imports nothing.",
+  description: "Per module: aggregate, rules, errors, repository port. Imports nothing.",
   visibility: "internal",
   on: [DomainPackage],
   supportedRuntimes: ["node"],
-  contributions: [copyTemplates("targets/domain")],
+  contributions: [
+    copyTemplates("targets/domain"),
+    Catalog.packageJson().export("./user", "./src/user/user-id.ts"),
+    Catalog.packageJson().dependency("effect", "4.2.1"),
+  ],
 })

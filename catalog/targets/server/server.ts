@@ -1,5 +1,5 @@
 import * as Catalog from "@stack-effect/author"
-import { ApplicationLayer, ApplicationPackage } from "../application/application.ts"
+import { ModulesLayer, ModulesPackage } from "../modules/modules.ts"
 import { ContractLayer, ContractPackage } from "../contract/contract.ts"
 import { DbLayer, DbPackage } from "../db/db.ts"
 import { DomainLayer, DomainPackage } from "../domain/domain.ts"
@@ -25,13 +25,13 @@ export const ServerCore = Catalog.module("server-core", {
   supportedRuntimes: ["node"],
   dependencies: [
     Catalog.requiresModule(DomainLayer, { on: DomainPackage }),
-    Catalog.requiresModule(ApplicationLayer, { on: ApplicationPackage }),
+    Catalog.requiresModule(ModulesLayer, { on: ModulesPackage }),
     Catalog.requiresModule(ContractLayer, { on: ContractPackage }),
     Catalog.requiresModule(DbLayer, { on: DbPackage }),
   ],
   contributions: [
     Catalog.packageJson().workspace("@repo/domain"),
-    Catalog.packageJson().workspace("@repo/application"),
+    Catalog.packageJson().workspace("@repo/modules"),
     Catalog.packageJson().workspace("@repo/contract"),
     Catalog.packageJson().workspace("@repo/db"),
   ],

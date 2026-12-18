@@ -1,15 +1,14 @@
 import { Duration, Effect, FileSystem, Path, Schedule, Schema } from "effect"
-import { HttpClient } from "effect/http"
+import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 import { createServer } from "node:net"
 import { isDeepStrictEqual } from "node:util"
 import { runCommand, startCommand } from "./command.ts"
-import { CheckFailedError, exitedZero, lastLines, type Check } from "./scenario.ts"
+import { CheckFailedError, exitedZero, lastLines, type Check, type GeneratedApp } from "./scenario.ts"
 
-/** Runs a command in the app root and passes when it exits 0. */
 export const commandSucceeds = (executable: string, args: ReadonlyArray<string>): Check => ({
   name: `${executable} ${args.join(" ")}`,
   run: (app) =>
-    runCommand(app.directory, executable, args).pipe(
+    runCommand(app.directory, executable, args, app.environment).pipe(
       Effect.flatMap((result) => exitedZero(executable, result)),
     ),
 })
@@ -17,7 +16,6 @@ export const commandSucceeds = (executable: string, args: ReadonlyArray<string>)
 // CI sets pnpm's frozen-lockfile default; a fresh app has no lockfile yet.
 export const install = commandSucceeds("pnpm", ["install", "--no-frozen-lockfile", "--reporter=append-only"])
 
-/** Passes when `pnpm typecheck` exits 0 and ran in every one of `packageDirectories`. */
 export const typecheck = (packageDirectories: ReadonlyArray<string>): Check => ({
   name: `pnpm typecheck in ${packageDirectories.join(", ")}`,
   run: (app) =>
@@ -32,13 +30,10 @@ export const typecheck = (packageDirectories: ReadonlyArray<string>): Check => (
     }),
 })
 
-/** A file that breaks exactly `rules`, written into the app for one run of a root script. */
 export interface Violation {
   readonly script: "lint" | "typecheck"
-  /** Relative to the app root */
   readonly file: string
   readonly source: string
-  /** As the script prints them: `anti-slop(no-instanceof)`, `effect(floatingEffect)`, `TS2345` */
   readonly rules: ReadonlyArray<string>
 }
 
@@ -56,7 +51,6 @@ const reportedRules = (script: Violation["script"], output: string) =>
     ? [...output.matchAll(lintError)].map((match) => match[1] ?? "")
     : [...output.matchAll(typecheckError)].map((match) => match[2] ?? match[1] ?? "")
 
-/** Passes when `pnpm <script>` fails with errors from exactly `violation.rules` once the file is in place. */
 export const rejects = (violation: Violation): Check => ({
   name: `pnpm ${violation.script} rejects ${violation.file} with ${violation.rules.join(", ")}`,
   run: (app) =>
@@ -85,10 +79,6 @@ const gitIdentity = {
   GIT_COMMITTER_EMAIL: "verify@localhost",
 }
 
-/**
- * Commits the app as `main`, then passes when `pnpm integrity` fails with `finding` once the file is in place.
- * Leaves the app a git repository, so it runs last.
- */
 export const integrityRejects = (change: {
   readonly file: string
   readonly source: string
@@ -102,7 +92,8 @@ export const integrityRejects = (change: {
       for (const args of [
         ["init", "--initial-branch=main"],
         ["add", "--all"],
-        ["commit", "--quiet", "-m", "base"],
+        // The machine's git config may sign commits through an agent that is not there.
+        ["-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base"],
       ]) {
         yield* exitedZero(`git ${args[0]}`, yield* runCommand(app.directory, "git", args, gitIdentity))
       }
@@ -121,7 +112,6 @@ const PackageManifest = Schema.fromJsonString(
   Schema.Struct({ dependencies: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)) }),
 )
 
-/** Passes when the package's `@repo/*` dependencies are exactly `expected`. */
 export const workspaceDependencies = (packageDirectory: string, expected: ReadonlyArray<string>): Check => ({
   name: `${packageDirectory} depends on ${expected.length === 0 ? "no workspace package" : expected.join(", ")}`,
   run: (app) =>
@@ -153,33 +143,94 @@ const freePort = Effect.callback<number>((resume) => {
 
 const startupTimeout = Duration.seconds(30)
 
-/** Starts the app with `pnpm start` on a free port and passes when `GET path` answers 200 with `expectedBody`. */
+const failWith = (error: { readonly message: string }) => new CheckFailedError({ detail: error.message })
+
+const startServer = Effect.fn("startServer")(function* (app: GeneratedApp) {
+  const port = yield* freePort
+  const server = yield* startCommand(app.directory, "pnpm", ["start"], {
+    ...app.environment,
+    PORT: String(port),
+  })
+  const exited = server.exitCode.pipe(
+    Effect.flatMap((code) => new CheckFailedError({ detail: `server exited ${code} before answering` })),
+  )
+  return { url: (path: string) => `http://127.0.0.1:${port}${path}`, exited }
+})
+
+type StartedServer = Effect.Success<ReturnType<typeof startServer>>
+
+const firstAnswer = (server: StartedServer, path: string) =>
+  HttpClient.get(server.url(path)).pipe(
+    Effect.retry({
+      while: (error) => error.reason._tag === "TransportError",
+      schedule: Schedule.spaced("250 millis"),
+    }),
+    Effect.mapError(failWith),
+    (answer) => Effect.raceFirst(answer, server.exited),
+    Effect.timeoutOrElse({
+      duration: startupTimeout,
+      orElse: () => new CheckFailedError({ detail: `no answer within ${Duration.format(startupTimeout)}` }),
+    }),
+  )
+
+const jsonWithStatus = (response: HttpClientResponse.HttpClientResponse, status: number) =>
+  Effect.gen(function* () {
+    const body = yield* response.json.pipe(Effect.mapError(failWith))
+    if (response.status !== status) {
+      return yield* new CheckFailedError({ detail: `answered ${response.status} ${JSON.stringify(body)}` })
+    }
+    return body
+  })
+
 export const serverAnswers = (path: string, expectedBody: unknown): Check => ({
   name: `pnpm start, then GET ${path} answers ${JSON.stringify(expectedBody)}`,
   run: (app) =>
     Effect.gen(function* () {
-      const port = yield* freePort
-      const server = yield* startCommand(app.directory, "pnpm", ["start"], { PORT: String(port) })
-      const serverExited = server.exitCode.pipe(
-        Effect.flatMap((code) => new CheckFailedError({ detail: `server exited ${code} before answering` })),
-      )
-      const firstAnswer = HttpClient.get(`http://127.0.0.1:${port}${path}`).pipe(
-        Effect.retry({
-          while: (error) => error.reason._tag === "TransportError",
-          schedule: Schedule.spaced("250 millis"),
-        }),
-        Effect.flatMap((response) => response.json),
-        Effect.mapError((error) => new CheckFailedError({ detail: error.message })),
-      )
-      const body = yield* Effect.raceFirst(firstAnswer, serverExited).pipe(
-        Effect.timeoutOrElse({
-          duration: startupTimeout,
-          orElse: () =>
-            new CheckFailedError({ detail: `no answer within ${Duration.format(startupTimeout)}` }),
-        }),
-      )
+      const server = yield* startServer(app)
+      const response = yield* firstAnswer(server, path)
+      const body = yield* jsonWithStatus(response, 200)
       if (!isDeepStrictEqual(body, expectedBody)) {
         return yield* new CheckFailedError({ detail: `answered ${JSON.stringify(body)}` })
       }
     }).pipe(Effect.scoped),
 })
+
+const NoteBody = Schema.Struct({
+  noteId: Schema.String,
+  text: Schema.String,
+  createdBy: Schema.String,
+  createdAt: Schema.String,
+})
+
+const decode =
+  <S extends Schema.Top & { readonly DecodingServices: never }>(schema: S) =>
+  (body: unknown) =>
+    Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failWith))
+
+export const notesRoundTrip: Check = {
+  name: "pnpm start, then POST /notes answers the new note and GET /notes lists it",
+  run: (app) =>
+    Effect.gen(function* () {
+      const server = yield* startServer(app)
+      yield* firstAnswer(server, "/health")
+      const text = `Buy milk ${Date.now()}`
+      const created = yield* HttpClientRequest.post(server.url("/notes")).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ text }),
+        HttpClient.execute,
+        Effect.mapError(failWith),
+        Effect.flatMap((response) => jsonWithStatus(response, 201)),
+        Effect.flatMap(decode(NoteBody)),
+      )
+      const notes = yield* HttpClient.get(server.url("/notes")).pipe(
+        Effect.mapError(failWith),
+        Effect.flatMap((response) => jsonWithStatus(response, 200)),
+        Effect.flatMap(decode(Schema.Array(NoteBody))),
+      )
+      const listed = notes.find((note) => note.noteId === created.noteId)
+      if (created.text !== text || created.createdBy !== "dev-user" || !isDeepStrictEqual(listed, created)) {
+        return yield* new CheckFailedError({
+          detail: `created ${JSON.stringify(created)}, listed ${JSON.stringify(notes)}`,
+        })
+      }
+    }).pipe(Effect.scoped),
+}

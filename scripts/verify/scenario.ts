@@ -3,10 +3,12 @@ import type { HttpClient } from "effect/http"
 import type { PlatformError } from "effect/PlatformError"
 import type { ChildProcessSpawner } from "effect/process"
 import { runStackEffect, type CommandResult } from "./command.ts"
+import { Postgres } from "./postgres.ts"
 import { VerifyRun } from "./verify-run.ts"
 
 export interface GeneratedApp {
   readonly directory: string
+  readonly environment: Record<string, string>
 }
 
 export class CheckFailedError extends Schema.TaggedError<CheckFailedError>()("CheckFailedError", {
@@ -15,6 +17,7 @@ export class CheckFailedError extends Schema.TaggedError<CheckFailedError>()("Ch
 
 export type CheckServices =
   | VerifyRun
+  | Postgres
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
   | Path.Path
@@ -25,17 +28,13 @@ export interface Check {
   readonly run: (app: GeneratedApp) => Effect.Effect<void, CheckFailedError | PlatformError, CheckServices>
 }
 
-/** `create` with flags only, then each `add` in order, then the checks in the generated app. */
 export interface Scenario {
   readonly name: string
-  /** Flags after `create <name>`, at least one `--target` */
   readonly create: ReadonlyArray<string>
-  /** Flags of each `add` */
   readonly adds: ReadonlyArray<ReadonlyArray<string>>
   readonly checks: ReadonlyArray<Check>
 }
 
-/** The end of a command's output, for a FAIL line. */
 export const lastLines = (output: string) => output.trimEnd().split("\n").slice(-25).join("\n")
 
 export const exitedZero = (label: string, result: CommandResult) =>
@@ -67,7 +66,7 @@ const create = (scenario: Scenario): Check => ({
     }),
 })
 
-const add = (flags: ReadonlyArray<string>): Check => ({
+export const add = (flags: ReadonlyArray<string>): Check => ({
   name: `stack-effect add ${flags.join(" ")}`,
   run: (app) =>
     runStackEffect(app.directory, ["add", "--yes", ...flags]).pipe(
@@ -80,11 +79,15 @@ const report = (scenario: string, outcome: "PASS" | "FAIL" | "SKIP", check: stri
     `${outcome} [${scenario}] ${check}${detail === "" ? "" : `\n  ${detail.replaceAll("\n", "\n  ")}`}`,
   )
 
-/** Runs every step in order and stops at the first failure, reporting the rest as SKIP. */
 export const runScenario = Effect.fn("runScenario")(function* (scenario: Scenario) {
   const run = yield* VerifyRun
   const path = yield* Path.Path
-  const app: GeneratedApp = { directory: path.join(run.directory, scenario.name) }
+  const postgres = yield* Postgres
+  const databaseUrl = yield* postgres.createDatabase(scenario.name)
+  const app: GeneratedApp = {
+    directory: path.join(run.directory, scenario.name),
+    environment: { DATABASE_URL: databaseUrl },
+  }
   const steps: ReadonlyArray<Check> = [create(scenario), ...scenario.adds.map(add), ...scenario.checks]
   let failed = false
   for (const step of steps) {

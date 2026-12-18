@@ -9,8 +9,34 @@ The catalog is served from GitHub Pages at `https://triargos.github.io/stack/cat
 ```sh
 pnpm dlx stack-effect@0.30.0 create my-app --yes --package-manager pnpm --typescript 7 \
   --catalog stack=https://triargos.github.io/stack/catalog.json --target server/
-cd my-app && pnpm install && pnpm check && pnpm test && pnpm start   # GET /health -> {"status":"ok"}
+cd my-app && pnpm install && pnpm check
+export DATABASE_URL=postgres://user:password@127.0.0.1:5432/my_app   # any Postgres 18
+pnpm db:migrate && pnpm test && pnpm start   # GET /health -> {"status":"ok"}
 ```
+
+The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
+
+| Package             | Holds                                                                                                                                                      | Imports              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing              |
+| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing              |
+| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain               |
+| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db |
+| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | all                  |
+
+Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
+
+`--target server/:example` (or `stack-effect add --yes --target server/:example` in an existing app) adds the `example` block: one `Note` aggregate through every layer, with `POST /notes` (answers the note, read back) and `GET /notes`, a test of the use case on `layerNoDeps` with a fake repository, and a test of the Drizzle adapters against a migrated `DATABASE_URL`. Copy it for the next aggregate. The block's server edits print imports with semicolons, so run `pnpm format` after it (stack-effect lists it as a skipped script).
+
+## Database
+
+The app has one `PgClient` (`@effect/sql-pg`), built by `Db.layer` in `packages/db/src/db.ts` from the redacted `DATABASE_URL`; Drizzle runs on it. Each adapter's `.layer` provides `Db.layer`, and a layer is built once per app, so every adapter shares one pool. The base server uses no adapter, so it starts without `DATABASE_URL`; with the `example` block it needs it.
+
+- `pnpm db:generate`: drizzle-kit writes a migration to `packages/db/drizzle/` from the `src/*-table.ts` files.
+- `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`.
+- `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/modules`). That test inserts notes with fresh ids and leaves them.
+
+Requests act for a `CurrentUser { userId, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. In development the server wires `DevIdentity`, a fixed user; an identity block replaces that one line in `apps/server/src/main.ts`.
 
 The app's `pnpm check` runs `lint` (oxlint with the vendored anti-slop rules and `tools/oxlint/boundaries`), `format:check` (oxfmt) and `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm test` runs vitest in every package. `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
 
@@ -25,7 +51,7 @@ pnpm verify    # builds, serves the catalog, runs every scenario, one PASS/FAIL/
 pnpm lint && pnpm format:check && pnpm typecheck
 ```
 
-`pnpm verify` creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths). CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
+`pnpm verify` needs Docker: it starts one Postgres 18 container on a free port in 54340-54349, gives each scenario its own database, and removes the container at the end. It creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths). CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
 ## Layout
 
@@ -34,16 +60,20 @@ catalog/catalog.ts              the entry: registers every definition
 catalog/templates.ts            copyTemplates / copyTemplate, always createOnly
 catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
+catalog/blocks/<block>/<block>.ts  a block: modules that add files and structured edits to targets
+catalog/blocks/<block>/<layer>/templates/  the files a block copies into one layer package
 catalog/targets/workspace/{gitignore,oxlintrc.json}  copied as dotfiles; outside templates/ so they do not act on this repo
+catalog/targets/workspace/templates/.agents/skills/effect-ddd/  the vendored skill, byte-for-byte (oxfmt ignores it)
 scripts/build.ts                pnpm build
 scripts/verify.ts               pnpm verify
 scripts/verify/scenarios.ts     the scenarios, as data
 scripts/verify/checks.ts        the checks scenarios use, among them `rejects`: a file that must fail one rule
+scripts/verify/postgres.ts      the run's Postgres container
 ```
 
 ## Add a block
 
-1. Write `catalog/blocks/<block>/<block>.ts` with one `Catalog.module`, `on` the target it extends, and copy its files with `copyTemplates("blocks/<block>")`. Never use `Catalog.copy` or `Catalog.file` directly: every file must be `createOnly`, or a later `add` overwrites hand edits (`pnpm build` refuses it).
+1. Write `catalog/blocks/<block>/<block>.ts` with a `Catalog.module` `on` the target it extends; copy its files with `copyTemplates("blocks/<block>/...")`. A block that reaches into the layer packages adds one internal module per package and requires them (`catalog/blocks/example/example.ts`). Edit existing files only with structured edits (`Catalog.mergeLayer`, `Catalog.typescript(...).callArgument`, `Catalog.packageJson()`); expose each file another package imports with `Catalog.packageJson().export`. Never use `Catalog.copy` or `Catalog.file` directly: every file must be `createOnly`, or a later `add` overwrites hand edits (`pnpm build` refuses it).
 2. Put its files in `catalog/blocks/<block>/templates/`, laid out as they land in the target.
 3. Add the module to `definitions` in `catalog/catalog.ts`.
 4. Add a scenario to `scripts/verify/scenarios.ts`: the `create` flags, the `add` flags (`["--target", "server/:<block>"]`), and the checks.

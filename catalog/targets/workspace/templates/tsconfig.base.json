@@ -22,8 +22,15 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // HttpApi, the HTTP router, platform-node and @effect/vitest are marked unstable in Effect 4; the stack is built on them.
-        "allowedUnstableApis": ["effect/http-api", "effect/http", "@effect/platform-node", "@effect/vitest"],
+        // HttpApi, the HTTP router, SecureRandom, platform-node, sql-pg and @effect/vitest are marked unstable in Effect 4; the stack is built on them.
+        "allowedUnstableApis": [
+          "effect/http-api",
+          "effect/http",
+          "effect/crypto",
+          "@effect/platform-node",
+          "@effect/sql-pg",
+          "@effect/vitest"
+        ],
         "diagnosticSeverity": {
           "abortControllerInEffect": "error",
           "acquireReleaseDisposable": "error",

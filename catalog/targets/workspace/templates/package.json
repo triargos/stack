@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "effect-tsgo patch --typescript",
+    "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
     "start": "pnpm --filter ./apps/server start",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
@@ -12,7 +12,9 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "pnpm -r --no-bail --stream --if-present test",
-    "integrity": "node tools/oxlint/anti-slop/integrity/run.ts"
+    "integrity": "node tools/oxlint/anti-slop/integrity/run.ts",
+    "db:generate": "pnpm --filter @repo/db generate",
+    "db:migrate": "pnpm --filter @repo/db migrate"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.4",

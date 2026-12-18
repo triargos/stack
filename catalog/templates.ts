@@ -7,7 +7,6 @@ import * as Catalog from "@stack-effect/author"
  */
 const createOnly = { createOnly: true } as const
 
-/** Copies `<definition>/templates/**` into the selected target. */
 export const copyTemplates = (definition: string) => Catalog.copyAll(`${definition}/templates`, createOnly)
 
 export const copyTemplate = (source: string, destination: string) =>

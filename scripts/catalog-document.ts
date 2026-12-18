@@ -20,7 +20,6 @@ const fileContributionsNotCreateOnly = (definition: Definition) =>
       : [],
   )
 
-/** Builds the catalog and writes it to `dist/catalog.json`. Refuses a file contribution that is not `createOnly`. */
 export const buildCatalogDocument = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const { document, json } = yield* buildEntry(entry)
