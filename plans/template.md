@@ -88,6 +88,7 @@ Each step ends with the catalog's verify script green: from an empty directory i
 - [ ] 1 Catalog repo: author setup, hosting, the verify script, CI.
 - [ ] 2 Base workspace and tooling; the two custom lint rules.
 - [ ] 3 Base app: layer packages, server, Drizzle; the `example` block and its tests.
+- [ ] 3b Vite+ for lint and format, with the Effect diagnostics as lint rules; format-on-edit and lint-before-stop hooks for Claude Code and Pi.
 - [ ] 4 Alchemy dev stack: `pnpm dev`, `pnpm dev db ...`.
 - [ ] 5 `identity-dev`, `email`, `identity-better-auth`.
 - [ ] 6 `web`.

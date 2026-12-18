@@ -30,6 +30,19 @@ export const typecheck = (packageDirectories: ReadonlyArray<string>): Check => (
     }),
 })
 
+/** Writes `source` to `file` in the app until the scope closes. */
+const writeUntilClosed = (app: GeneratedApp, file: string, source: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const absolute = path.join(app.directory, file)
+    yield* fs.makeDirectory(path.dirname(absolute), { recursive: true })
+    yield* Effect.acquireRelease(fs.writeFileString(absolute, source), () =>
+      fs.remove(absolute).pipe(Effect.orDie),
+    )
+    return absolute
+  })
+
 export interface Violation {
   readonly script: "lint" | "typecheck"
   readonly file: string
@@ -40,7 +53,7 @@ export interface Violation {
 const lintError = /^\S+:\d+:\d+: .* \[Error\/(\S+\(\S+\))\]$/gm
 const typecheckError = /: error (TS\d+): .*?(effect\(\w+\))?$/gm
 
-/** oxlint picks its output format from the environment (annotations on GitHub Actions), so the check names one. */
+/** Vite+'s oxlint picks its output format from the environment (annotations on GitHub Actions), so the check names one. */
 const scriptArguments = {
   lint: ["lint", "--format", "unix"],
   typecheck: ["typecheck"],
@@ -55,13 +68,7 @@ export const rejects = (violation: Violation): Check => ({
   name: `pnpm ${violation.script} rejects ${violation.file} with ${violation.rules.join(", ")}`,
   run: (app) =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const file = path.join(app.directory, violation.file)
-      yield* fs.makeDirectory(path.dirname(file), { recursive: true })
-      yield* Effect.acquireRelease(fs.writeFileString(file, violation.source), () =>
-        fs.remove(file).pipe(Effect.orDie),
-      )
+      yield* writeUntilClosed(app, violation.file, violation.source)
       const result = yield* runCommand(app.directory, "pnpm", scriptArguments[violation.script])
       const reported = [...new Set(reportedRules(violation.script, result.output))].sort()
       if (result.exitCode === 0 || !isDeepStrictEqual(reported, [...violation.rules].sort())) {
@@ -79,6 +86,22 @@ const gitIdentity = {
   GIT_COMMITTER_EMAIL: "verify@localhost",
 }
 
+/** Commits the app as it is on `main`, the base that `pnpm integrity` compares with. */
+const commitAsMain = (app: GeneratedApp) =>
+  Effect.forEach(
+    [
+      ["init", "--initial-branch=main"],
+      ["add", "--all"],
+      // The machine's git config may sign commits through an agent that is not there.
+      ["-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base"],
+    ],
+    (args) =>
+      runCommand(app.directory, "git", args, gitIdentity).pipe(
+        Effect.flatMap((result) => exitedZero(`git ${args[0]}`, result)),
+      ),
+    { discard: true },
+  )
+
 export const integrityRejects = (change: {
   readonly file: string
   readonly source: string
@@ -87,23 +110,78 @@ export const integrityRejects = (change: {
   name: `pnpm integrity rejects ${change.file} with ${change.finding}`,
   run: (app) =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      for (const args of [
-        ["init", "--initial-branch=main"],
-        ["add", "--all"],
-        // The machine's git config may sign commits through an agent that is not there.
-        ["-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base"],
-      ]) {
-        yield* exitedZero(`git ${args[0]}`, yield* runCommand(app.directory, "git", args, gitIdentity))
-      }
-      const file = path.join(app.directory, change.file)
-      yield* Effect.acquireRelease(fs.writeFileString(file, change.source), () =>
-        fs.remove(file).pipe(Effect.orDie),
-      )
+      yield* commitAsMain(app)
+      yield* writeUntilClosed(app, change.file, change.source)
       const result = yield* runCommand(app.directory, "pnpm", ["integrity"])
       if (result.exitCode !== 1 || !result.output.includes(change.finding)) {
         return yield* new CheckFailedError({ detail: `exited ${result.exitCode}\n${result.output}` })
+      }
+    }).pipe(Effect.scoped),
+})
+
+const HookCommand = Schema.Struct({ command: Schema.String })
+
+const ClaudeSettings = Schema.fromJsonString(
+  Schema.Struct({
+    hooks: Schema.Struct({
+      PostToolUse: Schema.Array(Schema.Struct({ hooks: Schema.Array(HookCommand) })),
+      Stop: Schema.Array(Schema.Struct({ hooks: Schema.Array(HookCommand) })),
+    }),
+  }),
+)
+
+type ClaudeHookEvent = "PostToolUse" | "Stop"
+
+/** Runs the app's Claude Code hook for `event` from `.claude/settings.json`, as Claude Code does: through a shell. */
+const runClaudeHook = (app: GeneratedApp, event: ClaudeHookEvent) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const text = yield* fs.readFileString(path.join(app.directory, ".claude", "settings.json"))
+    const settings = yield* Schema.decodeUnknownEffect(ClaudeSettings)(text).pipe(
+      Effect.mapError((issue) => new CheckFailedError({ detail: String(issue) })),
+    )
+    const command = settings.hooks[event][0]?.hooks[0]?.command
+    if (command === undefined) {
+      return yield* new CheckFailedError({ detail: `no ${event} hook in .claude/settings.json` })
+    }
+    return yield* runCommand(app.directory, "sh", ["-c", command], { CLAUDE_PROJECT_DIR: app.directory })
+  })
+
+export const claudeEditHookFormats = (change: {
+  readonly file: string
+  readonly source: string
+  readonly formatted: string
+}): Check => ({
+  name: `Claude's PostToolUse hook formats ${change.file}`,
+  run: (app) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const file = yield* writeUntilClosed(app, change.file, change.source)
+      const result = yield* runClaudeHook(app, "PostToolUse")
+      const after = yield* fs.readFileString(file)
+      if (result.exitCode !== 0 || after !== change.formatted) {
+        return yield* new CheckFailedError({
+          detail: `exited ${result.exitCode}, left ${JSON.stringify(after)}\n${lastLines(result.output)}`,
+        })
+      }
+    }).pipe(Effect.scoped),
+})
+
+export const claudeStopHookRejects = (change: {
+  readonly file: string
+  readonly source: string
+  readonly rule: string
+}): Check => ({
+  name: `Claude's Stop hook rejects ${change.file} with ${change.rule}`,
+  run: (app) =>
+    Effect.gen(function* () {
+      yield* writeUntilClosed(app, change.file, change.source)
+      const result = yield* runClaudeHook(app, "Stop")
+      if (result.exitCode !== 2 || !result.output.includes(change.rule)) {
+        return yield* new CheckFailedError({
+          detail: `exited ${result.exitCode}\n${lastLines(result.output)}`,
+        })
       }
     }).pipe(Effect.scoped),
 })

@@ -4,10 +4,17 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Commands
 
-- `pnpm check`: lint, format check, typecheck. No tests.
+- `pnpm check`: format check and lint (Vite+, with the Effect rules), then typecheck. No tests.
+- `pnpm format`, `pnpm lint`, `pnpm typecheck` run one of those; `pnpm integrity` fails a branch that weakens the checks.
 - `pnpm test`: vitest in every package. Database tests need `DATABASE_URL`, migrated.
 - `pnpm db:migrate`: applies `packages/db/drizzle/` to `DATABASE_URL`.
 - `pnpm db:generate`: writes a migration from the `packages/db/src/*-table.ts` files.
+
+## Hooks
+
+- After every edit, Claude Code and Pi run `pnpm format`; read the file again before the next edit.
+- Before the agent stops, they run `pnpm check` and hand back what fails.
+- Claude Code runs them from `.claude/settings.json`; Pi from `.pi/extensions/lint.ts`, only once the project is trusted (`/trust`). Without hooks, run `pnpm check` before you finish.
 
 ## Where the skill's folders live here
 

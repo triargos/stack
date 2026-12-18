@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm --dir \"$CLAUDE_PROJECT_DIR\" -s format >/dev/null",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm --dir \"$CLAUDE_PROJECT_DIR\" -s check >&2 || exit 2",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

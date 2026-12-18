@@ -4,20 +4,18 @@ import { copyTemplate, copyTemplates } from "../../templates.ts"
 
 /**
  * `init` and `create` always select the workspace, so the base app hangs off its required `base-app` module.
- * `.gitignore` and `.oxlintrc.json` sit beside this file, not in `templates/`: there they would act on the
- * catalog project itself.
+ * `.gitignore` sits beside this file, not in `templates/`: there it would act on the catalog project itself.
  */
 export const Workspace = Catalog.target({
   kind: "workspace",
   title: "Workspace",
-  description: "pnpm workspace on Node 26 and TypeScript 7, with typecheck, lint, format and test",
+  description: "pnpm workspace on Node 26 and TypeScript 7, with Vite+ lint and format, typecheck and test",
   visibility: "internal",
   supportedRuntimes: ["node"],
   requiredModules: ["base-app"],
   contributions: [
     copyTemplates("targets/workspace"),
     copyTemplate("targets/workspace/gitignore", ".gitignore"),
-    copyTemplate("targets/workspace/oxlintrc.json", ".oxlintrc.json"),
   ],
 })
 

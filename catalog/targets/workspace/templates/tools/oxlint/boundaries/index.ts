@@ -117,9 +117,9 @@ const isEnvKey = (property: ESTree.ObjectPattern["properties"][number]): boolean
 const noProcessEnv = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Read process.env only in config files (src/config/, *.config.ts)." },
+    docs: { description: "No file reads process.env." },
     messages: {
-      env: "Read process.env only in config files (src/config/, *.config.ts): read the value with Effect's Config.",
+      env: "Don't read process.env: read the value with Effect's Config.",
     },
   },
   createOnce(context) {

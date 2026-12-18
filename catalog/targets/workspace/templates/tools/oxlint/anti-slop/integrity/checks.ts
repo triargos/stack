@@ -40,7 +40,7 @@ const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 const isOxlintConfig = (path: string): boolean =>
-	/^\.oxlintrc(?:\.[\w-]+)?\.jsonc?$|^oxlint\.config\.[cm]?[jt]s$/.test(basename(path));
+	/^\.oxlintrc(?:\.[\w-]+)?\.jsonc?$|^(?:oxlint|vite)\.config\.[cm]?[jt]s$/.test(basename(path));
 
 const DIRECTIVE = /(?:\/\/|\/\*)\s*((?:oxlint|eslint)-disable(?:-next-line|-line)?)(?=[\s*]|$)([^\n]*?)(?:\*\/|$)/g;
 

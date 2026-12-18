@@ -1,2 +1,5 @@
 node_modules
 *.tsbuildinfo
+# Pi's local state; its project extensions are shared.
+.pi/*
+!.pi/extensions/

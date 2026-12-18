@@ -3,8 +3,8 @@
 - Source: https://github.com/k-mistele/anti-slop (Kyle Mistele's fork of https://github.com/dmmulroy/anti-slop)
 - Commit: `82550e3682368fc31b4490c3891f6c6c8e07436c` (2026-12-11)
 - Copied from: `skills/install-anti-slop/assets/anti-slop/` with `skills/install-anti-slop/scripts/install.mjs`, plus the repository `LICENSE`
-- Configured in `.oxlintrc.json` at the workspace root. The `integrity` script is `node tools/oxlint/anti-slop/integrity/run.ts`.
-- Dependencies, pinned to the versions this commit is tested with: `oxlint` and `@oxlint/plugins` 1.96.0, `tsrs` 7.1.0-beta.tsrs8, `@interfere/landmines` 0.1.0, `eslint-plugin-ai-guard` 1.4.8, `@typescript-eslint/parser` 8.73.0, `@enfect/oxlint` 0.10.1, `oxlint-plugin-effect` 0.32.4, `@effect/tsgo` 0.74.4; `eslint` 10.15.0 and `typescript` 6.0.3 from its lockfile. The plugin packages live in `tools/oxlint/package.json`, not the root: `@typescript-eslint/parser` 8.73.0 refuses TypeScript 7, so ai-guard's integrity check parses test files with the TypeScript 6 installed there, while the app type-checks with TypeScript 7 at the root.
+- Configured in the `lint` block of `vite.config.ts` at the workspace root, run by Vite+ (`effect-tsgo vp lint`). The `integrity` script is `node tools/oxlint/anti-slop/integrity/run.ts`.
+- Dependencies, pinned to the versions this commit is tested with: `oxlint` and `@oxlint/plugins` 1.96.0 (`vite-plus` 1.9.0 bundles that `oxlint`; it brings `tsrs` 7.1.0-beta.tsrs7 where this commit tests 7.1.0-beta.tsrs8), `@interfere/landmines` 0.1.0, `eslint-plugin-ai-guard` 1.4.8, `@typescript-eslint/parser` 8.73.0, `@enfect/oxlint` 0.10.1, `oxlint-plugin-effect` 0.32.4, `@effect/tsgo` 0.76.2 (this commit tests 0.74.4, which does not support Vite+'s `tsrs`); `eslint` 10.15.0 and `typescript` 6.0.3 from its lockfile. The plugin packages live in `tools/oxlint/package.json`, not the root: `@typescript-eslint/parser` 8.73.0 refuses TypeScript 7, so ai-guard's integrity check parses test files with the TypeScript 6 installed there, while the app type-checks with TypeScript 7 at the root.
 - `pnpm-workspace.yaml` overrides `@interfere/landmines>@oxlint/plugins` to 1.96.0, as this commit's `package.json` does.
 
 ## Not copied
@@ -15,7 +15,9 @@
 
 ## Local changes
 
-None. Every copied file matches the commit above.
+- `integrity/checks.ts`, `isOxlintConfig`: also matches `vite.config.*`, where the lint config lives under Vite+, so `integrity` still reports a weakened rule, an added ignore pattern or a dropped JS plugin there. It reads the whole file, so an ignore pattern added to the `fmt` block is reported too.
+
+Every other copied file matches the commit above.
 
 ## License
 
