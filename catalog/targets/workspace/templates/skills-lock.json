@@ -1,8 +1,8 @@
 {
   "skills": {
     "effect-ddd": {
-      "commit": "6eac1ae44ca299934b3cd084762cf92f0f24419d",
-      "computedHash": "2a5d058cf2d209722d23464e0541d3c547a2ae3d0f9dace3b5f292383e96aa7b",
+      "commit": "925f91fa0910f78e0e78c1576ab71ab4f9720515",
+      "computedHash": "8b0dbb9dc8212bae1fc12b05f3b2f19b8de5920e385a2f9ecc88a67f86f3a4f3",
       "skillPath": "skills/effect-ddd/SKILL.md",
       "source": "timzolleis/effect-ddd",
       "sourceType": "github"
