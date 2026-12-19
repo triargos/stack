@@ -98,7 +98,7 @@ const ownBranch = (app: GeneratedApp) =>
 
 /**
  * The proxy's CA, as the app's environment names it (`NODE_EXTRA_CA_CERTS`), as a client that trusts it for this
- * check's requests only.
+ * check's requests only. It reaches `*.localhost` on loopback, as `pnpm dev` does: not every Linux resolves it.
  */
 const trustingTheProxy = (app: GeneratedApp) =>
   Effect.gen(function* () {
@@ -111,7 +111,15 @@ const trustingTheProxy = (app: GeneratedApp) =>
       "NODE_EXTRA_CA_CERTS",
     ])
     const ca = yield* fs.readFileString(caFile)
-    return NodeHttpClient.layerUndiciOptions({ connect: { ca } })
+    return NodeHttpClient.layerUndiciOptions({
+      connect: {
+        ca,
+        lookup: (_hostname, options, callback) =>
+          options.all === true
+            ? callback(null, [{ address: "127.0.0.1", family: 4 }])
+            : callback(null, "127.0.0.1", 4),
+      },
+    })
   })
 
 /**

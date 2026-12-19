@@ -27,11 +27,24 @@ const server = (environment: Environment, port: number) =>
 
 const healthTimeout = "3 minutes"
 
-/** An HTTP client that trusts the proxy's CA, for this process's own requests. */
+/**
+ * An HTTP client for this process's own requests to the app's host: it trusts the proxy's CA, and it reaches every
+ * `*.localhost` name on loopback, as browsers and curl do. Node asks the system's resolver, which knows those names on
+ * macOS and with systemd's, but not on every Linux.
+ */
 const trustingTheProxy = Effect.fn("trustingTheProxy")(function* (environment: Environment) {
   const fs = yield* FileSystem.FileSystem
   const ca = yield* fs.readFileString(environment.NODE_EXTRA_CA_CERTS)
-  const dispatcher = yield* NodeHttpClient.makeDispatcherOptions({ connect: { ca } })
+
+  const dispatcher = yield* NodeHttpClient.makeDispatcherOptions({
+    connect: {
+      ca,
+      lookup: (_hostname, options, callback) =>
+        options.all === true
+          ? callback(null, [{ address: "127.0.0.1", family: 4 }])
+          : callback(null, "127.0.0.1", 4),
+    },
+  })
 
   return yield* NodeHttpClient.makeUndici.pipe(Effect.provideService(NodeHttpClient.Dispatcher, dispatcher))
 })
