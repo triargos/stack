@@ -8,7 +8,6 @@
     "pnpm-lock.yaml",
     "catalog/**/.agents/**",
     "catalog/**/tools/oxlint/anti-slop/**",
-    "catalog/**/dev/platform/**",
     "catalog/**/skills-lock.json"
   ]
 }

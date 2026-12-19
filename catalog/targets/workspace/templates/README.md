@@ -1,14 +1,14 @@
 # {{stack:projectName}}
 
-An Effect 4 monorepo. It needs Node 26.15.1 or later, pnpm, git and Docker.
+An Effect 4 monorepo. It needs Node 26.15.1 or later, pnpm, git, and Docker with Compose v2.24 or newer.
 
 ```sh
 pnpm install
-pnpm dev                     # Postgres in Docker, migrations, the server in watch mode; prints the app's HTTPS URL
+pnpm dev                     # PostgreSQL in Docker Compose, migrations, the server in watch mode; prints the app's HTTPS URL
 pnpm dev proxy trust         # once per machine: browsers trust the URL (macOS)
 pnpm dev run pnpm test       # the tests, on the dev database
 pnpm dev psql                # psql on the dev database; `pnpm dev reset` empties and migrates it
-pnpm dev down                # remove the Postgres container and its data
+pnpm dev down                # remove this checkout's database and route
 pnpm check                   # format check, lint and typecheck
 ```
 

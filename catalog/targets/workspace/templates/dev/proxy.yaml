@@ -1,0 +1,16 @@
+# The machine's HTTPS proxy, shared by every checkout (`proxy.ts`). No `container_name`: `pnpm dev` finds the running
+# proxy by the routes folder it mounts.
+name: dev-proxy
+services:
+  caddy:
+    image: public.ecr.aws/docker/library/caddy:2.10@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    ports: ["127.0.0.1:443:443", "[::1]:443:443"]
+    volumes:
+      - ${PROXY_HOME}/compose-routes:/routes:ro
+      - ${PROXY_HOME}/data:/data
+      - ${PROXY_HOME}/config:/config
+      - ${PROXY_HOME}/Caddyfile:/etc/caddy/Caddyfile:ro
+    healthcheck:
+      test: [CMD, test, -f, /data/caddy/pki/authorities/local/root.crt]
+      interval: 1s
+      retries: 30
