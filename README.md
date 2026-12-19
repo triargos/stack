@@ -53,7 +53,7 @@ pnpm verify    # builds, serves the catalog, runs every scenario, one PASS/FAIL/
 pnpm lint && pnpm format:check && pnpm typecheck
 ```
 
-`pnpm verify` needs Docker: it starts one Postgres 18 container on a free port in 54340-54349, gives each scenario its own database, and removes the container at the end. It creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths). CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
+`pnpm verify` needs Docker: it starts one Postgres 18 container on a free port in 54340-54349, gives each scenario its own database, and removes the container at the end. It creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths); a run that passes removes the directory, a failed one keeps it and prints its path again. The `dev-stack` scenario runs `pnpm dev` in its app: it uses the machine's shared PostgreSQL (`dev-postgres`) and HTTPS proxy on port 443, starts them when none runs and removes them afterwards, and removes its own database and route. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
 ## Layout
 

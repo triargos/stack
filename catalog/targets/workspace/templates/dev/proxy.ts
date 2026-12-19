@@ -22,8 +22,8 @@ export interface Proxy {
 /** The routes folder of the proxy `proxy.yaml` starts; any other Compose proxy that mounts it serves it as well. */
 export const composeRoutes = `${proxyHome}/compose-routes`
 
-// The proxies that serve this machine's checkouts: Compose's, and the one the dev platform started on Alchemy before
-// Compose, which writes its Caddyfile into its container. Either serves this checkout's route.
+// The proxies that serve this machine's checkouts: Compose's, and the one an earlier dev platform started, which writes
+// its Caddyfile into its container. Either serves this checkout's route.
 const proxies = [
   { routes: composeRoutes, caddyfile: "/etc/caddy/Caddyfile" },
   { routes: `${proxyHome}/routes`, caddyfile: "/tmp/Caddyfile" },
