@@ -9,9 +9,12 @@ export const proxyHome = `${os.homedir()}/.local/state/dev-proxy`
 /** Caddy's local CA, made when Caddy first starts and kept in `proxyHome` across recreated containers. */
 export const rootCa = `${proxyHome}/data/caddy/pki/authorities/local/root.crt`
 
-/** A running proxy, the routes folder it imports, and the Caddyfile that imports it, inside its container. */
+/**
+ * The running proxy of a routes folder, and the Caddyfile that imports the folder, inside its container. On Linux, where
+ * Caddy shares the host's network, two projects' proxies can serve one folder at once: each gets every change.
+ */
 export interface Proxy {
-  readonly container: string
+  readonly containers: Array.NonEmptyReadonlyArray<string>
   readonly routes: string
   readonly caddyfile: string
 }
@@ -28,16 +31,17 @@ const proxies = [
 
 const mounting = (routes: string) =>
   capture("docker", ["ps", "--quiet", "--filter", `volume=${routes}`]).pipe(
-    Effect.map((ids) => Array.head(Array.filter(String.split(ids, "\n"), String.isNonEmpty))),
+    Effect.map((ids) => Array.filter(String.split(ids, "\n"), String.isNonEmpty)),
   )
 
 /** The running proxy that mounts one of the routes folders, whoever started it. */
 export const runningProxy = Effect.forEach(
   proxies,
   ({ routes, caddyfile }) =>
-    Effect.map(
-      mounting(routes),
-      Option.map((container): Proxy => ({ container, routes, caddyfile })),
+    Effect.map(mounting(routes), (containers) =>
+      Array.isReadonlyArrayNonEmpty(containers)
+        ? Option.some<Proxy>({ containers, routes, caddyfile })
+        : Option.none<Proxy>(),
     ),
   { concurrency: 2 },
 ).pipe(Effect.map((found) => Option.firstSomeOf(found)))
@@ -74,16 +78,21 @@ const site = (host: string, port: number) =>
 const routeFile = (routes: string) => `${routes}/${name}.caddy`
 
 const reload = (proxy: Proxy) =>
-  checked("docker", [
-    "exec",
-    proxy.container,
-    "caddy",
-    "reload",
-    "--config",
-    proxy.caddyfile,
-    "--adapter",
-    "caddyfile",
-  ])
+  Effect.forEach(
+    proxy.containers,
+    (container) =>
+      checked("docker", [
+        "exec",
+        container,
+        "caddy",
+        "reload",
+        "--config",
+        proxy.caddyfile,
+        "--adapter",
+        "caddyfile",
+      ]),
+    { concurrency: 2, discard: true },
+  )
 
 // Caddy refuses two sites with one host, and one refused file would fail every other checkout's reload too.
 const claimedElsewhere = (routes: string, host: string) =>
