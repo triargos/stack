@@ -4,7 +4,7 @@
 
 The goal changed from one template repo to a stack you install and extend: `create` gives a running full-stack Effect app, `add <block>` adds a capability (web UI, live data, auth, email, MCP, workflows). Apps are written by agents and semi-technical people, so every step must run from flags and leave a workspace that installs, type-checks and starts with `pnpm dev`.
 
-Nine spikes back this plan: `docs/decisions/0001`–`0009`. The stack and spike plan this file replaced is in git history (`937e6e2`).
+Nine spikes back this plan: `docs/decisions/0001`–`0009`; `0010` records the dev stack's move to Compose. The stack and spike plan this file replaced is in git history (`937e6e2`).
 
 ## Shape
 
@@ -23,7 +23,7 @@ Nine spikes back this plan: `docs/decisions/0001`–`0009`. The stack and spike 
 
 Adapters live in `packages/modules` because a use case's `layer` names its default adapter and the adapter implements a port: across two packages that is a cycle. Imports are subpaths (`@repo/domain/note`); no barrel files.
 
-- Prerequisites for an app author: node, pnpm, git, docker. Alchemy manages everything else.
+- Prerequisites for an app author: node, pnpm, git, Docker with Compose v2.24 or newer.
 
 ## Base (what `create` always gives)
 
@@ -31,7 +31,7 @@ Adapters live in `packages/modules` because a use case's `layer` names its defau
 - Lint: oxlint with [k-mistele/anti-slop](https://github.com/k-mistele/anti-slop) vendored into `tools/oxlint/anti-slop/` at one recorded commit (it is source to copy, not an npm package): its core, Effect, Fowler, landmines, ai-guard, enfect and `oxlint-plugin-effect` rules, and the `integrity` script. Not the Jev and diff rules (paid model calls). Plus our layer-boundary rules, and rules for `process.env` and `Effect.run*` if anti-slop does not already cover them.
 - `effect@4.2.1`, `HttpApi` with a health endpoint. The layer packages start empty.
 - Postgres 18 with `drizzle-orm@1.0.0-rc.6` on one shared `@effect/sql-pg` `PgClient` layer.
-- Dev: `pnpm dev` deploys an Alchemy stack (Postgres as `Docker.Container`, generated secrets, migrations, seed) and runs the app under `alchemy dev`, with no `.env`. Modelled on an existing internal dev stack.
+- Dev: `pnpm dev` is a small Effect CLI (`dev/cli.ts`) over Docker Compose: one PostgreSQL 18 per machine with a database per checkout (created when missing, then `pnpm db:migrate`), the machine's shared Caddy proxy on 443, and the server on the host in watch mode at `https://<branch>.<app>.localhost`. No `.env`; `pnpm dev run` hands the environment on. Replaces the Alchemy stack (0010).
 - Ports pick their adapter by `APP_ENVIRONMENT` (`development` | `production`).
 - `CurrentUser = { userId, email, name }` and the identity middleware seam. The adapter comes from the identity block chosen at create.
 - The `effect-ddd` skill and helpers vendored at one tag, `AGENTS.md`, README.
@@ -89,7 +89,7 @@ Each step ends with the catalog's verify script green: from an empty directory i
 - [ ] 2 Base workspace and tooling; the two custom lint rules.
 - [ ] 3 Base app: layer packages, server, Drizzle; the `example` block and its tests.
 - [ ] 3b Vite+ for lint and format, with the Effect diagnostics as lint rules; format-on-edit and lint-before-stop hooks for Claude Code and Pi.
-- [ ] 4 Alchemy dev stack: `pnpm dev`, `pnpm dev db ...`.
+- [x] 4 Dev stack: `pnpm dev` and its commands, on Docker Compose and an Effect CLI (0010; it began on Alchemy).
 - [ ] 5 `identity-dev`, `email`, `identity-better-auth`.
 - [ ] 6 `web`.
 - [ ] 7 `live`, after the rowcast `table-schema` build is verified and spikes 1 and 3 rerun against it.

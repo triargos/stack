@@ -1,36 +1,47 @@
 # dev/
 
-`pnpm dev` starts this worktree's stage: Postgres 18 in Docker, the migrations, and the server in watch mode, behind
-the machine's HTTPS proxy. It needs Node, pnpm and Docker. There is no `.env`: a command that needs the app's
-environment runs under `pnpm dev run`.
+`pnpm dev` starts this checkout's stage: the machine's PostgreSQL 18 and HTTPS proxy in Docker Compose, this
+checkout's database with its migrations, and the server in watch mode on the host. It needs Node, pnpm, and Docker
+with Compose v2.24 or newer. There is no `.env`: a command that needs the app's environment runs under `pnpm dev run`.
 
 ```sh
-pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the server, Postgres keeps running
+pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the server, the services keep running
 pnpm dev stop             # stop the running `pnpm dev` from anywhere, as Ctrl-C does
-pnpm dev down             # remove the stage: its Postgres container and volume, its password, its route
+pnpm dev down             # remove this checkout's database and route
+pnpm dev describe         # this checkout's state and every command; works while stopped too
+pnpm dev migrate          # apply the pending migrations to this checkout's database
+pnpm dev reset            # replace this checkout's database with an empty one and migrate it
+pnpm dev psql [args…]     # psql on this checkout's database (`pnpm dev psql -c '\dt'`)
 pnpm dev run <command…>   # any command with the app's environment (`pnpm dev run pnpm test`)
-pnpm dev psql [args…]     # psql on the app's database (`pnpm dev psql -c '\dt'`)
-pnpm dev reset            # replace the app's database with an empty one and apply the migrations
-pnpm dev describe         # the stage's state and every command; works while stopped too
 pnpm dev proxy trust      # once per machine: trust the proxy's certificates (macOS keychain)
-pnpm dev proxy down       # remove the machine's HTTPS proxy
+pnpm dev proxy down       # remove the HTTPS proxy that `pnpm dev` started
+pnpm dev services down    # remove the machine's PostgreSQL and every checkout's database on it
 ```
 
 `run` and `psql` pass everything after their name on as typed; `pnpm dev run -- --help` passes `--help` on.
 
-`stack.ts` holds this app's facts: Postgres, the migrate command, the server, its route and its health check, and the
-`psql` and `reset` commands. `platform/` is vendored and knows no app (`platform/UPSTREAM.md`).
+## What runs where
+
+- `services.yaml` runs one PostgreSQL 18 per machine, the Compose project `dev-postgres`, shared by every checkout of
+  every app made from this template. Each checkout has its own database, named after the app, the checkout's folder
+  and a hash of its path; switching branches keeps it. A start creates it when it is missing and runs
+  `pnpm db:migrate`. Docker picks PostgreSQL's loopback port; its password is in
+  `~/.local/state/dev-postgres/secrets.json`.
+- `proxy.yaml` runs Caddy, the Compose project `dev-proxy`, on port 443. On Linux `proxy.linux.yaml` puts it on the
+  host's network, as your user, to reach the app on loopback.
+- The server runs on the host (`node --watch`) on a loopback port drawn at every start, behind the proxy.
+- `.dev/` holds this checkout's environment (`environment.json`) and the running `pnpm dev`'s process id. Keep it
+  private; git ignores it.
 
 ## HTTPS
 
 The app answers at `https://<branch>.<app>.localhost`: `https://<app>.localhost` on `main`, and the checkout's folder
-name in place of the branch when there is none. The server still listens on a loopback port; nothing else names it.
+name in place of the branch when there is none.
 
-One proxy serves every checkout on the machine that runs this platform: a Caddy container named `dev-proxy` on port
-443, with its state, certificate authority and routes in `~/.local/state/dev-proxy/`. `pnpm dev` deploys it before
-the stage and changes nothing when it already runs. Each stage owns one route file there, written at every start and
-removed by `pnpm dev down`. Port 443 on `127.0.0.1` and `::1` must be free, or held by this proxy already. On Linux
-the proxy shares the host's network.
+One proxy serves every checkout on the machine. Its routes and certificate authority are in
+`~/.local/state/dev-proxy/`, one route file per checkout, written at every start and removed by `pnpm dev down`.
+`pnpm dev` uses any running proxy that serves that folder, whichever project started it, and starts `proxy.yaml`'s only
+when none runs. Port 443 on `127.0.0.1` and `::1` must be free for it, or held by such a proxy.
 
 Node trusts the proxy through `NODE_EXTRA_CA_CERTS`, which is in the app's environment; curl takes
 `--cacert "$NODE_EXTRA_CA_CERTS"` under `pnpm dev run`. Browsers need `pnpm dev proxy trust` once (macOS); elsewhere,
@@ -38,11 +49,13 @@ add `~/.local/state/dev-proxy/data/caddy/pki/authorities/local/root.crt` to the 
 
 ## When something is off
 
-- **"already runs in this worktree"**: one `pnpm dev` per worktree; stop the other one (`pnpm dev stop`).
+- **"already runs in this checkout"**: one `pnpm dev` per checkout; stop the other one (`pnpm dev stop`).
 - **Nothing answers after a reboot**: containers don't restart on their own; run `pnpm dev`.
 - **The proxy fails with "port is already allocated"**: something else holds port 443
   (`docker ps --filter publish=443`, `lsof -nP -iTCP:443`).
-- **"… is routed by another checkout already"**: another clone on the same branch runs; stop it, or remove its file in
-  `~/.local/state/dev-proxy/routes/` if that checkout is gone.
-- **A 502 from the proxy**: the stage's server is not running; run `pnpm dev`.
-- **Removing a worktree**: run `pnpm dev down` first, or its Postgres container, volume and route stay behind.
+- **The proxy exits with "mkdir /data/caddy: permission denied"** (Linux): its folders belong to root, made by Docker
+  before `pnpm dev` made them itself; `sudo chown -R "$USER" ~/.local/state/dev-proxy`, then `pnpm dev`.
+- **"… is routed by another checkout already"**: another clone on the same branch runs; stop it, or remove its file
+  in the proxy's routes folder if that checkout is gone.
+- **A 502 from the proxy**: the checkout's server is not running; run `pnpm dev`.
+- **Removing a checkout**: run `pnpm dev down` first, or its database and route stay behind.

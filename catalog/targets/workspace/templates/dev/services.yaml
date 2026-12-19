@@ -1,0 +1,15 @@
+# The machine's PostgreSQL, shared by every checkout: one database each (`database.ts`).
+name: dev-postgres
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      - POSTGRES_PASSWORD
+    ports: ["127.0.0.1::5432"]
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, postgres]
+      interval: 1s
+      retries: 60
+volumes:
+  postgres:

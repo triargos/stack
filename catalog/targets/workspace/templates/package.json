@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node dev/platform/cli.ts",
+    "dev": "node dev/cli.ts",
     "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
     "start": "pnpm --filter ./apps/server start",
     "check": "effect-tsgo vp check && pnpm typecheck",
@@ -18,14 +18,10 @@
     "db:migrate": "pnpm --filter @repo/db migrate"
   },
   "devDependencies": {
-    "@alchemy.run/docker": "2.0.0-beta.88",
     "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.76.2",
     "@types/node": "26.6.11",
-    "@types/pg": "8.23.1",
-    "alchemy": "2.0.0-beta.88",
     "effect": "4.2.1",
-    "pg": "8.23.0",
     "typescript": "7.0.2",
     "vite-plus": "1.9.0"
   },

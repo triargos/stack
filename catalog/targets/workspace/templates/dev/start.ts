@@ -1,0 +1,105 @@
+import { NodeHttpClient, NodeSocketServer } from "@effect/platform-node"
+import { Console, Effect, FileSystem, Predicate, Schedule } from "effect"
+import { HttpClient } from "effect/http"
+import { httpsProxy, postgres } from "./compose.ts"
+import { databaseUrl, drop, prepareDatabase } from "./database.ts"
+import { forget, remember, remembered, type Environment } from "./environment.ts"
+import { app } from "./names.ts"
+import { hostname, register, rootCa, unregister } from "./proxy.ts"
+import { checked, DevError, holdStage, repoRoot } from "./stage.ts"
+
+/** A loopback port no one listens on: the app's, behind the proxy, drawn again at every start. */
+const freePort = Effect.gen(function* () {
+  const server = yield* NodeSocketServer.make({ host: "127.0.0.1", port: 0 })
+
+  if (Predicate.isTagged(server.address, "UnixPathAddress")) {
+    return yield* DevError.make({ message: "Expected a TCP port for the app" })
+  }
+
+  return server.address.port
+}).pipe(Effect.scoped)
+
+const server = (environment: Environment, port: number) =>
+  checked("node", ["--watch", "src/main.ts"], {
+    cwd: `${repoRoot}/apps/server`,
+    env: { ...environment, PORT: String(port) },
+  })
+
+const healthTimeout = "3 minutes"
+
+/**
+ * An HTTP client for this process's own requests to the app's host: it trusts the proxy's CA, and it reaches every
+ * `*.localhost` name on loopback, as browsers and curl do. Node asks the system's resolver, which knows those names on
+ * macOS and with systemd's, but not on every Linux.
+ */
+const trustingTheProxy = Effect.fn("trustingTheProxy")(function* (environment: Environment) {
+  const fs = yield* FileSystem.FileSystem
+  const ca = yield* fs.readFileString(environment.NODE_EXTRA_CA_CERTS)
+
+  const dispatcher = yield* NodeHttpClient.makeDispatcherOptions({
+    connect: {
+      ca,
+      lookup: (_hostname, options, callback) =>
+        options.all === true
+          ? callback(null, [{ address: "127.0.0.1", family: 4 }])
+          : callback(null, "127.0.0.1", 4),
+    },
+  })
+
+  return yield* NodeHttpClient.makeUndici.pipe(Effect.provideService(NodeHttpClient.Dispatcher, dispatcher))
+})
+
+/** Waits until the app's `/health` answers over HTTPS through the proxy, then says so. */
+const announce = Effect.fn("announce")(function* (environment: Environment) {
+  const client = yield* Effect.map(trustingTheProxy(environment), HttpClient.filterStatusOk)
+  const url = `${environment.BASE_URL}/health`
+  yield* client.get(url).pipe(
+    Effect.timeout("5 seconds"),
+    Effect.retry({ schedule: Schedule.spaced("1 second") }),
+    Effect.timeoutOrElse({
+      duration: healthTimeout,
+      orElse: () => Effect.fail(DevError.make({ message: `${url} did not answer within ${healthTimeout}` })),
+    }),
+  )
+  yield* Console.log(`${app} answers at ${environment.BASE_URL}`)
+})
+
+/**
+ * Starts the machine's PostgreSQL and HTTPS proxy when they are not running, creates and migrates this checkout's
+ * database, routes its host to the app, and runs the app in watch mode until interrupted.
+ */
+export const start = Effect.gen(function* () {
+  yield* holdStage
+  const { address, password } = yield* postgres
+  const host = yield* hostname
+
+  const environment = {
+    DATABASE_URL: databaseUrl(address, password),
+    BASE_URL: `https://${host}`,
+    NODE_EXTRA_CA_CERTS: rootCa,
+  }
+
+  yield* remember(environment)
+  const port = yield* freePort
+  const proxy = yield* httpsProxy
+  yield* register(proxy, host, port)
+  yield* prepareDatabase(environment)
+  yield* Effect.raceFirst(server(environment, port), Effect.andThen(announce(environment), Effect.never))
+}).pipe(Effect.scoped)
+
+/** Removes what `pnpm dev` made for this checkout: its database, its route and its environment. */
+export const down = Effect.gen(function* () {
+  yield* holdStage
+
+  if (!(yield* remembered)) {
+    yield* Console.log("Nothing to remove: `pnpm dev` has not run in this checkout.")
+
+    return
+  }
+
+  yield* postgres
+  yield* drop
+  yield* unregister
+  yield* forget
+  yield* Console.log("Removed this checkout's database and route; the machine's services keep running.")
+}).pipe(Effect.scoped)

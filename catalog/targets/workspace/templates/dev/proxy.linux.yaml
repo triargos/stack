@@ -1,0 +1,8 @@
+# Native Docker needs the host network to reach apps bound to loopback.
+services:
+  caddy:
+    ports: !reset []
+    network_mode: host
+    environment:
+      LOCAL_BIND: "default_bind 127.0.0.1 [::1]"
+    user: ${PROXY_USER}

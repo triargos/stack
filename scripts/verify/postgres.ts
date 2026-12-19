@@ -50,7 +50,7 @@ const startContainer = (container: string, port: number) =>
       `POSTGRES_PASSWORD=${password}`,
       image,
     ]),
-    () => docker("docker rm", ["rm", "--force", container]).pipe(Effect.ignore),
+    () => docker("docker rm", ["rm", "--force", "--volumes", container]).pipe(Effect.ignore),
   )
 
 // During init the image's server listens on its socket only, so a TCP answer means the real server is up.
