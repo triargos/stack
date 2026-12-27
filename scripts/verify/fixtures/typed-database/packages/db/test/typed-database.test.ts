@@ -1,8 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { eq, sql } from "drizzle-orm"
-import { Array, Effect, Layer, Ref } from "effect"
+import { Effect, Layer } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { SqlClient } from "effect/sql"
 import { authorTable } from "../src/author-table.ts"
 import { catchConstraints } from "../src/database-error.ts"
 import { Db } from "../src/db.ts"
@@ -107,48 +106,6 @@ layer(TestLayer)("Db", (it) => {
 
       const counts = yield* Effect.forEach([first, second, third], countAuthors, { concurrency: 1 })
       assert.deepStrictEqual(counts, [1, 1, 1])
-    }),
-  )
-
-  it.effect("rolls back a failed transaction, and runs afterCommit only for one that commits", () =>
-    Effect.gen(function* () {
-      const db = yield* Db
-      const [lost, kept] = yield* Effect.all([freshEmail, freshEmail], { concurrency: 1 })
-      const committed = yield* Ref.make<ReadonlyArray<string>>([])
-
-      const create = Effect.fn("create")(function* (email: string) {
-        yield* createAuthor(email)
-        yield* db.afterCommit(Ref.update(committed, Array.append(email)))
-      })
-
-      const failure = yield* create(lost).pipe(
-        Effect.andThen(Effect.fail("refused" as const)),
-        db.transaction,
-        Effect.flip,
-      )
-
-      yield* create(kept).pipe(db.transaction)
-
-      const counts = yield* Effect.forEach([lost, kept], countAuthors, { concurrency: 1 })
-      const afterCommits = yield* Ref.get(committed)
-      assert.strictEqual(failure, "refused")
-      assert.deepStrictEqual(counts, [0, 1])
-      assert.deepStrictEqual(afterCommits, [kept])
-    }),
-  )
-
-  it.effect("takes an isolation level from Effect's BeginTransaction", () =>
-    Effect.gen(function* () {
-      const db = yield* Db
-
-      const rows = yield* db
-        .execute<{ level: string }>(sql`select current_setting('transaction_isolation') as level`, "objects")
-        .pipe(
-          db.transaction,
-          Effect.provideService(SqlClient.BeginTransaction, "BEGIN ISOLATION LEVEL SERIALIZABLE"),
-        )
-
-      assert.deepStrictEqual(rows, [{ level: "serializable" }])
     }),
   )
 

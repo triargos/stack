@@ -1,5 +1,5 @@
 import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors"
-import { Cause, Effect, Option, Predicate, Record, Schema, type Types } from "effect"
+import { Cause, Effect, Match, Option, Predicate, Record, Schema, type Types } from "effect"
 import {
   type ConstraintError,
   isSqlError,
@@ -62,19 +62,14 @@ const PostgresError = Schema.Struct({
 const violationFromConstraintError = (reason: ConstraintError): DatabaseError =>
   Option.match(Schema.decodeUnknownOption(PostgresError)(reason.cause), {
     onNone: () => reason,
-    onSome: ({ code, constraint = "unknown", column = "unknown" }) => {
-      switch (code) {
-        case "23502":
-          return NotNullViolation.make({ column, cause: reason })
-        case "23001": // ON DELETE RESTRICT
-        case "23503":
-          return ForeignKeyViolation.make({ constraint, cause: reason })
-        case "23514":
-          return CheckViolation.make({ constraint, cause: reason })
-        default:
-          return reason
-      }
-    },
+    onSome: ({ code, constraint = "unknown", column = "unknown" }) =>
+      Match.value(code).pipe(
+        Match.when("23502", () => NotNullViolation.make({ column, cause: reason })),
+        // 23001 is ON DELETE RESTRICT
+        Match.whenOr("23001", "23503", () => ForeignKeyViolation.make({ constraint, cause: reason })),
+        Match.when("23514", () => CheckViolation.make({ constraint, cause: reason })),
+        Match.orElse(() => reason),
+      ),
   })
 
 const databaseErrorFromReason = (reason: SqlErrorReason): DatabaseError =>
