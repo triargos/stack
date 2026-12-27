@@ -1,4 +1,5 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { text, timestamp } from "drizzle-orm/pg-core"
+import { pgTable } from "./table.ts"
 
 export const noteTable = pgTable("note", {
   id: text("id").primaryKey(),
