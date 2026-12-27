@@ -2,6 +2,7 @@ import {
   claudeEditHookFormats,
   claudeStopHookRejects,
   commandSucceeds,
+  copyFixture,
   install,
   integrityRejects,
   notesRoundTrip,
@@ -162,6 +163,39 @@ const exampleApp = [
   notesRoundTrip,
 ]
 
+const misspelledConstraint: Violation = {
+  script: "typecheck",
+  file: "packages/db/src/violation.ts",
+  source: [
+    'import { Effect } from "effect"',
+    'import { catchConstraints } from "./database-error.ts"',
+    'import { Db } from "./db.ts"',
+    'import { postTable } from "./post-table.ts"',
+    "",
+    "export const violation = Db.use((db) =>",
+    '  db.insert(postTable).values({ slug: "a", authorId: 1 }).pipe(',
+    "    catchConstraints({ post_slgu_key: () => Effect.void }),",
+    "  ),",
+    ")",
+    "",
+  ].join("\n"),
+  // The misspelled name, and the handler Effect can no longer infer because of it.
+  rules: ["TS2561", "TS377030"],
+}
+
+/** Two more tables in the example app, one with a foreign key to the other, and a migration that runs code. */
+const typedDatabaseApp = [
+  install,
+  copyFixture("typed-database"),
+  commandSucceeds("pnpm", ["db:generate"]),
+  migrate,
+  migrate,
+  commandSucceeds("pnpm", ["format"]),
+  commandSucceeds("pnpm", ["check"]),
+  commandSucceeds("pnpm", ["test"]),
+  rejects(misspelledConstraint),
+]
+
 export const scenarios: ReadonlyArray<Scenario> = [
   { name: "base", database: "verify", create: ["--target", "server/"], adds: [], checks: baseApp },
   {
@@ -184,6 +218,13 @@ export const scenarios: ReadonlyArray<Scenario> = [
     create: ["--target", "server/"],
     adds: [],
     checks: [install, skillLinked, add(["--target", "server/:example"]), ...exampleApp],
+  },
+  {
+    name: "typed-database",
+    database: "verify",
+    create: ["--target", "server/:example"],
+    adds: [],
+    checks: typedDatabaseApp,
   },
   {
     name: "dev-stack",

@@ -1,6 +1,7 @@
 import { Duration, Effect, FileSystem, Path, Schedule, Schema } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 import { createServer } from "node:net"
+import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { runCommand, startCommand } from "./command.ts"
 import { CheckFailedError, exitedZero, lastLines, type Check, type GeneratedApp } from "./scenario.ts"
@@ -42,6 +43,17 @@ const writeUntilClosed = (app: GeneratedApp, file: string, source: string) =>
     )
     return absolute
   })
+
+/** Copies `scripts/verify/fixtures/<name>` over the app, for good. */
+export const copyFixture = (name: string): Check => ({
+  name: `copy fixture ${name}`,
+  run: (app) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const source = fileURLToPath(new URL(`fixtures/${name}`, import.meta.url))
+      yield* fs.copy(source, app.directory, { overwrite: true })
+    }),
+})
 
 export interface Violation {
   readonly script: "lint" | "typecheck"
