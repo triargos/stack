@@ -4,7 +4,6 @@ import { Array, Predicate, Record } from "effect"
 
 type Violation = "UniqueViolation" | "ForeignKeyViolation" | "CheckViolation"
 
-/** A constraint, and the error a write gets for violating it. */
 export interface Constraint<Tag extends Violation = Violation, Name extends string = string> {
   readonly violation: Tag
   readonly name: Name
@@ -34,7 +33,7 @@ export interface Constrained<C extends Constraint> {
 // Postgres cuts longer names, after which the name in an error no longer matches the one in the types.
 const maxNameBytes = 63
 
-const fittingName = (name: string) => {
+const validConstraintName = (name: string) => {
   if (new TextEncoder().encode(name).length > maxNameBytes) {
     throw new Error(`"${name}" is longer than the ${maxNameBytes} bytes Postgres keeps`)
   }
@@ -56,7 +55,7 @@ export function uniqueIndex<const Name extends string>(
   name: Name,
 ): IndexOn<Constraint<"UniqueViolation", Name>>
 export function uniqueIndex(name: string): Pick<Pg.IndexBuilderOn, "on" | "using"> {
-  return Pg.uniqueIndex(fittingName(name))
+  return Pg.uniqueIndex(validConstraintName(name))
 }
 
 export function unique<const Name extends string>(
@@ -67,18 +66,18 @@ export function unique<const Name extends string>(
   ) => Pg.UniqueConstraintBuilder & Constrained<Constraint<"UniqueViolation", Name>>
 }
 export function unique(name: string): Pg.UniqueOnConstraintBuilder {
-  return Pg.unique(fittingName(name))
+  return Pg.unique(validConstraintName(name))
 }
 
 export function primaryKey<const Name extends string>(config: {
   readonly name: Name
-  readonly columns: SomeColumns
+  readonly columns: ColumnList
 }): Pg.PrimaryKeyBuilder & Constrained<Constraint<"UniqueViolation", Name>>
 export function primaryKey(config: {
   readonly name: string
-  readonly columns: SomeColumns
+  readonly columns: ColumnList
 }): Pg.PrimaryKeyBuilder {
-  return Pg.primaryKey({ columns: config.columns, name: fittingName(config.name) })
+  return Pg.primaryKey({ columns: config.columns, name: validConstraintName(config.name) })
 }
 
 export function check<const Name extends string>(
@@ -86,19 +85,19 @@ export function check<const Name extends string>(
   condition: SQL,
 ): Pg.CheckBuilder & Constrained<Constraint<"CheckViolation", Name>>
 export function check(name: string, condition: SQL): Pg.CheckBuilder {
-  return Pg.check(fittingName(name), condition)
+  return Pg.check(validConstraintName(name), condition)
 }
 
-type SameLength<Columns> = { readonly [Key in keyof Columns]: Pg.AnyPgColumn }
+type MatchingColumns<Columns> = { readonly [Key in keyof Columns]: Pg.AnyPgColumn }
 
-type TableNameOf<Foreign> = Foreign extends readonly Pg.AnyPgColumn[]
-  ? Foreign[number]["_"]["tableName"]
+type TargetTableName<TargetColumns> = TargetColumns extends readonly Pg.AnyPgColumn[]
+  ? TargetColumns[number]["_"]["tableName"]
   : never
 
-type NamesTable<Foreign> =
-  string extends TableNameOf<Foreign> ? "name the table in the type of its column" : unknown
+type RequireTargetTableName<TargetColumns> =
+  string extends TargetTableName<TargetColumns> ? "name the table in the type of its column" : unknown
 
-type SomeColumns = [Pg.AnyPgColumn, ...Pg.AnyPgColumn[]]
+type ColumnList = [Pg.AnyPgColumn, ...Pg.AnyPgColumn[]]
 
 /**
  * The actions are options here, not methods, so that the type knows them. When two tables point at each other, write
@@ -106,28 +105,28 @@ type SomeColumns = [Pg.AnyPgColumn, ...Pg.AnyPgColumn[]]
  */
 export function foreignKey<
   const Name extends string,
-  Own extends SomeColumns,
-  Foreign extends SameLength<Own>,
+  Columns extends ColumnList,
+  TargetColumns extends MatchingColumns<Columns>,
   OnDelete extends Pg.UpdateDeleteAction = "no action",
   OnUpdate extends Pg.UpdateDeleteAction = "no action",
 >(config: {
   readonly name: Name
-  readonly columns: Own
-  readonly foreignColumns: (Foreign | (() => Foreign)) & NamesTable<Foreign>
+  readonly columns: Columns
+  readonly foreignColumns: (TargetColumns | (() => TargetColumns)) & RequireTargetTableName<TargetColumns>
   readonly onDelete?: OnDelete
   readonly onUpdate?: OnUpdate
-}): Constrained<ForeignKey<Name, TableNameOf<Foreign>, OnDelete, OnUpdate>>
+}): Constrained<ForeignKey<Name, TargetTableName<TargetColumns>, OnDelete, OnUpdate>>
 export function foreignKey(config: {
   readonly name: string
-  readonly columns: SomeColumns
-  readonly foreignColumns: SomeColumns | (() => SomeColumns)
+  readonly columns: ColumnList
+  readonly foreignColumns: ColumnList | (() => ColumnList)
   readonly onDelete?: Pg.UpdateDeleteAction
   readonly onUpdate?: Pg.UpdateDeleteAction
 }): object {
   const { name, columns, foreignColumns, onDelete = "no action", onUpdate = "no action" } = config
 
   return Pg.foreignKey({
-    name: fittingName(name),
+    name: validConstraintName(name),
     columns,
     foreignColumns: Predicate.isFunction(foreignColumns) ? foreignColumns() : foreignColumns,
   })
@@ -136,7 +135,7 @@ export function foreignKey(config: {
 }
 
 /** Unlike Drizzle's, these columns know their table, which a foreign key to the table itself needs. */
-type ColumnsOf<Table extends string, Columns> = {
+type TableColumns<Table extends string, Columns> = {
   [Key in keyof Columns]: Pg.ExtraConfigColumn<Pg.PgColumnBaseConfig & { tableName: Table }>
 }
 
@@ -165,7 +164,7 @@ export function pgTable<
 >(
   name: Table,
   columns: Columns,
-  extra?: (table: ColumnsOf<Table, Columns>) => Extra[],
+  extra?: (table: TableColumns<Table, Columns>) => Extra[],
 ): Pg.PgTableWithColumns<{
   name: Table
   schema: undefined
@@ -179,7 +178,7 @@ export function pgTable(
   columns: Record<string, Pg.AnyPgColumnBuilder>,
   extra?: (table: Pg.PgBuildExtraConfigColumns<typeof columns>) => Pg.PgTableExtraConfigValue[],
 ): object {
-  fittingName(`${name}_pkey`)
+  validConstraintName(`${name}_pkey`)
   const table = Pg.pgTable(name, columns, extra)
 
   if (hasInlineConstraint(table)) {
@@ -189,21 +188,19 @@ export function pgTable(
   return table
 }
 
-/** The constraints an insert into this table can violate. */
-export type ConstraintsOf<Table> = Table extends Constrained<infer C> ? C : never
+export type TableConstraints<Table> = Table extends Constrained<infer C> ? C : never
 
-/** Every constraint of these tables. */
-export type ConstraintsIn<Tables> = { [Key in keyof Tables]: ConstraintsOf<Tables[Key]> }[keyof Tables]
+export type SchemaConstraints<Tables> = { [Key in keyof Tables]: TableConstraints<Tables[Key]> }[keyof Tables]
 
 /** The foreign keys of these tables by the table they point at. Built once, so that following them stays cheap. */
-export type ForeignKeysOnto<Tables> = {
-  [Reference in References<Tables> as Reference["key"]["references"]]: Reference
+export type ForeignKeysByTarget<Tables> = {
+  [Entry in TableForeignKeys<Tables> as Entry["foreignKey"]["references"]]: Entry
 }
 
-type References<Tables> = {
+type TableForeignKeys<Tables> = {
   [Key in keyof Tables]: Tables[Key] extends Pg.PgTable & Constrained<infer C>
     ? C extends ForeignKey
-      ? { readonly key: C; readonly from: Tables[Key]["_"]["name"] }
+      ? { readonly foreignKey: C; readonly table: Tables[Key]["_"]["name"] }
       : never
     : never
 }[keyof Tables]
@@ -212,33 +209,33 @@ type References<Tables> = {
  * The foreign keys that stop a row of these tables from being deleted, or its key from being changed. A key that
  * cascades does not stop it, but the tables it cascades into may.
  */
-export type ConstraintsOnto<
-  Onto,
+export type BlockingForeignKeys<
+  ForeignKeys,
   Action extends "onDelete" | "onUpdate",
-  Tables,
-  Seen = never,
-  Found extends Constraint = never,
-> = [Tables] extends [never]
+  TableNames,
+  Visited = never,
+  Found extends ForeignKey = never,
+> = [TableNames] extends [never]
   ? Found
-  : Onto[Tables & keyof Onto] extends infer Reference
-    ? ConstraintsOnto<
-        Onto,
+  : ForeignKeys[TableNames & keyof ForeignKeys] extends infer Entry
+    ? BlockingForeignKeys<
+        ForeignKeys,
         Action,
-        Exclude<Cascading<Reference, Action>, Seen | Tables>,
-        Seen | Tables,
-        Found | Blocking<Reference, Action>
+        Exclude<CascadedTable<Entry, Action>, Visited | TableNames>,
+        Visited | TableNames,
+        Found | RestrictingKey<Entry, Action>
       >
     : never
 
-type Cascading<Reference, Action extends "onDelete" | "onUpdate"> = Reference extends {
-  readonly key: { readonly [_ in Action]: "cascade" }
-  readonly from: infer Table
+type CascadedTable<Entry, Action extends "onDelete" | "onUpdate"> = Entry extends {
+  readonly foreignKey: { readonly [_ in Action]: "cascade" }
+  readonly table: infer Table
 }
   ? Table
   : never
 
-type Blocking<Reference, Action extends "onDelete" | "onUpdate"> = Reference extends {
-  readonly key: infer Key extends ForeignKey
+type RestrictingKey<Entry, Action extends "onDelete" | "onUpdate"> = Entry extends {
+  readonly foreignKey: infer Key extends ForeignKey
 }
   ? Key[Action] extends "cascade" | "set null"
     ? never

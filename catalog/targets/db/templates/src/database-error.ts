@@ -39,8 +39,7 @@ export class NotNullViolation extends Schema.TaggedError<
 
 type ConstraintViolation = UniqueViolation | ForeignKeyViolation | CheckViolation
 
-/** The violation of one constraint, such as a `UniqueViolation` of `"user_email_key"`. */
-type ViolationOf<C extends Constraint> = C extends {
+type NamedViolation<C extends Constraint> = C extends {
   readonly violation: infer Tag
   readonly name: infer Name
 }
@@ -51,7 +50,7 @@ type ViolationOf<C extends Constraint> = C extends {
 export type DatabaseError<C extends Constraint = Constraint> =
   | Exclude<SqlErrorReason, UniqueViolation>
   | NotNullViolation
-  | ViolationOf<C>
+  | NamedViolation<C>
 
 const PostgresError = Schema.Struct({
   code: Schema.String,
@@ -85,7 +84,6 @@ const isQueryFailure = <E>(error: E): error is Extract<E, QueryFailure> =>
 const sqlErrorFrom = (error: QueryFailure) =>
   isDrizzleError(error) && Cause.isCause(error.cause) ? Cause.squash(error.cause) : error
 
-/** Replaces Drizzle's single query error with one tagged error per failure. Other errors pass through. */
 export const withDatabaseErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.catchIf(effect, isQueryFailure<E>, (error) => {
     const source = sqlErrorFrom(error)
@@ -103,7 +101,7 @@ type ConstraintName<E> = Extract<E, ConstraintViolation>["constraint"]
 
 type Handler = () => Effect.Effect<unknown, unknown, unknown>
 
-type Handled<Handlers> = {
+type HandlerEffect<Handlers> = {
   [Name in keyof Handlers]: ReturnType<Extract<Handlers[Name], Handler>>
 }[keyof Handlers]
 
@@ -116,9 +114,9 @@ export function catchConstraints<E, Handlers extends { readonly [Name in Constra
 ): <A, R>(
   effect: Effect.Effect<A, E, R>,
 ) => Effect.Effect<
-  A | Effect.Success<Handled<Handlers>>,
-  Exclude<E, DatabaseError> | Effect.Error<Handled<Handlers>>,
-  R | Effect.Services<Handled<Handlers>>
+  A | Effect.Success<HandlerEffect<Handlers>>,
+  Exclude<E, DatabaseError> | Effect.Error<HandlerEffect<Handlers>>,
+  R | Effect.Services<HandlerEffect<Handlers>>
 >
 export function catchConstraints(handlers: Record.ReadonlyRecord<string, () => Effect.Effect<never>>) {
   return <A, E, R>(effect: Effect.Effect<A, E, R>) =>

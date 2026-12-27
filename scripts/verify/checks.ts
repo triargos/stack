@@ -44,7 +44,6 @@ const writeUntilClosed = (app: GeneratedApp, file: string, source: string) =>
     return absolute
   })
 
-/** Copies `scripts/verify/fixtures/<name>` over the app, for good. */
 export const copyFixture = (name: string): Check => ({
   name: `copy fixture ${name}`,
   run: (app) =>

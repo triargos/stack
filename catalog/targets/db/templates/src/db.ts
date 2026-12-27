@@ -16,12 +16,12 @@ import { Config, Context, Effect, Layer } from "effect"
 import { type DatabaseError, withDatabaseErrors } from "./database-error.ts"
 import { relations } from "./schema.ts"
 import type {
+  BlockingForeignKeys,
   Constrained,
   Constraint,
-  ConstraintsIn,
-  ConstraintsOf,
-  ConstraintsOnto,
-  ForeignKeysOnto,
+  ForeignKeysByTarget,
+  SchemaConstraints,
+  TableConstraints,
 } from "./table.ts"
 
 type ConstrainedTable = PgTable & Constrained<Constraint>
@@ -31,31 +31,29 @@ interface QueryEffect<C extends Constraint> extends QueryEffectHKTBase {
   readonly context: never
 }
 
-type Drizzle<C extends Constraint, Relations extends AnyRelations> = PgEffectDatabase<
+type DrizzleDatabase<C extends Constraint, Relations extends AnyRelations> = PgEffectDatabase<
   QueryEffect<C>,
   EffectPgQueryResultHKT,
   Relations
 >
 
-type TablesOf<Relations extends AnyRelations> = { [Key in keyof Relations]: Relations[Key]["table"] }
+type RelationTables<Relations extends AnyRelations> = { [Key in keyof Relations]: Relations[Key]["table"] }
 
 /**
- * Drizzle's database, failing with a tagged `DatabaseError` wherever Drizzle has its single query error.
- * The error names the constraints a query can violate: none for a read, those of the table for an insert, and the
- * foreign keys that stop a delete for a delete. An update can violate both. Raw SQL, and a `with` that may contain
- * writes, can violate any in the schema.
+ * Drizzle's database, failing with a `DatabaseError` that names the constraints a query can violate.
+ * Raw SQL, and a `with` that may contain writes, can violate any in the schema.
  */
 interface TypedDatabase<
   Relations extends AnyRelations,
-  All extends Constraint = ConstraintsIn<TablesOf<Relations>>,
-  Onto = ForeignKeysOnto<TablesOf<Relations>>,
+  AnyConstraint extends Constraint = SchemaConstraints<RelationTables<Relations>>,
+  ForeignKeys = ForeignKeysByTarget<RelationTables<Relations>>,
 >
   extends
     Omit<
-      Drizzle<never, Relations>,
+      DrizzleDatabase<never, Relations>,
       "insert" | "update" | "delete" | "transaction" | "with" | "execute" | "call"
     >,
-    Pick<Drizzle<All, Relations>, "with" | "execute" | "call"> {
+    Pick<DrizzleDatabase<AnyConstraint, Relations>, "with" | "execute" | "call"> {
   readonly insert: <
     Table extends ConstrainedTable,
     Columns extends (keyof InferInsertModel<Table, { override: true }>)[] = [],
@@ -68,7 +66,7 @@ interface TypedDatabase<
     EffectPgQueryResultHKT,
     Columns extends [] ? "all" : Columns,
     false,
-    PgEffectInsertHKT<QueryEffect<ConstraintsOf<Table>>>
+    PgEffectInsertHKT<QueryEffect<TableConstraints<Table>>>
   >
   readonly update: <Table extends ConstrainedTable>(
     table: Table,
@@ -76,7 +74,7 @@ interface TypedDatabase<
     Table,
     EffectPgQueryResultHKT,
     PgEffectUpdateHKT<
-      QueryEffect<ConstraintsOf<Table> | ConstraintsOnto<Onto, "onUpdate", Table["_"]["name"]>>
+      QueryEffect<TableConstraints<Table> | BlockingForeignKeys<ForeignKeys, "onUpdate", Table["_"]["name"]>>
     >
   >
   readonly delete: <Table extends ConstrainedTable>(
@@ -88,7 +86,7 @@ interface TypedDatabase<
     undefined,
     false,
     never,
-    QueryEffect<ConstraintsOnto<Onto, "onDelete", Table["_"]["name"]>>
+    QueryEffect<BlockingForeignKeys<ForeignKeys, "onDelete", Table["_"]["name"]>>
   >
   /**
    * Runs an effect in a transaction, or in a savepoint when one is already open: `effect.pipe(db.transaction)`.
@@ -101,7 +99,6 @@ interface TypedDatabase<
   readonly afterCommit: PgClient.PgClient["afterCommit"]
 }
 
-/** Proof that a transaction is open. Only `db.transaction` provides it. */
 export class Transaction extends Context.Service<Transaction, true>()("@repo/db/db/Transaction") {}
 
 /** For work that is only correct inside a transaction, such as `select … for update`: elsewhere it does not compile. */
@@ -110,11 +107,11 @@ export const requireTransaction = <A, E, R>(
 ): Effect.Effect<A, E, R | Transaction> => Effect.andThen(Transaction, effect)
 
 /** Drizzle's types cannot say which error a query has, so the overload does. */
-function typed<Relations extends AnyRelations>(
+function makeTypedDatabase<Relations extends AnyRelations>(
   db: PgDrizzle.EffectPgDatabase<Relations>,
   client: PgClient.PgClient,
 ): TypedDatabase<Relations>
-function typed(db: PgDrizzle.EffectPgDatabase, client: PgClient.PgClient): object {
+function makeTypedDatabase(db: PgDrizzle.EffectPgDatabase, client: PgClient.PgClient): object {
   return Object.assign(db, {
     transaction: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(Effect.provideService(Transaction, true), client.withTransaction, withDatabaseErrors),
@@ -138,7 +135,7 @@ const make = Effect.gen(function* () {
     })
   }
 
-  return typed(db, client)
+  return makeTypedDatabase(db, client)
 })
 
 const PgClientLayer = PgClient.layerConfig({

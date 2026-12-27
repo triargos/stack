@@ -61,7 +61,6 @@ const applyMigration = Effect.fn("applyMigration")(function* (migration: Migrati
   yield* db.execute(sql`insert into drizzle.migrations (name) values (${migration.name})`)
 })
 
-/** Runs in a transaction of its own, one process at a time. */
 const exclusively = Effect.fn("exclusively")(function* <A, E, R>(effect: Effect.Effect<A, E, R>) {
   const db = yield* Db
   const lock = db.execute(sql`select pg_advisory_xact_lock(hashtext('migrations'))`)

@@ -4,18 +4,18 @@ import { Effect, type Types } from "effect"
 import { authorTable } from "../src/author-table.ts"
 import { Db, requireTransaction, type Transaction } from "../src/db.ts"
 import { postTable } from "../src/post-table.ts"
-import { type ConstraintsOnto, foreignKey, type ForeignKeysOnto, pgTable } from "../src/table.ts"
+import { type BlockingForeignKeys, foreignKey, type ForeignKeysByTarget, pgTable } from "../src/table.ts"
 
 // Checked by `pnpm typecheck`, never run.
 
-type NamesOf<Query> =
+type ConstraintNames<Query> =
   Query extends Effect.Effect<unknown, infer E, unknown>
     ? E extends { readonly constraint: infer Name }
       ? Name
       : never
     : never
 
-type Holds<Statement extends true> = Statement
+type Assert<Statement extends true> = Statement
 
 const makeQueries = Effect.gen(function* () {
   const db = yield* Db
@@ -38,19 +38,19 @@ const makeQueries = Effect.gen(function* () {
 
 type Queries = Effect.Success<typeof makeQueries>
 
-type OfPost = "post_pkey" | "post_slug_key" | "post_author_fkey"
+type PostConstraint = "post_pkey" | "post_slug_key" | "post_author_fkey"
 
-type OfAuthor = "author_pkey" | "author_email_key" | "author_email_at"
+type AuthorConstraint = "author_pkey" | "author_email_key" | "author_email_at"
 
 export type QueryChecks = [
-  Holds<Types.Equals<NamesOf<Queries["insert"]>, OfPost>>,
-  Holds<Types.Equals<NamesOf<Queries["upsert"]>, OfPost>>,
-  Holds<Types.Equals<NamesOf<Queries["updateAuthor"]>, OfAuthor | "post_author_fkey">>,
-  Holds<Types.Equals<NamesOf<Queries["deleteAuthor"]>, "post_author_fkey">>,
-  Holds<Types.Equals<NamesOf<Queries["deletePost"]>, never>>,
-  Holds<Types.Equals<NamesOf<Queries["select"]>, never>>,
-  Holds<Types.Equals<Effect.Services<Queries["lock"]>, Transaction>>,
-  Holds<Types.Equals<Effect.Services<Queries["locked"]>, never>>,
+  Assert<Types.Equals<ConstraintNames<Queries["insert"]>, PostConstraint>>,
+  Assert<Types.Equals<ConstraintNames<Queries["upsert"]>, PostConstraint>>,
+  Assert<Types.Equals<ConstraintNames<Queries["updateAuthor"]>, AuthorConstraint | "post_author_fkey">>,
+  Assert<Types.Equals<ConstraintNames<Queries["deleteAuthor"]>, "post_author_fkey">>,
+  Assert<Types.Equals<ConstraintNames<Queries["deletePost"]>, never>>,
+  Assert<Types.Equals<ConstraintNames<Queries["select"]>, never>>,
+  Assert<Types.Equals<Effect.Services<Queries["lock"]>, Transaction>>,
+  Assert<Types.Equals<Effect.Services<Queries["locked"]>, never>>,
 ]
 
 // @ts-expect-error -- Drizzle's own builder loses the name
@@ -108,16 +108,16 @@ const log = pgTable("log", { organizationId: Pg.integer("organization_id") }, (t
   }),
 ])
 
-const cascading = { organization, team, member, log }
+const tables = { organization, team, member, log }
 
-type Stops<Action extends "onDelete" | "onUpdate", Table> = ConstraintsOnto<
-  ForeignKeysOnto<typeof cascading>,
+type BlockingNames<Action extends "onDelete" | "onUpdate", Table> = BlockingForeignKeys<
+  ForeignKeysByTarget<typeof tables>,
   Action,
   Table
 >["name"]
 
 export type CascadeChecks = [
-  Holds<Types.Equals<Stops<"onDelete", "organization">, "member_team">>,
-  Holds<Types.Equals<Stops<"onDelete", "member">, "member_lead">>,
-  Holds<Types.Equals<Stops<"onUpdate", "organization">, "team_organization" | "log_organization">>,
+  Assert<Types.Equals<BlockingNames<"onDelete", "organization">, "member_team">>,
+  Assert<Types.Equals<BlockingNames<"onDelete", "member">, "member_lead">>,
+  Assert<Types.Equals<BlockingNames<"onUpdate", "organization">, "team_organization" | "log_organization">>,
 ]
