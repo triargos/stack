@@ -34,6 +34,26 @@ Only `packages/db` and `packages/modules/src/<module>/infrastructure/` may impor
 
 Persistence is Drizzle where the skill's pages show Prisma. When the `example` block is installed, `packages/modules/src/note/infrastructure/drizzle-note-repository.ts` and `drizzle-note-views.ts` are the reference adapters, and the `note` module is the reference slice.
 
+## Database errors
+
+Queries on `Db` fail with tagged errors that name the table's constraints. In a repository, turn the violations a caller can act on into domain errors with `catchConstraints`; every other database error dies:
+
+```ts
+const insertUser = Effect.fn("DrizzleUserRepository.insertUser")(function* ({ after }: InsertUserInput) {
+  yield* db
+    .insert(userTable)
+    .values(userRowFromUser(after))
+    .pipe(catchConstraints({ user_email_key: () => EmailTakenError.make({ email: after.email }) }))
+})
+```
+
+- Use `pgTable`, `unique`, `uniqueIndex`, `index`, `check`, `primaryKey` and `foreignKey` from `packages/db/src/table.ts`, and name each constraint below the columns. Add every table to `packages/db/src/schema.ts`. Columns come from `drizzle-orm/pg-core`.
+- Several writes that belong together: `effect.pipe(db.transaction)`. Every query inside joins it; there is no `tx`.
+- Inside a transaction, PostgreSQL refuses every query after a failed one. To catch a violation there and go on, give the write its own `db.transaction` first (a savepoint), then `catchConstraints`.
+- Pipe work that is only correct in a transaction (`select … for update`, advisory locks) through `requireTransaction`: calling it without one does not compile.
+- `db.afterCommit(effect)` runs once the transaction commits. It is lost if the process stops first.
+- A migration can run code: `packages/db/drizzle/README.md`.
+
 ## Imports
 
 Import through a package subpath (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`), never a package root: no package has a `"."` export or a root `index.ts`. A domain module may have one `index.ts` behind its subpath; everywhere else `package.json` `exports` names each file a consumer needs.

@@ -6,13 +6,15 @@ export const DbPackage = Package.named("db")
 
 export const DbLayer = Catalog.module("db-layer", {
   title: "Database layer",
-  description: "Drizzle on the shared PgClient: the Db service, tables, migrations. Imports nothing.",
+  description:
+    "Drizzle on the shared PgClient: the Db service with typed errors, tables, migrations. Imports nothing.",
   visibility: "internal",
   on: [DbPackage],
   supportedRuntimes: ["node"],
   contributions: [
     copyTemplates("targets/db"),
     Catalog.packageJson().export("./db", "./src/db.ts"),
+    Catalog.packageJson().export("./database-error", "./src/database-error.ts"),
     Catalog.packageJson().dependency("@effect/platform-node", "4.2.1"),
     Catalog.packageJson().dependency("@effect/sql-pg", "4.2.1"),
     Catalog.packageJson().dependency("drizzle-orm", "1.0.0-rc.6"),

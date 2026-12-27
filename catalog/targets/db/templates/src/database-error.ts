@@ -1,0 +1,132 @@
+import { EffectDrizzleQueryError } from "drizzle-orm/effect-core/errors"
+import { Cause, Effect, Match, Option, Predicate, Record, Schema, type Types } from "effect"
+import {
+  type ConstraintError,
+  isSqlError,
+  isSqlErrorReason,
+  type SqlError,
+  type SqlErrorReason,
+  type UniqueViolation,
+} from "effect/sql/SqlError"
+import type { Constraint } from "./table.ts"
+
+export class ForeignKeyViolation extends Schema.TaggedError<
+  ForeignKeyViolation,
+  { readonly brand: unique symbol }
+>()("ForeignKeyViolation", { constraint: Schema.String, cause: Schema.Defect() }) {
+  override get message() {
+    return `violates foreign key ${this.constraint}`
+  }
+}
+
+export class CheckViolation extends Schema.TaggedError<CheckViolation, { readonly brand: unique symbol }>()(
+  "CheckViolation",
+  { constraint: Schema.String, cause: Schema.Defect() },
+) {
+  override get message() {
+    return `violates check ${this.constraint}`
+  }
+}
+
+export class NotNullViolation extends Schema.TaggedError<
+  NotNullViolation,
+  { readonly brand: unique symbol }
+>()("NotNullViolation", { column: Schema.String, cause: Schema.Defect() }) {
+  override get message() {
+    return `${this.column} must not be null`
+  }
+}
+
+type ConstraintViolation = UniqueViolation | ForeignKeyViolation | CheckViolation
+
+type NamedViolation<C extends Constraint> = C extends {
+  readonly violation: infer Tag
+  readonly name: infer Name
+}
+  ? Types.ExtractTag<ConstraintViolation, Tag & string> & { readonly constraint: Name }
+  : never
+
+/** Effect's own SQL errors, with its catch-all `ConstraintError` split by kind, and the constraints `C` by name. */
+export type DatabaseError<C extends Constraint = Constraint> =
+  | Exclude<SqlErrorReason, UniqueViolation>
+  | NotNullViolation
+  | NamedViolation<C>
+
+const PostgresError = Schema.Struct({
+  code: Schema.String,
+  constraint: Schema.optionalKey(Schema.String),
+  column: Schema.optionalKey(Schema.String),
+})
+
+const violationFromConstraintError = (reason: ConstraintError): DatabaseError =>
+  Option.match(Schema.decodeUnknownOption(PostgresError)(reason.cause), {
+    onNone: () => reason,
+    onSome: ({ code, constraint = "unknown", column = "unknown" }) =>
+      Match.value(code).pipe(
+        Match.when("23502", () => NotNullViolation.make({ column, cause: reason })),
+        // 23001 is ON DELETE RESTRICT
+        Match.whenOr("23001", "23503", () => ForeignKeyViolation.make({ constraint, cause: reason })),
+        Match.when("23514", () => CheckViolation.make({ constraint, cause: reason })),
+        Match.orElse(() => reason),
+      ),
+  })
+
+const databaseErrorFromReason = (reason: SqlErrorReason): DatabaseError =>
+  Predicate.isTagged(reason, "ConstraintError") ? violationFromConstraintError(reason) : reason
+
+type QueryFailure = EffectDrizzleQueryError | SqlError
+
+const isDrizzleError = Schema.is(EffectDrizzleQueryError)
+
+const isQueryFailure = <E>(error: E): error is Extract<E, QueryFailure> =>
+  isSqlError(error) || isDrizzleError(error)
+
+const sqlErrorFrom = (error: QueryFailure) =>
+  isDrizzleError(error) && Cause.isCause(error.cause) ? Cause.squash(error.cause) : error
+
+export const withDatabaseErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.catchIf(effect, isQueryFailure<E>, (error) => {
+    const source = sqlErrorFrom(error)
+
+    // A query that failed without a SQL error is a bug, not something to recover from.
+    return isSqlError(source) ? source.reason.pipe(databaseErrorFromReason, Effect.fail) : Effect.die(error)
+  })
+
+const isOwnViolation = Schema.is(Schema.Union([ForeignKeyViolation, CheckViolation, NotNullViolation]))
+
+const isDatabaseError = <E>(error: E): error is Extract<E, DatabaseError> =>
+  isSqlErrorReason(error) || isOwnViolation(error)
+
+type ConstraintName<E> = Extract<E, ConstraintViolation>["constraint"]
+
+type Handler = () => Effect.Effect<unknown, unknown, unknown>
+
+type HandlerEffect<Handlers> = {
+  [Name in keyof Handlers]: ReturnType<Extract<Handlers[Name], Handler>>
+}[keyof Handlers]
+
+/**
+ * Turns violations of the named constraints into errors of your own, and dies on every other database error.
+ * Only constraints the effect can violate are accepted.
+ */
+export function catchConstraints<E, Handlers extends { readonly [Name in ConstraintName<E>]?: Handler }>(
+  handlers: Handlers & { readonly [Name in Exclude<keyof Handlers, ConstraintName<E>>]: never },
+): <A, R>(
+  effect: Effect.Effect<A, E, R>,
+) => Effect.Effect<
+  A | Effect.Success<HandlerEffect<Handlers>>,
+  Exclude<E, DatabaseError> | Effect.Error<HandlerEffect<Handlers>>,
+  R | Effect.Services<HandlerEffect<Handlers>>
+>
+export function catchConstraints(handlers: Record.ReadonlyRecord<string, () => Effect.Effect<never>>) {
+  return <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.catchIf(effect, isDatabaseError<E>, (error) =>
+      Option.match(
+        Predicate.hasProperty(error, "constraint") ? Record.get(handlers, error.constraint) : Option.none(),
+        {
+          onNone: () => Effect.die(error),
+          onSome: (handle) => handle(),
+        },
+      ),
+    )
+}

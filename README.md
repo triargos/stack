@@ -32,8 +32,10 @@ Every import goes through a subpath named in the package's `exports` (`@repo/dom
 
 The app has one `PgClient` (`@effect/sql-pg`), built by `Db.layer` in `packages/db/src/db.ts` from the redacted `DATABASE_URL`; Drizzle runs on it. Each adapter's `.layer` provides `Db.layer`, and a layer is built once per app, so every adapter shares one pool. The base server uses no adapter, so it starts without `DATABASE_URL`; with the `example` block it needs it.
 
+Queries on `Db` fail with tagged errors that name the constraints of their table (`packages/db/src/table.ts`, `docs/decisions/0011-typed-database-errors.md`), so an adapter catches the few it expects with `catchConstraints` and dies on the rest. `packages/db/src/schema.ts` lists every table; a block adds its own with `objectField`.
+
 - `pnpm db:generate`: drizzle-kit writes a migration to `packages/db/drizzle/` from the `src/*-table.ts` files.
-- `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`.
+- `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`, each with the `migration.ts` beside it, if any, in one transaction.
 - `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/modules`). That test inserts notes with fresh ids and leaves them.
 
 Requests act for a `CurrentUser { userId, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. In development the server wires `DevIdentity`, a fixed user; an identity block replaces that one line in `apps/server/src/main.ts`.

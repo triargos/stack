@@ -42,7 +42,7 @@ const create = onServer(`CREATE DATABASE "${name}"`)
 /** Drops the checkout's database, ending the connections it has. */
 export const drop = onServer(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
 
-/** Applies the pending migrations: drizzle applies only what is new. */
+/** Applies the pending migrations: the db package skips the ones its journal lists. */
 export const migrate = (environment: Environment) =>
   checked("pnpm", ["--silent", "db:migrate"], {
     env: { DATABASE_URL: Redacted.make(environment.DATABASE_URL) },

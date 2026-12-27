@@ -64,11 +64,19 @@ const ExampleContract = Catalog.module("example-contract", {
 
 const ExampleDb = Catalog.module("example-db", {
   title: "Example: db",
-  description: "The note table and its migration",
+  description: "The note table, its migration, and the test that the tables match the database",
   visibility: "internal",
   on: [DbPackage],
   supportedRuntimes: ["node"],
-  contributions: [copyTemplates("blocks/example/db"), exportFile("./note-table", "./src/note-table.ts")],
+  contributions: [
+    copyTemplates("blocks/example/db"),
+    exportFile("./note-table", "./src/note-table.ts"),
+    ...vitest,
+    Catalog.typescript(Catalog.targetPath("src/schema.ts"), {
+      from: "./note-table.ts",
+      named: ["noteTable"],
+    }).objectField({ target: "relations", call: "defineRelations", field: "note", value: "noteTable" }),
+  ],
 })
 
 export const Example = Catalog.module("example", {
