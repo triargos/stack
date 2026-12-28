@@ -1,4 +1,4 @@
-import { Db } from "@repo/db/db"
+import { Db, DbLayer } from "@repo/db/db"
 import { noteTable } from "@repo/db/note-table"
 import { NoteView } from "@repo/contract/note-view"
 import { NoteNotFoundError } from "@repo/domain/note"
@@ -42,9 +42,6 @@ const make = Effect.gen(function* () {
   })
 })
 
-const layerNoDeps = Layer.effect(NoteViews, make)
+export const DrizzleNoteViewsLayerNoDeps = Layer.effect(NoteViews, make)
 
-export const DrizzleNoteViews = {
-  layerNoDeps,
-  layer: layerNoDeps.pipe(Layer.provide(Db.layer)),
-}
+export const DrizzleNoteViewsLayer = DrizzleNoteViewsLayerNoDeps.pipe(Layer.provide(DbLayer))

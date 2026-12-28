@@ -1,5 +1,5 @@
-import { CreateNoteService } from "@repo/modules/create-note-service"
-import { DrizzleNoteViews } from "@repo/modules/drizzle-note-views"
+import { CreateNoteService, CreateNoteServiceLayer } from "@repo/modules/create-note-service"
+import { DrizzleNoteViewsLayer } from "@repo/modules/drizzle-note-views"
 import { NoteViews } from "@repo/modules/note-views"
 import { Api } from "@repo/contract/api"
 import { CurrentUser } from "@repo/contract/identity"
@@ -38,5 +38,5 @@ const NoteControllerNoDeps = HttpApiBuilder.group(
 )
 
 export const NoteController = NoteControllerNoDeps.pipe(
-  Layer.provide([CreateNoteService.layer, DrizzleNoteViews.layer]),
+  Layer.provide([CreateNoteServiceLayer, DrizzleNoteViewsLayer]),
 )

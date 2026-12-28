@@ -143,6 +143,6 @@ const PgClientLayer = PgClient.layerConfig({
   applicationName: Config.succeed("{{stack:projectName}}"),
 })
 
-export class Db extends Context.Service<Db>()("@repo/db/db", { make }) {
-  static readonly layer = Layer.effect(this, this.make).pipe(Layer.provideMerge(PgClientLayer))
-}
+export class Db extends Context.Service<Db>()("@repo/db/db", { make }) {}
+
+export const DbLayer = Layer.effect(Db, Db.make).pipe(Layer.provideMerge(PgClientLayer))

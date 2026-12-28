@@ -3,7 +3,7 @@ import { Array, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { ApiClient } from "../api-client.ts"
+import { ApiClient, ApiClientLayer } from "../api-client.ts"
 
 export class ListNotes extends UiHttpApi.QueryService<ListNotes>()("notes/ListNotes", {
   api: Api,
@@ -71,5 +71,5 @@ export const NotesPageNoDeps = Html.component({
 })
 
 export const NotesPage = NotesPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(ListNotes.layer, CreateNote.layer).pipe(Layer.provide(ApiClient.layer))),
+  Component.provide(Layer.mergeAll(ListNotes.layer, CreateNote.layer).pipe(Layer.provide(ApiClientLayer))),
 )

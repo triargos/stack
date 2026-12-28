@@ -2,7 +2,7 @@ import { assert, layer } from "@effect/vitest"
 import { sql } from "drizzle-orm"
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core"
 import { Array, Effect, Order, Record } from "effect"
-import { Db } from "../src/db.ts"
+import { Db, DbLayer } from "../src/db.ts"
 import { relations } from "../src/schema.ts"
 
 const actionCodes = { "no action": "a", restrict: "r", cascade: "c", "set null": "n", "set default": "d" }
@@ -32,7 +32,7 @@ const constraintsOf = (table: PgTable) => {
 
 // `Db` names constraints from the tables in `schema.ts`. A table missing there, or a constraint that only the
 // database has, would make those names wrong.
-layer(Db.layer)("schema.ts", (it) => {
+layer(DbLayer)("schema.ts", (it) => {
   it.effect("declares the same constraints as the migrated database", () =>
     Effect.gen(function* () {
       const db = yield* Db

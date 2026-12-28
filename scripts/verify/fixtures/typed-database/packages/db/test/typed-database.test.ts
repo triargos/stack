@@ -4,7 +4,7 @@ import { Effect, Layer } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { authorTable } from "../src/author-table.ts"
 import { catchConstraints } from "../src/database-error.ts"
-import { Db } from "../src/db.ts"
+import { Db, DbLayer } from "../src/db.ts"
 import { postTable } from "../src/post-table.ts"
 
 const freshEmail = SecureRandom.SecureRandom.use((random) => random.uuidV7()).pipe(
@@ -32,7 +32,7 @@ const countAuthors = Effect.fn("countAuthors")(function* (email: string) {
   return yield* db.$count(authorTable, eq(authorTable.email, email))
 })
 
-const TestLayer = Layer.mergeAll(Db.layer, SecureRandom.layerWebCrypto)
+const TestLayer = Layer.mergeAll(DbLayer, SecureRandom.layerWebCrypto)
 
 layer(TestLayer)("Db", (it) => {
   it.effect("fails with a tagged error that names the constraint", () =>

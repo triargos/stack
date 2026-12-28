@@ -4,13 +4,13 @@ import { Note, NoteId, NoteNotFoundError, NoteRepository, NoteText } from "@repo
 import { UserId } from "@repo/domain/user"
 import { Array, DateTime, Effect, Layer } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { DrizzleNoteRepository } from "../src/note/infrastructure/drizzle-note-repository.ts"
-import { DrizzleNoteViews } from "../src/note/infrastructure/drizzle-note-views.ts"
+import { DrizzleNoteRepositoryLayer } from "../src/note/infrastructure/drizzle-note-repository.ts"
+import { DrizzleNoteViewsLayer } from "../src/note/infrastructure/drizzle-note-views.ts"
 import { NoteViews } from "../src/note/view/note-views.ts"
 
 const TestLayer = Layer.mergeAll(
-  DrizzleNoteRepository.layer,
-  DrizzleNoteViews.layer,
+  DrizzleNoteRepositoryLayer,
+  DrizzleNoteViewsLayer,
   SecureRandom.layerWebCrypto,
 )
 

@@ -30,7 +30,7 @@ The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` a
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 
-`--target server/:example` (or `stack-effect add --yes --target server/:example` in an existing app) adds the `example` block: one `Note` aggregate through every layer, with `POST /api/notes` (answers the note, read back) and `GET /api/notes`, a test of the use case on `layerNoDeps` with a fake repository, and a test of the Drizzle adapters against a migrated `DATABASE_URL`. Copy it for the next aggregate. The block's server edits print imports with semicolons, so run `pnpm format` after it (stack-effect lists it as a skipped script).
+`--target server/:example` (or `stack-effect add --yes --target server/:example` in an existing app) adds the `example` block: one `Note` aggregate through every layer, with `POST /api/notes` (answers the note, read back) and `GET /api/notes`, a test of the use case on `CreateNoteServiceLayerNoDeps` with a fake repository, and a test of the Drizzle adapters against a migrated `DATABASE_URL`. Copy it for the next aggregate. The block's server edits print imports with semicolons, so run `pnpm format` after it (stack-effect lists it as a skipped script).
 
 ## Web
 
@@ -40,7 +40,7 @@ Every endpoint of `Api` is under `/api`; every other path is a page. In producti
 
 ## Database
 
-The app has one `PgClient` (`@effect/sql-pg`), built by `Db.layer` in `packages/db/src/db.ts` from the redacted `DATABASE_URL`; Drizzle runs on it. Each adapter's `.layer` provides `Db.layer`, and a layer is built once per app, so every adapter shares one pool. The base server uses no adapter, so it starts without `DATABASE_URL`; with the `example` block it needs it.
+The app has one `PgClient` (`@effect/sql-pg`), built by `DbLayer` in `packages/db/src/db.ts` from the redacted `DATABASE_URL`; Drizzle runs on it. Each adapter's layer provides `DbLayer`, and a layer is built once per app, so every adapter shares one pool. The base server uses no adapter, so it starts without `DATABASE_URL`; with the `example` block it needs it.
 
 Queries on `Db` fail with tagged errors that name the constraints of their table (`packages/db/src/table.ts`, `docs/decisions/0011-typed-database-errors.md`), so an adapter catches the few it expects with `catchConstraints` and dies on the rest. `packages/db/src/schema.ts` lists every table; a block adds its own with `objectField`.
 

@@ -5,6 +5,6 @@ import { HttpApiClient } from "effect/http-api"
 /** The server's `Api`, called on the page's own origin. */
 export class ApiClient extends Context.Service<ApiClient>()("{{stack:packageName}}/api-client/ApiClient", {
   make: HttpApiClient.make(Api),
-}) {
-  static readonly layer = Layer.effect(this, this.make)
-}
+}) {}
+
+export const ApiClientLayer = Layer.effect(ApiClient, ApiClient.make)

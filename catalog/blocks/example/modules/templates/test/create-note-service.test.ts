@@ -4,7 +4,10 @@ import { UserId } from "@repo/domain/user"
 import { Context, DateTime, Effect, Layer, Ref } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { TestClock } from "effect/testing"
-import { CreateNoteService } from "../src/note/application/create-note-service.ts"
+import {
+  CreateNoteService,
+  CreateNoteServiceLayerNoDeps,
+} from "../src/note/application/create-note-service.ts"
 
 class InsertedNotes extends Context.Service<InsertedNotes, Ref.Ref<ReadonlyArray<InsertNoteInput>>>()(
   "@repo/modules/test/create-note-service.test/InsertedNotes",
@@ -21,7 +24,7 @@ const RecordingNoteRepository = Layer.effect(
   }),
 )
 
-const TestLayer = CreateNoteService.layerNoDeps.pipe(
+const TestLayer = CreateNoteServiceLayerNoDeps.pipe(
   Layer.provide([RecordingNoteRepository, SecureRandom.layerWebCrypto]),
   Layer.provideMerge(Layer.effect(InsertedNotes, Ref.make<ReadonlyArray<InsertNoteInput>>([]))),
 )

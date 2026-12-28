@@ -1,4 +1,4 @@
-import { Db } from "@repo/db/db"
+import { Db, DbLayer } from "@repo/db/db"
 import { noteTable } from "@repo/db/note-table"
 import { type InsertNoteInput, type Note, NoteRepository } from "@repo/domain/note"
 import { DateTime, Effect, Layer } from "effect"
@@ -23,9 +23,6 @@ const make = Effect.gen(function* () {
   })
 })
 
-const layerNoDeps = Layer.effect(NoteRepository, make)
+export const DrizzleNoteRepositoryLayerNoDeps = Layer.effect(NoteRepository, make)
 
-export const DrizzleNoteRepository = {
-  layerNoDeps,
-  layer: layerNoDeps.pipe(Layer.provide(Db.layer)),
-}
+export const DrizzleNoteRepositoryLayer = DrizzleNoteRepositoryLayerNoDeps.pipe(Layer.provide(DbLayer))

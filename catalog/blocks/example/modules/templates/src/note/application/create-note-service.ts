@@ -2,7 +2,7 @@ import { createNoteText, Note, NoteId, NoteRepository, type NoteTextInvalidError
 import type { UserId } from "@repo/domain/user"
 import { Context, DateTime, Effect, Layer } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { DrizzleNoteRepository } from "../infrastructure/drizzle-note-repository.ts"
+import { DrizzleNoteRepositoryLayer } from "../infrastructure/drizzle-note-repository.ts"
 
 export type CreateNoteRequest = { readonly text: string; readonly createdBy: UserId }
 
@@ -30,10 +30,10 @@ export class CreateNoteService extends Context.Service<
       }),
     }
   }),
-}) {
-  static readonly layerNoDeps = Layer.effect(this, this.make)
+}) {}
 
-  static readonly layer = this.layerNoDeps.pipe(
-    Layer.provide([DrizzleNoteRepository.layer, SecureRandom.layerWebCrypto]),
-  )
-}
+export const CreateNoteServiceLayerNoDeps = Layer.effect(CreateNoteService, CreateNoteService.make)
+
+export const CreateNoteServiceLayer = CreateNoteServiceLayerNoDeps.pipe(
+  Layer.provide([DrizzleNoteRepositoryLayer, SecureRandom.layerWebCrypto]),
+)

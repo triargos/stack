@@ -39,8 +39,6 @@ export default defineConfig({
       "effecttsgo/api-stability-leak": "off",
       // Asks every exported multi-argument function for a data-last overload (anti-slop turns it off too).
       "effecttsgo/missing-pipeable-signature": "off",
-      // A service carries its layer as `static layer`; anti-slop-effect/require-service-make-layer asks for it.
-      "effecttsgo/no-static-layer-on-service": "off",
       // boundaries/no-process-env reports the same line, and also destructuring and globalThis.process.
       "effecttsgo/process-env": "off",
       "effecttsgo/process-env-in-effect": "off",
@@ -126,7 +124,8 @@ export default defineConfig({
       "anti-slop-effect/prefer-yield-service": "error",
       "anti-slop-effect/require-cause-when-narrowing": "error",
       "anti-slop-effect/require-operation-span": "error",
-      "anti-slop-effect/require-service-make-layer": "error",
+      // Asks for `static layer`; a layer is an export of its own, which effecttsgo/no-static-layer-on-service enforces.
+      "anti-slop-effect/require-service-make-layer": "off",
       "anti-slop-effect/stream-large-files": "error",
       "anti-slop-effect/throw-in-effect-gen": "error",
 
@@ -185,11 +184,6 @@ export default defineConfig({
         // Entrypoints are the only places that start a program.
         files: ["apps/*/src/main.ts", "packages/db/src/migrate.ts", "dev/cli.ts"],
         rules: { "boundaries/no-run-main": "off" },
-      },
-      {
-        // An adapter implements a port that another file declares, so the port cannot own the adapter's constructor.
-        files: ["packages/modules/src/**/infrastructure/**"],
-        rules: { "anti-slop-effect/require-service-make-layer": "off" },
       },
       {
         // Drizzle and the db package: the db package itself and the adapters that query it.

@@ -35,6 +35,22 @@ Only `packages/db` and `packages/modules/src/<module>/infrastructure/` may impor
 
 Persistence is Drizzle where the skill's pages show Prisma. When the `example` block is installed, `packages/modules/src/note/infrastructure/drizzle-note-repository.ts` and `drizzle-note-views.ts` are the reference adapters, and the `note` module is the reference slice.
 
+## Layers
+
+A service's layers are exports of its file, not `static` members, so a bundle holds only the layers it uses. This replaces the `static layer` in the skill's examples; lint enforces it.
+
+```ts
+export class CreateNoteService extends Context.Service<CreateNoteService>()("…", { make }) {}
+
+export const CreateNoteServiceLayerNoDeps = Layer.effect(CreateNoteService, CreateNoteService.make)
+
+export const CreateNoteServiceLayer = CreateNoteServiceLayerNoDeps.pipe(
+  Layer.provide(DrizzleNoteRepositoryLayer),
+)
+```
+
+Tests build on `…LayerNoDeps` with fakes. An adapter's layers carry the adapter's name: `DrizzleNoteRepositoryLayer`.
+
 ## Web
 
 The API is under `/api`; every other path belongs to `apps/web`, when the `web` block is installed. It is an `effect/ui` app that imports only `packages/contract`. `effect/ui` is newer than your training: read its guides in `apps/web/node_modules/effect/ai-docs/src/90_ui/` (start with `01_basics/LLMS.md`).
