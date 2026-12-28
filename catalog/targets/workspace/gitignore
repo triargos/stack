@@ -1,5 +1,6 @@
 node_modules
 *.tsbuildinfo
+dist
 # This checkout's dev state (`pnpm dev`).
 .dev
 # Pi's local state; its project extensions are shared.

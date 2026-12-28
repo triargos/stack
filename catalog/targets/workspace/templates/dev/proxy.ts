@@ -69,11 +69,18 @@ const upstreamHost = process.platform === "linux" ? "127.0.0.1" : "host.docker.i
 
 // Docker Desktop's and OrbStack's forward to the host refuses some of many connections opened at once
 // (`connect: broken pipe`): a dial that failed sent nothing, so Caddy tries it again.
-const site = (host: string, port: number) =>
-  Array.join(
-    [`${host} {`, `\treverse_proxy ${upstreamHost}:${port} {`, "\t\tlb_try_duration 5s", "\t}", "}", ""],
-    "\n",
-  )
+const reverseProxy = (path: string, port: number) =>
+  Array.join([`\treverse_proxy ${path} ${upstreamHost}:${port} {`, "\t\tlb_try_duration 5s", "\t}"], "\n")
+
+/** The loopback ports behind a host: `server` answers `/api`, `web` every other path, as the server does in production. */
+export interface Ports {
+  readonly server: number
+  readonly web: number
+}
+
+// Caddy tries the longer path first.
+const site = (host: string, { server, web }: Ports) =>
+  Array.join([`${host} {`, reverseProxy("/api/*", server), reverseProxy("/*", web), "}", ""], "\n")
 
 const routeFile = (routes: string) => `${routes}/${name}.caddy`
 
@@ -116,8 +123,8 @@ const claimedElsewhere = (routes: string, host: string) =>
     )
   })
 
-/** Routes `host` to the app on `port`, through `proxy`. */
-export const register = Effect.fn("register")(function* (proxy: Proxy, host: string, port: number) {
+/** Routes `host` to the app on `ports`, through `proxy`. */
+export const register = Effect.fn("register")(function* (proxy: Proxy, host: string, ports: Ports) {
   const fs = yield* FileSystem.FileSystem
   const others = yield* claimedElsewhere(proxy.routes, host)
 
@@ -127,7 +134,7 @@ export const register = Effect.fn("register")(function* (proxy: Proxy, host: str
     })
   }
 
-  yield* fs.writeFileString(routeFile(proxy.routes), site(host, port))
+  yield* fs.writeFileString(routeFile(proxy.routes), site(host, ports))
 
   // A file Caddy refuses leaves the proxy as it was; taken out again, it cannot fail the other checkouts' reloads.
   return yield* reload(proxy).pipe(

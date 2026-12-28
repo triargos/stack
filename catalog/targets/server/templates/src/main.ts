@@ -12,7 +12,9 @@ const Controllers = Layer.mergeAll(HealthController)
 
 const ApiRoutes = HttpApiBuilder.layer(Api).pipe(Layer.provide(Controllers), Layer.provide(DevIdentity))
 
-const HttpServer = HttpRouter.serve(ApiRoutes).pipe(
+const Routes = Layer.mergeAll(ApiRoutes)
+
+const HttpServer = HttpRouter.serve(Routes).pipe(
   Layer.provide(
     NodeHttpServer.layerConfig(createServer, {
       port: Config.Port("PORT").pipe(Config.withDefault(3000)),

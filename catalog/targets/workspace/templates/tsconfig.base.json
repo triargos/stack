@@ -37,9 +37,14 @@
           "effect/sql",
           "@effect/platform-node-shared",
           "@effect/platform-node",
+          // The web block: BrowserRuntime runs the page, and AsyncResult is what a query gives it.
+          "@effect/platform-browser",
+          "effect/reactivity",
           "@effect/sql-pg",
           "@effect/vitest"
         ],
+        // The web block is built on it.
+        "allowedExperimentalApis": ["effect/ui"],
         "diagnosticSeverity": {
           "abortControllerInEffect": "error",
           "acquireReleaseDisposable": "error",

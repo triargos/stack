@@ -25,6 +25,16 @@ const server = (environment: Environment, port: number) =>
     env: { ...environment, PORT: String(port) },
   })
 
+const webDirectory = `${repoRoot}/apps/web`
+
+/** Vite, which reloads the page on every edit. */
+const web = (port: number) =>
+  checked(
+    `${webDirectory}/node_modules/.bin/vite`,
+    ["--host", "127.0.0.1", "--port", String(port), "--strictPort", "--logLevel", "warn"],
+    { cwd: webDirectory },
+  )
+
 const healthTimeout = "3 minutes"
 
 /**
@@ -66,7 +76,8 @@ const announce = Effect.fn("announce")(function* (environment: Environment) {
 
 /**
  * Starts the machine's PostgreSQL and HTTPS proxy when they are not running, creates and migrates this checkout's
- * database, routes its host to the app, and runs the app in watch mode until interrupted.
+ * database, routes its host to the app, and runs the server in watch mode, with Vite for the web app when there is
+ * one, until interrupted.
  */
 export const start = Effect.gen(function* () {
   yield* holdStage
@@ -80,11 +91,18 @@ export const start = Effect.gen(function* () {
   }
 
   yield* remember(environment)
-  const port = yield* freePort
+  const fs = yield* FileSystem.FileSystem
+  const hasWeb = yield* fs.exists(webDirectory)
+  const serverPort = yield* freePort
+  const webPort = hasWeb ? yield* freePort : serverPort
   const proxy = yield* httpsProxy
-  yield* register(proxy, host, port)
+  yield* register(proxy, host, { server: serverPort, web: webPort })
   yield* prepareDatabase(environment)
-  yield* Effect.raceFirst(server(environment, port), Effect.andThen(announce(environment), Effect.never))
+  yield* Effect.raceAllFirst([
+    server(environment, serverPort),
+    hasWeb ? web(webPort) : Effect.never,
+    Effect.andThen(announce(environment), Effect.never),
+  ])
 }).pipe(Effect.scoped)
 
 /** Removes what `pnpm dev` made for this checkout: its database, its route and its environment. */

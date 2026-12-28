@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node dev/cli.ts",
     "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
+    "build": "pnpm -r --no-bail --stream --if-present build",
     "start": "pnpm --filter ./apps/server start",
     "check": "effect-tsgo vp check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
