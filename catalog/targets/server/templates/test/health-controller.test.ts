@@ -6,12 +6,12 @@ import { HttpApi, HttpApiTest } from "effect/http-api"
 import { HealthController } from "../src/health-controller.ts"
 
 // The health group alone: the app's Api also holds the groups blocks add, with middleware this test does not provide.
-const HealthOnlyApi = HttpApi.make("api").add(HealthApi)
+const HealthOnlyApi = HttpApi.make("api").add(HealthApi).prefix("/api")
 
 const HealthTest = Layer.merge(HealthController, NodeHttpServer.layerHttpServices)
 
 layer(HealthTest)("HealthController", (it) => {
-  it.effect("GET /health answers ok", () =>
+  it.effect("GET /api/health answers ok", () =>
     Effect.gen(function* () {
       const client = yield* HttpApiTest.groups(HealthOnlyApi, ["health"])
       const health = yield* client.health.getHealth()

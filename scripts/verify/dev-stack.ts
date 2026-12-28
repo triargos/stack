@@ -182,7 +182,7 @@ const cleanUpAfter = (app: GeneratedApp) =>
 const fail = (detail: string) => new CheckFailedError({ detail })
 
 export const devStackRoundTrip: Check = {
-  name: "pnpm dev from nothing answers POST /notes and GET /notes over HTTPS, pnpm dev run pnpm test passes, pnpm dev down removes the checkout's database and route",
+  name: "pnpm dev from nothing answers POST /api/notes and GET /api/notes over HTTPS, pnpm dev run pnpm test passes, pnpm dev down removes the checkout's database and route",
   run: (app) =>
     Effect.gen(function* () {
       yield* cleanUpAfter(app).pipe(inStep("docker ps"))
@@ -191,7 +191,7 @@ export const devStackRoundTrip: Check = {
       const client = yield* trustingTheProxy(app).pipe(inStep("the proxy's CA"))
       yield* notesRoundTripAt((path) => `${dev.url}${path}`).pipe(
         Effect.provide(client),
-        inStep("POST /notes, then GET /notes"),
+        inStep("POST /api/notes, then GET /api/notes"),
       )
       yield* succeeded(app, "pnpm", ["dev", "run", "pnpm", "test"]).pipe(inStep("pnpm dev run pnpm test"))
 

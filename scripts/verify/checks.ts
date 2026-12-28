@@ -296,18 +296,18 @@ const decode =
   (body: unknown) =>
     Schema.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(failWith))
 
-/** POST /notes answers the new note under the dev user, and GET /notes lists it unchanged. */
+/** POST /api/notes answers the new note under the dev user, and GET /api/notes lists it unchanged. */
 export const notesRoundTripAt = (url: (path: string) => string) =>
   Effect.gen(function* () {
     const text = `Buy milk ${Date.now()}`
-    const created = yield* HttpClientRequest.post(url("/notes")).pipe(
+    const created = yield* HttpClientRequest.post(url("/api/notes")).pipe(
       HttpClientRequest.bodyJsonUnsafe({ text }),
       HttpClient.execute,
       Effect.mapError(failWith),
       Effect.flatMap((response) => jsonWithStatus(response, 201)),
       Effect.flatMap(decode(NoteBody)),
     )
-    const notes = yield* HttpClient.get(url("/notes")).pipe(
+    const notes = yield* HttpClient.get(url("/api/notes")).pipe(
       Effect.mapError(failWith),
       Effect.flatMap((response) => jsonWithStatus(response, 200)),
       Effect.flatMap(decode(Schema.Array(NoteBody))),
@@ -321,11 +321,11 @@ export const notesRoundTripAt = (url: (path: string) => string) =>
   })
 
 export const notesRoundTrip: Check = {
-  name: "pnpm start, then POST /notes answers the new note and GET /notes lists it",
+  name: "pnpm start, then POST /api/notes answers the new note and GET /api/notes lists it",
   run: (app) =>
     Effect.gen(function* () {
       const server = yield* startServer(app)
-      yield* firstAnswer(server, "/health")
+      yield* firstAnswer(server, "/api/health")
       yield* notesRoundTripAt(server.url)
     }).pipe(Effect.scoped),
 }

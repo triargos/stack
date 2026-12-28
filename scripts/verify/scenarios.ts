@@ -123,7 +123,7 @@ const baseApp = [
   commandSucceeds("pnpm", ["test"]),
   commandSucceeds("pnpm", ["typecheck:tsc"]),
   migrate,
-  serverAnswers("/health", { status: "ok" }),
+  serverAnswers("/api/health", { status: "ok" }),
   ...violations.map(rejects),
   integrityRejects({
     file: "apps/server/test/focused.test.ts",
@@ -159,7 +159,7 @@ const exampleApp = [
   // Twice: a second migrate finds nothing to apply.
   migrate,
   commandSucceeds("pnpm", ["test"]),
-  serverAnswers("/health", { status: "ok" }),
+  serverAnswers("/api/health", { status: "ok" }),
   notesRoundTrip,
 ]
 

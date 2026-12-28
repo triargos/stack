@@ -47,7 +47,7 @@ const ExampleModules = Catalog.module("example-modules", {
 
 const ExampleContract = Catalog.module("example-contract", {
   title: "Example: contract",
-  description: "POST /notes and GET /notes, added to the app's Api",
+  description: "POST /api/notes and GET /api/notes, added to the app's Api",
   visibility: "internal",
   on: [ContractPackage],
   supportedRuntimes: ["node"],
@@ -81,7 +81,7 @@ const ExampleDb = Catalog.module("example-db", {
 
 export const Example = Catalog.module("example", {
   title: "Example: notes",
-  description: "One aggregate through every layer: POST /notes and GET /notes, with tests",
+  description: "One aggregate through every layer: POST /api/notes and GET /api/notes, with tests",
   on: [Server],
   supportedRuntimes: ["node"],
   dependencies: [

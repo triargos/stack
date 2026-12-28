@@ -49,10 +49,10 @@ const trustingTheProxy = Effect.fn("trustingTheProxy")(function* (environment: E
   return yield* NodeHttpClient.makeUndici.pipe(Effect.provideService(NodeHttpClient.Dispatcher, dispatcher))
 })
 
-/** Waits until the app's `/health` answers over HTTPS through the proxy, then says so. */
+/** Waits until the app's `/api/health` answers over HTTPS through the proxy, then says so. */
 const announce = Effect.fn("announce")(function* (environment: Environment) {
   const client = yield* Effect.map(trustingTheProxy(environment), HttpClient.filterStatusOk)
-  const url = `${environment.BASE_URL}/health`
+  const url = `${environment.BASE_URL}/api/health`
   yield* client.get(url).pipe(
     Effect.timeout("5 seconds"),
     Effect.retry({ schedule: Schedule.spaced("1 second") }),
