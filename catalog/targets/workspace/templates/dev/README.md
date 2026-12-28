@@ -43,7 +43,7 @@ name in place of the branch when there is none.
 One proxy serves every checkout on the machine. Its routes and certificate authority are in
 `~/.local/state/dev-proxy/`, one route file per checkout, written at every start and removed by `pnpm dev down`.
 `pnpm dev` uses any running proxy that serves that folder, whichever project started it, and starts `proxy.yaml`'s only
-when none runs. Port 443 on `127.0.0.1` and `::1` must be free for it, or held by such a proxy.
+when none runs. Port 443 on `127.0.0.1` (on macOS also on `::1`) must be free for it, or held by such a proxy.
 
 Node trusts the proxy through `NODE_EXTRA_CA_CERTS`, which is in the app's environment; curl takes
 `--cacert "$NODE_EXTRA_CA_CERTS"` under `pnpm dev run`. Browsers need `pnpm dev proxy trust` once (macOS); elsewhere,

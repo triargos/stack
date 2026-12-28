@@ -30,7 +30,7 @@ Status: done. `pnpm verify` passes all 10 scenarios on Linux x64, with Docker 29
 
 ## Findings
 
-- `proxy.linux.yaml` bound `[::1]` always, and Caddy refused to start on a host without IPv6. `dev/compose.ts` now binds it only when the host has it.
+- `proxy.linux.yaml` bound `[::1]` always, and Caddy refused to start on a host without IPv6. It now binds only `127.0.0.1`, as elternportal's does (decision 0010).
 - The Chromium flag matches keys in the chain the server sends. Caddy does not send its root, so the root's key gave `ERR_CERT_AUTHORITY_INVALID`.
 - `packages/contract` was already browser-safe: nothing had to move. The client is 425 kB, 148 kB gzipped.
 - Pulling the pinned Postgres image from `public.ecr.aws` without a login once failed with `Data limit exceeded`; a retry worked.
@@ -40,6 +40,6 @@ Status: done. `pnpm verify` passes all 10 scenarios on Linux x64, with Docker 29
 
 ## Not verified
 
-- macOS, and Linux with IPv6, for the changed proxy bind.
+- macOS.
 - The new Chromium steps in `.github/workflows/ci.yml` and `scripts/verify-linux.sh`: neither was run.
 - Browsers other than Chromium.
