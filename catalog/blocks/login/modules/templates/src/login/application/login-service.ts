@@ -11,6 +11,7 @@ import type { TwoFactorCode } from "@repo/domain/two-factor"
 import { Config, Context, DateTime, Effect, Layer, type Option, String } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { EmailSender } from "../../email/application/email-sender.ts"
+import { EmailSenderLayerConfig } from "../../email/infrastructure/email-sender-config.ts"
 import { Sessions } from "../../session/application/sessions.ts"
 import { BetterAuthSessionsLayer } from "../../session/infrastructure/better-auth-sessions.ts"
 import { TwoFactorService, TwoFactorServiceLayer } from "../../two-factor/application/two-factor-service.ts"
@@ -111,6 +112,7 @@ export const LoginServiceLayer = LoginServiceLayerNoDeps.pipe(
     UserServiceLayer,
     TwoFactorServiceLayer,
     BetterAuthSessionsLayer,
+    EmailSenderLayerConfig,
     SecureRandom.layerWebCrypto,
   ]),
 )

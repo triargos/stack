@@ -7,7 +7,7 @@ Status: adopted
 ## A session is one login
 - `CurrentUser.loggedInAt` is when the session began. Logging in again starts a new session and ends the browser's previous one, so there is no "renew", no second timestamp, and the cookie changes with every login.
 - A change that needs a fresh login adds `RecentLoginMiddleware` to its endpoint and takes `RecentlyLoggedInUser` in its service. Only the middleware provides that, so an endpoint that forgets it does not compile.
-- `Sessions` (`packages/modules`) is the only way to a session. It reads the request's cookies and sets the answer's by itself, so no caller sees a header.
+- `Sessions` (`packages/modules`) is the only way to a session. It reads the request's cookies and sets the answer's by itself, so no caller sees a header. What changes the session needs `ResponseCookies`, which only a request to the API has: anywhere else it does not compile, instead of losing the cookie. Reading the session needs only the request.
 
 ## Every 401 means: log in, then ask again
 - Without a session the API answers 401 `UnauthenticatedHttpError`; without a recent login, 401 `RecentLoginRequiredHttpError`, which names the person's address (RFC 9470).

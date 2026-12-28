@@ -8,7 +8,6 @@ import {
 import { TwoFactorService, TwoFactorServiceLayer } from "@repo/modules/two-factor-service"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
-import { Email } from "../email.ts"
 
 const refuseAlreadyEnabled = () => Effect.fail(TwoFactorAlreadyEnabledHttpError.make({}))
 
@@ -50,5 +49,4 @@ export const TwoFactorControllerLayerNoDeps = HttpApiBuilder.group(
 
 export const TwoFactorControllerLayer = TwoFactorControllerLayerNoDeps.pipe(
   Layer.provide(TwoFactorServiceLayer),
-  Layer.provide(Email),
 )

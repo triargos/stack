@@ -6,8 +6,9 @@ import { createAuthEndpoint } from "better-auth/api"
 import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Config, DateTime, Duration, Effect, Layer, Option, Predicate, Redacted, Schema } from "effect"
-import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { Cookies, HttpServerRequest } from "effect/http"
 import { SqlClient } from "effect/sql"
+import { ResponseCookies } from "../application/response-cookies.ts"
 import { Sessions } from "../application/sessions.ts"
 
 const StartSession = Schema.toStandardSchemaV1(
@@ -48,8 +49,6 @@ const startSessionPlugin = {
 
 const SessionSecret = Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(32)))
 
-type Answer<A> = { readonly headers: Headers; readonly response: A }
-
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const secret = yield* Config.schema(SessionSecret, "SESSION_SECRET")
@@ -72,26 +71,28 @@ const make = Effect.gen(function* () {
 
   const { use } = EffectSqlAdapter.bind(auth)
 
-  const callBetterAuth = <A>(call: (api: typeof auth.api, headers: Headers) => Promise<Answer<A>>) =>
-    Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
+  const callBetterAuth = Effect.fnUntraced(function* <A>(
+    call: (api: typeof auth.api, headers: Headers) => Promise<A>,
+  ) {
+    const request = yield* HttpServerRequest.HttpServerRequest
 
-      const { headers, response } = yield* use((api) => call(api, new Headers(request.headers))).pipe(
-        // oxlint-disable-next-line anti-slop/no-reprovide-ambient-service -- the adapter asks each call for the client it was made with; callers of `Sessions` have no use for it.
-        Effect.provideService(SqlClient.SqlClient, sql),
-        Effect.orDie,
-      )
+    return yield* use((api) => call(api, new Headers(request.headers))).pipe(
+      // oxlint-disable-next-line anti-slop/no-reprovide-ambient-service -- the adapter asks each call for the client it was made with; callers of `Sessions` have no use for it.
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.orDie,
+    )
+  })
 
-      const cookies = Cookies.fromSetCookie(headers.getSetCookie())
-      yield* HttpEffect.appendPreResponseHandler((_, answer) =>
-        Effect.succeed(answer.pipe(HttpServerResponse.mergeCookies(cookies))),
-      )
-
-      return response
-    })
+  const changeSession = Effect.fnUntraced(function* (
+    call: (api: typeof auth.api, headers: Headers) => Promise<{ readonly headers: Headers }>,
+  ) {
+    const responseCookies = yield* ResponseCookies
+    const { headers } = yield* callBetterAuth(call)
+    yield* responseCookies.set(Cookies.fromSetCookie(headers.getSetCookie()))
+  })
 
   return Sessions.of({
-    findCurrentUser: callBetterAuth((api, headers) => api.getSession({ headers, returnHeaders: true })).pipe(
+    findCurrentUser: callBetterAuth((api, headers) => api.getSession({ headers })).pipe(
       Effect.map(Option.fromNullishOr),
       Effect.map(
         Option.map(({ user, session }) =>
@@ -108,17 +109,16 @@ const make = Effect.gen(function* () {
     startSession: Effect.fn("BetterAuthSessions.startSession")(function* ({ userId }) {
       const loggedInAt = yield* DateTime.now
 
-      yield* callBetterAuth((api, headers) =>
+      yield* changeSession((api, headers) =>
         api.startSession({ headers, body: { userId, loggedInAt }, returnHeaders: true }),
       )
     }),
-    endSession: callBetterAuth((api, headers) => api.signOut({ headers, returnHeaders: true })).pipe(
-      Effect.asVoid,
+    endSession: changeSession((api, headers) => api.signOut({ headers, returnHeaders: true })).pipe(
       Effect.withSpan("BetterAuthSessions.endSession"),
     ),
-    endOtherSessions: callBetterAuth((api, headers) =>
+    endOtherSessions: changeSession((api, headers) =>
       api.revokeOtherSessions({ headers, returnHeaders: true }),
-    ).pipe(Effect.asVoid, Effect.withSpan("BetterAuthSessions.endOtherSessions")),
+    ).pipe(Effect.withSpan("BetterAuthSessions.endOtherSessions")),
   })
 })
 

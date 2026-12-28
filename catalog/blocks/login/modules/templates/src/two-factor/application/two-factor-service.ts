@@ -19,6 +19,7 @@ import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect
 import { Digest, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 import { EmailSender } from "../../email/application/email-sender.ts"
+import { EmailSenderLayerConfig } from "../../email/infrastructure/email-sender-config.ts"
 import { Sessions } from "../../session/application/sessions.ts"
 import { BetterAuthSessionsLayer } from "../../session/infrastructure/better-auth-sessions.ts"
 import { DrizzleTwoFactorRepositoryLayer } from "../infrastructure/drizzle-two-factor-repository.ts"
@@ -161,6 +162,7 @@ export const TwoFactorServiceLayer = TwoFactorServiceLayerNoDeps.pipe(
     DrizzleTwoFactorRepositoryLayer,
     AuthenticatorCodesLayer,
     BetterAuthSessionsLayer,
+    EmailSenderLayerConfig,
     SecureRandom.layerWebCrypto,
     Digest.layerWebCrypto,
   ]),

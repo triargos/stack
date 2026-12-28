@@ -96,6 +96,7 @@ const LoginModules = Catalog.module("login-modules", {
   contributions: [
     copyTemplates("blocks/login/modules"),
     exportFile("./sessions", "./src/session/application/sessions.ts"),
+    exportFile("./response-cookies", "./src/session/application/response-cookies.ts"),
     exportFile("./better-auth-sessions", "./src/session/infrastructure/better-auth-sessions.ts"),
     exportFile("./login-service", "./src/login/application/login-service.ts"),
     exportFile("./two-factor-service", "./src/two-factor/application/two-factor-service.ts"),

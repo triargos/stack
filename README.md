@@ -71,7 +71,7 @@ How and why: `docs/decisions/0012-login.md`.
 
 ## Email
 
-`--target server/:email` (the `login` block brings it) adds a port, `EmailSender`, and a layer per way to send: `ConsoleEmailSenderLayer` and `ResendEmailSenderLayer`. A service asks for `EmailSender`; `apps/server/src/email.ts` alone knows the layers, and `EMAIL_SENDER` picks one. `ResendEmailSenderLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and add its line there.
+`--target server/:email` (the `login` block brings it) adds a port, `EmailSender`, and a layer per way to send: `ConsoleEmailSenderLayer` and `ResendEmailSenderLayer`. `EmailSenderLayerConfig` picks one of them by `EMAIL_SENDER`, and nothing else knows them. A service that sends emails yields `EmailSender` and provides `EmailSenderLayerConfig` in its own layer. `ResendEmailSenderLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and add its line to `email-sender-config.ts`.
 
 ## Production
 

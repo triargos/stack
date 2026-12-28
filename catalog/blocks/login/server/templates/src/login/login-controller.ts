@@ -20,7 +20,6 @@ import { LoginService, LoginServiceLayer } from "@repo/modules/login-service"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
-import { Email } from "../email.ts"
 import { LoginRateLimit, LoginRateLimitLayer } from "./login-rate-limit.ts"
 
 const LoginCookie = HttpApiSecurity.apiKey({ key: "__Host-login", in: "cookie" })
@@ -109,5 +108,4 @@ export const LoginControllerLayerNoDeps = HttpApiBuilder.group(
 
 export const LoginControllerLayer = LoginControllerLayerNoDeps.pipe(
   Layer.provide([LoginServiceLayer, LoginRateLimitLayer]),
-  Layer.provide(Email),
 )

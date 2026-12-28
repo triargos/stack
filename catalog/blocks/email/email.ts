@@ -13,12 +13,8 @@ const EmailModules = Catalog.module("email-modules", {
     copyTemplates("blocks/email/modules"),
     Catalog.packageJson().export("./email-sender", "./src/email/application/email-sender.ts"),
     Catalog.packageJson().export(
-      "./console-email-sender",
-      "./src/email/infrastructure/console-email-sender.ts",
-    ),
-    Catalog.packageJson().export(
-      "./resend-email-sender",
-      "./src/email/infrastructure/resend-email-sender.ts",
+      "./email-sender-config",
+      "./src/email/infrastructure/email-sender-config.ts",
     ),
   ],
 })
@@ -30,10 +26,9 @@ export const Email = Catalog.module("email", {
   supportedRuntimes: ["node"],
   dependencies: [Catalog.requiresModule(EmailModules, { on: ModulesPackage })],
   contributions: [
-    copyTemplates("blocks/email/server"),
     Catalog.envExample("EMAIL_SENDER", {
       group: "Email",
-      comment: "`console` prints emails, `resend` sends them (src/email.ts).",
+      comment: "`console` prints emails, `resend` sends them.",
       value: "console",
     }),
     Catalog.envExample("EMAIL_FROM", {
