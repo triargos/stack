@@ -3,9 +3,11 @@ import { assert, layer } from "@effect/vitest"
 import { UnauthenticatedHttpError } from "@repo/contract/identity"
 import { LoginApi } from "@repo/contract/login"
 import {
+  EmailDomainNotAllowedHttpError,
   LoginAttemptExpiredHttpError,
   LoginAttemptLimitExceededHttpError,
   LoginCodeInvalidHttpError,
+  LoginRateLimitExceededHttpError,
 } from "@repo/contract/login-http-errors"
 import { RecentLoginRequiredHttpError } from "@repo/contract/recent-login"
 import { SessionApi } from "@repo/contract/session"
@@ -51,34 +53,40 @@ const Routes = HttpApiBuilder.layer(LoginBlockApi).pipe(
 
 const baseUrl = "https://app.test"
 
-const Settings = ConfigProvider.layerAdd(
-  ConfigProvider.fromUnknown({
-    BASE_URL: baseUrl,
-    SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
-    EMAIL_URL: "console:",
-    EMAIL_FROM: "login@app.test",
-  }),
-  { asPrimary: true },
-)
+const settings = {
+  BASE_URL: baseUrl,
+  LOGIN_EMAIL_DOMAINS: "example.com",
+  REGISTRATION: "open",
+  SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
+  ENCRYPTION_KEYS: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
+  EMAIL_SENDER: "console",
+}
 
 /** The app answers each request in this process, whatever its host: over HTTPS, as the cookies are for that alone. */
-const FetchFromApp = Layer.effect(
-  FetchHttpClient.Fetch,
-  Effect.gen(function* () {
-    const app = yield* HttpRouter.toHttpEffect(Routes)
-    const context = yield* Effect.context()
-    const answer = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof app>>(context)(app)
+const fetchFromApp = (changes: Partial<typeof settings>) =>
+  Layer.effect(
+    FetchHttpClient.Fetch,
+    Effect.gen(function* () {
+      const app = yield* HttpRouter.toHttpEffect(Routes)
+      const context = yield* Effect.context()
+      const answer = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof app>>(context)(app)
 
-    return (input, init) => answer(new Request(input, init))
-  }),
-).pipe(Layer.provide([NodeHttpServer.layerHttpServices, Settings]))
+      return (input, init) => answer(new Request(input, init))
+    }),
+  ).pipe(
+    Layer.provide([
+      NodeHttpServer.layerHttpServices,
+      ConfigProvider.layerAdd(ConfigProvider.fromUnknown({ ...settings, ...changes }), { asPrimary: true }),
+    ]),
+  )
 
-const TestLayer = Layer.mergeAll(
-  FetchFromApp,
-  FetchHttpClient.layer,
-  AuthenticatorCodesLayer,
-  SecureRandom.layerWebCrypto,
-)
+const testLayer = (changes: Partial<typeof settings> = {}) =>
+  Layer.mergeAll(
+    fetchFromApp(changes),
+    FetchHttpClient.layer,
+    AuthenticatorCodesLayer,
+    SecureRandom.layerWebCrypto,
+  )
 
 /** A client of the API with cookies of its own. */
 const openBrowser = Effect.gen(function* () {
@@ -95,8 +103,8 @@ const freshEmail = SecureRandom.SecureRandom.use((secureRandom) => secureRandom.
   Effect.flatMap((uuid) => Schema.decodeEffect(EmailAddress)(`${uuid}@example.com`)),
 )
 
-/** The code in the last email to `email`. */
-const readLoginCode = Effect.fn("readLoginCode")(function* (email: EmailAddress) {
+/** The last email to `email`. */
+const readLastEmail = Effect.fn("readLastEmail")(function* (email: EmailAddress) {
   // @effect-diagnostics-next-line unstableApiUsage:off -- the emails are printed: this reads what was.
   const lines = yield* TestConsole.logLines
 
@@ -105,8 +113,14 @@ const readLoginCode = Effect.fn("readLoginCode")(function* (email: EmailAddress)
     String.startsWith(`Email to ${email}: `),
   )
 
-  return yield* lastEmail.pipe(
-    Option.flatMap(String.match(/\d{8}(?= is your login code)/)),
+  return yield* Effect.fromOption(lastEmail)
+})
+
+/** The code in the last email to `email`. */
+const readLoginCode = Effect.fn("readLoginCode")(function* (email: EmailAddress) {
+  const lastEmail = yield* readLastEmail(email)
+
+  return yield* String.match(/\d{8}(?= is your login code)/)(lastEmail).pipe(
     Option.map(([code]) => LoginCode.make(code)),
     Effect.fromOption,
   )
@@ -143,7 +157,7 @@ const enableTwoFactor = Effect.fn("enableTwoFactor")(function* (browser: Browser
   return { readAuthenticatorCode, recoveryCodes }
 })
 
-layer(TestLayer)("Login", (it) => {
+layer(testLayer())("Login", (it) => {
   it.effect("logs a browser in with the emailed code, and out again", () =>
     Effect.gen(function* () {
       const browser = yield* openBrowser
@@ -300,6 +314,51 @@ layer(TestLayer)("Login", (it) => {
 
       yield* TestClock.adjust("15 minutes")
       yield* Effect.flatMap(readAuthenticatorCode, (code) => logIn(guesser, email, code))
+    }),
+  )
+})
+
+layer(testLayer({ REGISTRATION: "closed" }))("Login with closed registration", (it) => {
+  it.effect("answers an address without an account as any other, and tells it only by email", () =>
+    Effect.gen(function* () {
+      const browser = yield* openBrowser
+      const email = yield* freshEmail
+      yield* browser.login.startLogin({ payload: { email } })
+      const message = yield* readLastEmail(email)
+      assert.include(message, "You have no account")
+    }),
+  )
+})
+
+layer(testLayer())("Login limits", (it) => {
+  it.effect("refuses an address of another domain, a subdomain included", () =>
+    Effect.gen(function* () {
+      const browser = yield* openBrowser
+
+      const refusals = yield* Effect.forEach(
+        ["ada@evil.example", "ada@sub.example.com", "ada@evilexample.com"],
+        (address) =>
+          Schema.decodeEffect(EmailAddress)(address).pipe(
+            Effect.flatMap((email) => Effect.flip(browser.login.startLogin({ payload: { email } }))),
+          ),
+        { concurrency: 1 },
+      )
+
+      const refusal = EmailDomainNotAllowedHttpError.make({})
+      assert.deepStrictEqual(refusals, [refusal, refusal, refusal])
+    }),
+  )
+
+  it.effect("emails no more than thirty codes in 15 minutes for one network, whatever the addresses", () =>
+    Effect.gen(function* () {
+      const browser = yield* openBrowser
+      const start = Effect.flatMap(freshEmail, (email) => browser.login.startLogin({ payload: { email } }))
+      yield* TestClock.adjust("15 minutes")
+      yield* Effect.replicateEffect(start, 30)
+      const refusal = yield* Effect.flip(start)
+      assert.deepStrictEqual(refusal, LoginRateLimitExceededHttpError.make({}))
+      yield* TestClock.adjust("15 minutes")
+      yield* start
     }),
   )
 })

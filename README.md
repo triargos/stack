@@ -50,9 +50,9 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 
 ## Login
 
-Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user, in `apps/server/src/identity.ts`; the `login` block replaces that file.
+Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `login` block replaces that file.
 
-- `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on. In development the emails are printed by `pnpm dev`. In production set `SESSION_SECRET`, `BASE_URL`, `EMAIL_URL` (`smtps://...`) and `EMAIL_FROM`.
+- `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
 - `--target web/:login-page`: the dialog that asks the person to log in when a request needs it, and `/security`.
 
 An endpoint that needs a login within the last ten minutes says so once; the web app does the rest, on every page:
@@ -65,7 +65,27 @@ HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
 const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
 ```
 
+Two settings say who gets in, whatever the login method: `LOGIN_EMAIL_DOMAINS` (`example.com,example.org`, or `*`) and `REGISTRATION` (`open`, or `closed`: only who is a user already). Every way to log in ends in `UserService`, which applies them.
+
 How and why: `docs/decisions/0012-login.md`.
+
+## Email
+
+`--target server/:email` (the `login` block brings it) adds a port, `EmailSender`, and a layer per way to send: `ConsoleEmailSenderLayer` and `ResendEmailSenderLayer`. A service asks for `EmailSender`; `apps/server/src/email.ts` alone knows the layers, and `EMAIL_SENDER` picks one. For another provider or a queue, write a layer and add its line there.
+
+## Production
+
+`pnpm dev` takes the settings from `apps/server/.env.example` and makes up the secrets, which are empty there. Production has no defaults: the server does not start while one of these is missing.
+
+| Setting                                               | Is                                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`, `BASE_URL`                            | the database, and the app's `https://` URL                                                    |
+| `LOGIN_EMAIL_DOMAINS`, `REGISTRATION`                 | who may log in                                                                                |
+| `SESSION_SECRET`, `ENCRYPTION_KEYS`                   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one |
+| `EMAIL_SENDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | how emails go out                                                                             |
+| `TRUSTED_PROXIES` (optional)                          | networks of the proxies in front, when they are not private ones (a CDN): `203.0.113.0/24`    |
+
+What the server does against attacks, and what is left to you: `docs/decisions/0013-security.md`.
 
 ## Checks
 
@@ -88,8 +108,8 @@ pnpm lint && pnpm format:check && pnpm typecheck
 
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
-3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, two-factor authentication guards a login, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
-4. Starts the built app on the same database: its notes page works in Chromium, and an unknown path shows the not-found page.
+3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
+4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login under its Content-Security-Policy, and an unknown path shows the not-found page.
 5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.

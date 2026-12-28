@@ -205,7 +205,7 @@
       "row": {
         "schema": "public",
         "table": "login_attempt",
-        "name": "code",
+        "name": "encrypted_code",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
@@ -397,7 +397,7 @@
       "row": {
         "schema": "public",
         "table": "two_factor",
-        "name": "secret",
+        "name": "encrypted_secret",
         "type": "text",
         "typeSchema": null,
         "notNull": true,

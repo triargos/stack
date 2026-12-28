@@ -1,5 +1,6 @@
 import { Config, Effect, FileSystem, Record, Schema } from "effect"
-import { SecureRandom } from "effect/crypto"
+import { Digest, SecureRandom } from "effect/crypto"
+import { Base64 } from "effect/encoding"
 import * as os from "node:os"
 import { parseEnv } from "node:util"
 import { DevError, local, repoRoot } from "./stage.ts"
@@ -67,16 +68,33 @@ export const remembered = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exist
 
 const examplesFile = `${repoRoot}/apps/server/.env.example`
 
+/** 32 bytes that only this machine knows, the same at every start. */
+const developmentSecret = Effect.fn("developmentSecret")(function* (key: string) {
+  const digest = yield* Digest.Digest
+  const { POSTGRES_PASSWORD } = yield* secrets
+
+  const bytes = yield* digest.digest(Digest.sha256, new TextEncoder().encode(`${POSTGRES_PASSWORD}:${key}`))
+
+  return Base64.encode(bytes)
+})
+
 /**
  * `environment` and the app's other settings: each from where `pnpm dev` runs, or else the value for development that
- * `.env.example` gives it.
+ * `.env.example` gives it. One that is empty there is a secret, so that no secret is ever written down in Git.
  */
 export const appEnvironment = Effect.fn("appEnvironment")(function* (environment: Environment) {
   const fs = yield* FileSystem.FileSystem
   const examples = (yield* fs.exists(examplesFile)) ? yield* fs.readFileString(examplesFile) : ""
 
+  const defaults = yield* Effect.all(
+    Record.map(parseEnv(examples), (value = "", key) =>
+      value === "" ? developmentSecret(key) : Effect.succeed(value),
+    ),
+    { concurrency: 1 },
+  )
+
   const settings = yield* Config.all(
-    Record.map(parseEnv(examples), (value = "", key) => Config.String(key).pipe(Config.withDefault(value))),
+    Record.map(defaults, (value, key) => Config.String(key).pipe(Config.withDefault(value))),
   )
 
   return { ...settings, ...environment }

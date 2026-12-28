@@ -8,7 +8,7 @@ export const twoFactorTable = pgTable(
   "two_factor",
   {
     userId: text("user_id").primaryKey(),
-    secret: text("secret").notNull(),
+    encryptedSecret: text("encrypted_secret").notNull(),
     /** Null until the setup is finished. */
     enabledAt: instant("enabled_at"),
     /** The time step of the last accepted code: that one and older ones are refused. */

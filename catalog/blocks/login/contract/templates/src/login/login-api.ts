@@ -9,9 +9,13 @@ import {
   TwoFactorTryLimitExceededHttpError,
 } from "../two-factor/two-factor-http-errors.ts"
 import {
+  EmailDomainNotAllowedHttpError,
   LoginAttemptExpiredHttpError,
   LoginAttemptLimitExceededHttpError,
   LoginCodeInvalidHttpError,
+  LoginEmailNotSentHttpError,
+  LoginRateLimitExceededHttpError,
+  RegistrationClosedHttpError,
 } from "./login-http-errors.ts"
 
 export class LoginApi extends HttpApiGroup.make("login").add(
@@ -19,13 +23,20 @@ export class LoginApi extends HttpApiGroup.make("login").add(
   HttpApiEndpoint.post("startLogin", "/login", {
     payload: Schema.Struct({ email: EmailAddress }),
     success: HttpApiSchema.NoContent,
-    error: LoginAttemptLimitExceededHttpError,
+    error: [
+      LoginRateLimitExceededHttpError,
+      LoginAttemptLimitExceededHttpError,
+      EmailDomainNotAllowedHttpError,
+      LoginEmailNotSentHttpError,
+    ],
   }),
   /** Opens a session. After `TwoFactorCodeRequiredHttpError`, send the same code again with a `twoFactorCode`. */
   HttpApiEndpoint.post("confirmLogin", "/login/confirm", {
     payload: Schema.Struct({ code: LoginCode, twoFactorCode: Schema.optionalKey(TwoFactorCode) }),
     success: HttpApiSchema.NoContent,
     error: [
+      EmailDomainNotAllowedHttpError,
+      RegistrationClosedHttpError,
       LoginCodeInvalidHttpError,
       LoginAttemptExpiredHttpError,
       TwoFactorCodeRequiredHttpError,

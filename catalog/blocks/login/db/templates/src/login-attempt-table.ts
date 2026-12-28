@@ -6,7 +6,7 @@ export const loginAttemptTable = pgTable(
   {
     id: text("id").primaryKey(),
     email: text("email").notNull(),
-    code: text("code").notNull(),
+    encryptedCode: text("encrypted_code").notNull(),
     triesLeft: integer("tries_left").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
   },

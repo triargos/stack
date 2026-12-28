@@ -1,7 +1,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Console, Effect, FileSystem, Option, Schedule, Stdio } from "effect"
 import { Argument, CliConfig, Command, GlobalFlag } from "effect/cli"
-import { SecureRandom } from "effect/crypto"
+import { Digest, SecureRandom } from "effect/crypto"
 import * as os from "node:os"
 import { proxyDown as removeProxy, servicesDown as removeServices } from "./compose.ts"
 import { migrate, psql, reset } from "./database.ts"
@@ -162,6 +162,7 @@ Effect.gen(function* () {
     CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Completions] }),
     NodeServices.layer,
     SecureRandom.layerWebCrypto,
+    Digest.layerWebCrypto,
   ]),
   NodeRuntime.runMain,
 )

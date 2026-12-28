@@ -1,7 +1,7 @@
 CREATE TABLE "login_attempt" (
 	"id" text PRIMARY KEY,
 	"email" text NOT NULL,
-	"code" text NOT NULL,
+	"encrypted_code" text NOT NULL,
 	"tries_left" integer NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL
 );
@@ -19,7 +19,7 @@ CREATE TABLE "session" (
 --> statement-breakpoint
 CREATE TABLE "two_factor" (
 	"user_id" text PRIMARY KEY,
-	"secret" text NOT NULL,
+	"encrypted_secret" text NOT NULL,
 	"enabled_at" timestamp with time zone,
 	"last_time_step" integer DEFAULT 0 NOT NULL,
 	"recovery_code_hashes" text[] DEFAULT '{}'::text[] NOT NULL,

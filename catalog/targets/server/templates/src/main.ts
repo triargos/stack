@@ -7,12 +7,13 @@ import { HttpApiBuilder } from "effect/http-api"
 import { createServer } from "node:http"
 import { HealthControllerLayer } from "./health-controller.ts"
 import { Identity } from "./identity.ts"
+import { Security } from "./security.ts"
 
 const Controllers = Layer.mergeAll(HealthControllerLayer)
 
 const ApiRoutes = HttpApiBuilder.layer(Api).pipe(Layer.provide(Controllers), Layer.provide(Identity))
 
-const Routes = Layer.mergeAll(ApiRoutes)
+const Routes = Layer.mergeAll(Security, ApiRoutes)
 
 const HttpServer = HttpRouter.serve(Routes).pipe(
   Layer.provide(

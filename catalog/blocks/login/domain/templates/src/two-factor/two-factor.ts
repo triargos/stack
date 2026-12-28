@@ -42,13 +42,13 @@ export const bytesFromTwoFactorSecret = (secret: TwoFactorSecret) => {
 }
 
 /** Logs a person in once when their authenticator app is lost. */
-export const RecoveryCode = Schema.String.check(Schema.isPattern(/^[A-Z2-7]{12}$/)).pipe(
+export const RecoveryCode = Schema.String.check(Schema.isPattern(/^[A-Z2-7]{16}$/)).pipe(
   Schema.brand("RecoveryCode"),
 )
 
 export type RecoveryCode = typeof RecoveryCode.Type
 
-/** From 12 random bytes. */
+/** From 16 random bytes. */
 export const recoveryCodeFromRandom = (bytes: Uint8Array) => RecoveryCode.make(randomBase32(bytes))
 
 export const AuthenticatorCode = Schema.String.check(

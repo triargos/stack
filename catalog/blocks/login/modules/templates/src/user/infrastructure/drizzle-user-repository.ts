@@ -2,7 +2,7 @@ import { Db, DbLayer } from "@repo/db/db"
 import { userTable } from "@repo/db/user-table"
 import { UserId } from "@repo/domain/user"
 import { UserRepository } from "@repo/domain/user-repository"
-import { sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { Array, DateTime, Effect, Layer, String } from "effect"
 import { SecureRandom } from "effect/crypto"
 
@@ -11,6 +11,15 @@ const make = Effect.gen(function* () {
   const secureRandom = yield* SecureRandom.SecureRandom
 
   return UserRepository.of({
+    findUserIdByEmail: Effect.fn("DrizzleUserRepository.findUserIdByEmail")(function* ({ email }) {
+      const rows = yield* db
+        .select({ id: userTable.id })
+        .from(userTable)
+        .where(eq(userTable.email, email))
+        .pipe(Effect.orDie)
+
+      return Array.head(Array.map(rows, ({ id }) => UserId.make(id)))
+    }),
     findOrInsertUserByEmail: Effect.fn("DrizzleUserRepository.findOrInsertUserByEmail")(function* ({
       email,
     }) {

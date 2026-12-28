@@ -1,8 +1,12 @@
 import { Api } from "@repo/contract/api"
 import {
+  EmailDomainNotAllowedHttpError,
   LoginAttemptExpiredHttpError,
   LoginAttemptLimitExceededHttpError,
   LoginCodeInvalidHttpError,
+  LoginEmailNotSentHttpError,
+  LoginRateLimitExceededHttpError,
+  RegistrationClosedHttpError,
 } from "@repo/contract/login-http-errors"
 import {
   TwoFactorCodeInvalidHttpError,
@@ -11,27 +15,43 @@ import {
 } from "@repo/contract/two-factor-http-errors"
 import { LOGIN_ATTEMPT_DURATION, LoginAttemptId } from "@repo/domain/login-attempt"
 import { LoginAttemptExpiredError } from "@repo/domain/login-error"
+import type { EmailNotSentError } from "@repo/modules/email-sender"
 import { LoginService, LoginServiceLayer } from "@repo/modules/login-service"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
+import { Email } from "../email.ts"
+import { LoginRateLimit, LoginRateLimitLayer } from "./login-rate-limit.ts"
 
 /** Ties a login attempt to the browser that started it, so an emailed code is of no use anywhere else. */
-const LoginCookie = HttpApiSecurity.apiKey({ key: "login", in: "cookie" })
+const LoginCookie = HttpApiSecurity.apiKey({ key: "__Host-login", in: "cookie" })
 
 const setLoginCookie = (loginAttemptId: LoginAttemptId) =>
   HttpApiBuilder.securitySetCookie(LoginCookie, loginAttemptId, {
-    path: "/api/login",
+    path: "/",
     sameSite: "lax",
     maxAge: LOGIN_ATTEMPT_DURATION,
   })
 
-const readLoginCookie = HttpServerRequest.schemaCookies(Schema.Struct({ login: LoginAttemptId })).pipe(
-  Effect.map(({ login }) => login),
+const readLoginCookie = HttpServerRequest.schemaCookies(
+  Schema.Struct({ "__Host-login": LoginAttemptId }),
+).pipe(
+  Effect.map((cookies) => cookies["__Host-login"]),
   Effect.catchTag("SchemaError", () => LoginAttemptExpiredError.make({})),
 )
 
+const refuseRateLimitExceeded = () => Effect.fail(LoginRateLimitExceededHttpError.make({}))
+
 const refuseLimitExceeded = () => Effect.fail(LoginAttemptLimitExceededHttpError.make({}))
+
+const refuseEmailDomain = () => Effect.fail(EmailDomainNotAllowedHttpError.make({}))
+
+const refuseRegistration = () => Effect.fail(RegistrationClosedHttpError.make({}))
+
+const refuseEmailNotSent = (error: EmailNotSentError) =>
+  Effect.logError("A login email was not sent", error).pipe(
+    Effect.andThen(LoginEmailNotSentHttpError.make({})),
+  )
 
 const refuseCodeInvalid = () => Effect.fail(LoginCodeInvalidHttpError.make({}))
 
@@ -48,14 +68,21 @@ export const LoginControllerLayerNoDeps = HttpApiBuilder.group(
   "login",
   Effect.fn(function* (handlers) {
     const loginService = yield* LoginService
+    const loginRateLimit = yield* LoginRateLimit
 
     return handlers.handleAll({
       startLogin: Effect.fn("LoginController.startLogin")(
         function* ({ payload }) {
+          yield* loginRateLimit.requireLoginRate
           const loginAttemptId = yield* loginService.startLogin(payload.email)
           yield* setLoginCookie(loginAttemptId)
         },
-        Effect.catchTags({ LoginAttemptLimitExceededError: refuseLimitExceeded }),
+        Effect.catchTags({
+          LoginRateLimitExceededError: refuseRateLimitExceeded,
+          LoginAttemptLimitExceededError: refuseLimitExceeded,
+          EmailDomainNotAllowedError: refuseEmailDomain,
+          EmailNotSentError: refuseEmailNotSent,
+        }),
       ),
       confirmLogin: Effect.fn("LoginController.confirmLogin")(
         function* ({ payload }) {
@@ -68,6 +95,8 @@ export const LoginControllerLayerNoDeps = HttpApiBuilder.group(
           })
         },
         Effect.catchTags({
+          EmailDomainNotAllowedError: refuseEmailDomain,
+          RegistrationClosedError: refuseRegistration,
           LoginCodeInvalidError: refuseCodeInvalid,
           LoginAttemptExpiredError: refuseAttemptExpired,
           TwoFactorCodeRequiredError: refuseTwoFactorCodeRequired,
@@ -79,4 +108,7 @@ export const LoginControllerLayerNoDeps = HttpApiBuilder.group(
   }),
 )
 
-export const LoginControllerLayer = LoginControllerLayerNoDeps.pipe(Layer.provide(LoginServiceLayer))
+export const LoginControllerLayer = LoginControllerLayerNoDeps.pipe(
+  Layer.provide([LoginServiceLayer, LoginRateLimitLayer]),
+  Layer.provide(Email),
+)

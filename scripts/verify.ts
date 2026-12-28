@@ -150,10 +150,11 @@ const verify = Effect.gen(function* () {
   yield* Effect.gen(function* () {
     const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
     yield* inChromium("the notes page of `pnpm dev` creates a note", createNote(devUrl))
-    yield* inChromium("two-factor authentication guards a login", useTwoFactor(devUrl))
     yield* pnpm("dev", "run", "pnpm", "test")
     const builtUrl = yield* startServer("dev", "run", "pnpm", "start")
     yield* inChromium("the notes page of the built app creates a note", createNote(builtUrl))
+    // The built app alone sends the Content-Security-Policy, which the QR code has to pass.
+    yield* inChromium("two-factor authentication guards a login", useTwoFactor(builtUrl))
     const unknownPage = `${builtUrl}/no/such/page`
     yield* inChromium("an unknown path shows the not-found page", showsHeading(unknownPage, "Page not found"))
 

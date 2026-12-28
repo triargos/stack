@@ -5,7 +5,7 @@ import { betterAuth, type BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
 import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies"
 import { EffectSqlAdapter } from "better-auth-effect"
-import { Config, DateTime, Effect, Layer, Option, Predicate, Redacted, Schema } from "effect"
+import { Config, DateTime, Duration, Effect, Layer, Option, Predicate, Redacted, Schema } from "effect"
 import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import { Sessions } from "../application/sessions.ts"
@@ -46,18 +46,29 @@ const startSessionPlugin = {
   },
 } satisfies BetterAuthPlugin
 
+const SessionSecret = Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(32)))
+
 /** What Better Auth answers with `returnHeaders`. */
 type Answer<A> = { readonly headers: Headers; readonly response: A }
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
-  const secret = yield* Config.Redacted("SESSION_SECRET")
+  const secret = yield* Config.schema(SessionSecret, "SESSION_SECRET")
 
   const auth = betterAuth({
     database: yield* EffectSqlAdapter.make(),
     baseURL: yield* Config.String("BASE_URL"),
     secret: Redacted.value(secret),
     telemetry: { enabled: false },
+    // A session ends a week after its login, used or not: a stolen cookie does not live on.
+    session: { expiresIn: Duration.toSeconds("7 days"), disableSessionRefresh: true },
+    advanced: {
+      // `__Host-`: no other subdomain can set it. Better Auth's own prefix, `__Secure-`, allows that.
+      useSecureCookies: false,
+      cookies: { session_token: { name: "__Host-session" } },
+      defaultCookieAttributes: { secure: true },
+      ipAddress: { disableIpTracking: true },
+    },
     plugins: [startSessionPlugin],
   })
 

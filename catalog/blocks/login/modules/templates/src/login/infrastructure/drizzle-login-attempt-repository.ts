@@ -1,11 +1,17 @@
 import { Db, DbLayer } from "@repo/db/db"
 import { loginAttemptTable } from "@repo/db/login-attempt-table"
 import { EmailAddress } from "@repo/domain/email-address"
-import { LOGIN_ATTEMPT_TRIES, LoginAttempt, OPEN_LOGIN_ATTEMPT_LIMIT } from "@repo/domain/login-attempt"
+import {
+  LOGIN_ATTEMPT_TRIES,
+  LoginAttempt,
+  type LoginAttemptId,
+  OPEN_LOGIN_ATTEMPT_LIMIT,
+} from "@repo/domain/login-attempt"
 import { LoginAttemptRepository } from "@repo/domain/login-attempt-repository"
 import { LoginAttemptExpiredError, LoginAttemptLimitExceededError } from "@repo/domain/login-error"
 import { and, eq, gt, lte, sql } from "drizzle-orm"
 import { Array, DateTime, Effect, Layer, Schema } from "effect"
+import { Encryption, EncryptionLayer } from "../../encryption/encryption.ts"
 
 const LoginAttemptRow = Schema.Struct({
   ...LoginAttempt.fields,
@@ -13,10 +19,13 @@ const LoginAttemptRow = Schema.Struct({
   expiresAt: Schema.DateTimeUtcFromDate,
 })
 
+const codePlace = (loginAttemptId: LoginAttemptId) => `login_attempt.encrypted_code:${loginAttemptId}`
+
 const isLimitExceeded = Schema.is(LoginAttemptLimitExceededError)
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const encryption = yield* Encryption
 
   return LoginAttemptRepository.of({
     insertLoginAttempt: Effect.fn("DrizzleLoginAttemptRepository.insertLoginAttempt")(
@@ -38,12 +47,17 @@ const make = Effect.gen(function* () {
           ),
         )
 
+        const encryptedCode = yield* encryption.encrypt({
+          text: after.code,
+          place: codePlace(after.loginAttemptId),
+        })
+
         yield* db
           .insert(loginAttemptTable)
           .values({
             id: after.loginAttemptId,
             email: after.email,
-            code: after.code,
+            encryptedCode,
             triesLeft: LOGIN_ATTEMPT_TRIES,
             expiresAt: DateTime.toDateUtc(after.expiresAt),
           })
@@ -69,14 +83,19 @@ const make = Effect.gen(function* () {
         .returning({
           loginAttemptId: loginAttemptTable.id,
           email: loginAttemptTable.email,
-          code: loginAttemptTable.code,
+          encryptedCode: loginAttemptTable.encryptedCode,
           expiresAt: loginAttemptTable.expiresAt,
         })
         .pipe(Effect.orDie)
 
       const row = yield* Array.head(rows).pipe(Effect.fromOption(() => LoginAttemptExpiredError.make({})))
 
-      return yield* Schema.decodeEffect(LoginAttemptRow)(row).pipe(Effect.orDie)
+      const code = yield* encryption.decrypt({
+        encrypted: row.encryptedCode,
+        place: codePlace(loginAttemptId),
+      })
+
+      return yield* Schema.decodeEffect(LoginAttemptRow)({ ...row, code }).pipe(Effect.orDie)
     }),
     finishLoginAttempt: Effect.fn("DrizzleLoginAttemptRepository.finishLoginAttempt")(function* ({
       loginAttemptId,
@@ -96,5 +115,5 @@ const make = Effect.gen(function* () {
 export const DrizzleLoginAttemptRepositoryLayerNoDeps = Layer.effect(LoginAttemptRepository, make)
 
 export const DrizzleLoginAttemptRepositoryLayer = DrizzleLoginAttemptRepositoryLayerNoDeps.pipe(
-  Layer.provide(DbLayer),
+  Layer.provide([DbLayer, EncryptionLayer]),
 )

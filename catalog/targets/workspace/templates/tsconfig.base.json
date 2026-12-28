@@ -28,6 +28,10 @@
           "effect/http-api",
           "effect/http",
           "effect/crypto",
+          // The server's security: networks of clients and proxies, rate limits, the size of a request's body.
+          "effect/net",
+          "effect/persistence",
+          "effect/ByteSize",
           "effect/cli",
           "effect/process",
           "effect/Stdio",

@@ -2,7 +2,7 @@
 Status: adopted
 
 ## What it is
-`server/:login` logs people in with an emailed code. `web/:login-page` adds the dialog that asks for it, a `/login` page for the link in the email, and `/security`, where a person turns on two-factor authentication: an authenticator app, and ten recovery codes.
+`server/:login` logs people in with an emailed code. `web/:login-page` adds the dialog that asks for it, a `/login` page for the link in the email, and `/security`, where a person turns on two-factor authentication: an authenticator app, and eight recovery codes.
 
 ## A session is one login
 - `CurrentUser.loggedInAt` is when the session began. Logging in again starts a new session and ends the browser's previous one, so there is no "renew", no second timestamp, and the cookie changes with every login.
@@ -12,6 +12,12 @@ Status: adopted
 ## Every 401 means: log in, then ask again
 - Without a session the API answers 401 `UnauthenticatedHttpError`; without a recent login, 401 `RecentLoginRequiredHttpError`, which names the person's address (RFC 9470).
 - The web app has one rule for both, in its HTTP client: show the dialog, wait, send the same request again. A page does not know about logins, nothing typed is lost, and there are no redirects to come back from.
+
+## Who may log in is one rule
+- `LoginPolicy` (`packages/domain`) has two parts, `LOGIN_EMAIL_DOMAINS` and `REGISTRATION`. `UserService.findOrRegisterUser` applies it and is the one way to a user, so a new login method obeys it without knowing it.
+- It holds at every login, not only the first: who leaves the list of domains gets in no more, and their session ends within a week.
+- A refused domain is told on the page: that reveals a setting. A missing account, while registration is closed, is told only by email: the page's answer reveals nothing.
+- Neither setting has a default. The first user of a closed app logs in before it is closed.
 
 ## A login attempt has one state
 - The `login` cookie ties the attempt to the browser; the code goes to the mailbox. A code alone works nowhere, so the link in the email needs no secret of its own: in another browser it shows the code to type.
@@ -33,7 +39,6 @@ drizzle-kit wants one first migration per folder. The db package ships an empty 
 - `pnpm verify`: a login, two-factor authentication and a recovery code in Chromium.
 
 ## What it costs
-- Anyone with a mailbox can log in; the first login creates the user. An app for a closed group needs its own check in `LoginService`.
 - Someone can use up an address's five open attempts, which blocks its email login for up to 15 minutes.
-- The secret of an authenticator app is stored as it is, not encrypted.
+- Everyone logs in again once a week: a session does not get longer by being used.
 - If a different person logs in through the dialog, the page still holds what the previous one loaded until it asks again. Logging out reloads the app.

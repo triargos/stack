@@ -16,39 +16,56 @@ import {
 import { TwoFactorRepository } from "@repo/domain/two-factor-repository"
 import { UserId } from "@repo/domain/user"
 import { and, eq, gt, isNull, lt, lte, or, sql } from "drizzle-orm"
-import { Array, DateTime, Effect, Layer } from "effect"
+import { Array, DateTime, Effect, Layer, Option } from "effect"
+import { Encryption, EncryptionLayer } from "../../encryption/encryption.ts"
 
 type TwoFactorRow = typeof twoFactorTable.$inferSelect
 
-const twoFactorFromRow = (row: TwoFactorRow) => {
-  const fields = { userId: UserId.make(row.userId), secret: TwoFactorSecret.make(row.secret) }
-
-  return row.enabledAt === null ? PendingTwoFactor.make(fields) : EnabledTwoFactor.make(fields)
-}
+const secretPlace = (userId: UserId) => `two_factor.encrypted_secret:${userId}`
 
 const make = Effect.gen(function* () {
   const db = yield* Db
+  const encryption = yield* Encryption
   const returning = { userId: twoFactorTable.userId }
+
+  const twoFactorFromRow = Effect.fnUntraced(function* (row: TwoFactorRow) {
+    const userId = UserId.make(row.userId)
+    const text = yield* encryption.decrypt({ encrypted: row.encryptedSecret, place: secretPlace(userId) })
+    const fields = { userId, secret: TwoFactorSecret.make(text) }
+
+    return row.enabledAt === null ? PendingTwoFactor.make(fields) : EnabledTwoFactor.make(fields)
+  })
+
+  const findRow = Effect.fnUntraced(function* (userId: UserId) {
+    const rows = yield* db
+      .select()
+      .from(twoFactorTable)
+      .where(eq(twoFactorTable.userId, userId))
+      .pipe(Effect.orDie)
+
+    return Array.head(rows)
+  })
 
   return TwoFactorRepository.of({
     findTwoFactorByUserId: Effect.fn("DrizzleTwoFactorRepository.findTwoFactorByUserId")(function* ({
       userId,
     }) {
-      const rows = yield* db
-        .select()
-        .from(twoFactorTable)
-        .where(eq(twoFactorTable.userId, userId))
-        .pipe(Effect.orDie)
+      const row = yield* findRow(userId)
 
-      return Array.head(Array.map(rows, twoFactorFromRow))
+      return yield* row.pipe(Option.map(twoFactorFromRow), Effect.transposeOption)
     }),
     savePendingTwoFactor: Effect.fn("DrizzleTwoFactorRepository.savePendingTwoFactor")(function* ({ after }) {
+      const encryptedSecret = yield* encryption.encrypt({
+        text: after.secret,
+        place: secretPlace(after.userId),
+      })
+
       yield* db
         .insert(twoFactorTable)
-        .values({ userId: after.userId, secret: after.secret, triesLeft: TWO_FACTOR_TRIES })
+        .values({ userId: after.userId, encryptedSecret, triesLeft: TWO_FACTOR_TRIES })
         .onConflictDoUpdate({
           target: twoFactorTable.userId,
-          set: { secret: after.secret },
+          set: { encryptedSecret },
           setWhere: isNull(twoFactorTable.enabledAt),
         })
         .returning(returning)
@@ -62,6 +79,18 @@ const make = Effect.gen(function* () {
       timeStep,
       recoveryCodeHashes,
     }) {
+      const row = yield* findRow(before.userId).pipe(
+        Effect.flatMap(Effect.fromOption(() => TwoFactorSetupNotStartedError.make({}))),
+      )
+
+      // Otherwise the code was for an older setup than the one that is stored now.
+      yield* twoFactorFromRow(row).pipe(
+        Effect.filterOrFail(
+          ({ secret }) => secret === before.secret,
+          () => TwoFactorSetupNotStartedError.make({}),
+        ),
+      )
+
       yield* db
         .update(twoFactorTable)
         .set({
@@ -72,7 +101,7 @@ const make = Effect.gen(function* () {
         .where(
           and(
             eq(twoFactorTable.userId, before.userId),
-            eq(twoFactorTable.secret, before.secret),
+            eq(twoFactorTable.encryptedSecret, row.encryptedSecret),
             isNull(twoFactorTable.enabledAt),
           ),
         )
@@ -147,5 +176,5 @@ const make = Effect.gen(function* () {
 export const DrizzleTwoFactorRepositoryLayerNoDeps = Layer.effect(TwoFactorRepository, make)
 
 export const DrizzleTwoFactorRepositoryLayer = DrizzleTwoFactorRepositoryLayerNoDeps.pipe(
-  Layer.provide(DbLayer),
+  Layer.provide([DbLayer, EncryptionLayer]),
 )
