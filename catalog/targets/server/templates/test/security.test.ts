@@ -62,7 +62,7 @@ layer(TestLayer)("Security", (it) => {
       ["/address", "/no/such/path"],
       (path) =>
         Effect.map(HttpClient.get(path), ({ headers }) => {
-          assert.strictEqual(headers["x-frame-options"], "DENY")
+          assert.include(headers["content-security-policy"], "default-src 'self'")
           assert.strictEqual(headers["cache-control"], "no-store")
         }),
       { concurrency: 1 },

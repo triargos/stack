@@ -1,4 +1,4 @@
-import { ByteSize, Effect } from "effect"
+import { Array, ByteSize, Effect } from "effect"
 import {
   HttpEffect,
   HttpIncomingMessage,
@@ -9,10 +9,20 @@ import {
 } from "effect/http"
 import { NetAddress } from "effect/net"
 
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+]
+
 const responseHeaders = {
+  "content-security-policy": Array.join(contentSecurityPolicy, "; "),
   "strict-transport-security": "max-age=31536000",
   "x-content-type-options": "nosniff",
-  "x-frame-options": "DENY",
 }
 
 const addResponseHeaders = HttpEffect.appendPreResponseHandler((_, response) =>

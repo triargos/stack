@@ -75,6 +75,10 @@ const authenticatorCode = (secret: string) => {
 
 /** Turns two-factor authentication on, logs out, and gets back in with a recovery code only. */
 export const useTwoFactor = (url: string) => async (page: Page) => {
+  const violations: Array<string> = []
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) violations.push(message.text())
+  })
   const email = `ada-${Date.now()}@example.com`
   await page.goto(`${url}/security`)
   const code = await confirmEmail(page, email)
@@ -92,6 +96,8 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   await page.getByRole("textbox", { name: "recovery code" }).fill(recoveryCode)
   await page.getByRole("dialog").getByRole("button", { name: "Log in" }).click()
   await page.getByText(`You are logged in as ${email}.`).waitFor()
+
+  if (violations.length > 0) throw new Error(violations.join("\n"))
 }
 
 /** Logs in when the page asks to, is refused an empty note, creates one, and sees it listed, also after a reload. */
