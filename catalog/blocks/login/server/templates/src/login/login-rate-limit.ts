@@ -17,7 +17,6 @@ const networkOf = (address: string) =>
     Result.match({ onSuccess: IpNetwork.format, onFailure: () => address }),
   )
 
-/** Each login sends an email to an address anyone can type: so many per network, whatever the addresses. */
 export class LoginRateLimit extends Context.Service<LoginRateLimit>()(
   "{{stack:packageName}}/login/login-rate-limit/LoginRateLimit",
   {
@@ -49,7 +48,7 @@ export class LoginRateLimit extends Context.Service<LoginRateLimit>()(
 
 export const LoginRateLimitLayerNoDeps = Layer.effect(LoginRateLimit, LoginRateLimit.make)
 
-/** Counts in memory: with several servers, each counts its own. `RateLimiter.layerStoreRedis` counts for all. */
+/** Each server counts its own. `RateLimiter.layerStoreRedis` counts for all. */
 export const LoginRateLimitLayer = LoginRateLimitLayerNoDeps.pipe(
   Layer.provide(RateLimiter.layer),
   Layer.provide(RateLimiter.layerStoreMemory),

@@ -37,7 +37,6 @@ export class AuthenticatorCodes extends Context.Service<AuthenticatorCodes>()(
       return {
         authenticatorCodeAt,
 
-        /** The time step a code is for, when it is the current one or a neighbour: clocks differ, and people type. */
         findTimeStep: Effect.fn("AuthenticatorCodes.findTimeStep")(function* (input: FindTimeStepInput) {
           const current = timeStepAt(input.now)
 

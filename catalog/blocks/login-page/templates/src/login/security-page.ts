@@ -79,10 +79,6 @@ const initial = { setupUri: "", code: "", recoveryCodes: Array.empty<string>(), 
 const onFailure = ({ message }: { readonly message: string }) =>
   SecurityPageMessage.FailedCommand({ reason: message })
 
-/**
- * Who is logged in, and their two-factor authentication. Changing it needs a recent login, and nothing here knows:
- * the request waits while the person confirms that it's them.
- */
 export const SecurityPageNoDeps = Html.component({
   name: "SecurityPage",
   model: Schema.Struct({

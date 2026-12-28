@@ -19,7 +19,6 @@ import {
 } from "./login-http-errors.ts"
 
 export class LoginApi extends HttpApiGroup.make("login").add(
-  /** Emails a code. The answer's cookie ties it to this browser. */
   HttpApiEndpoint.post("startLogin", "/login", {
     payload: Schema.Struct({ email: EmailAddress }),
     success: HttpApiSchema.NoContent,
@@ -30,7 +29,7 @@ export class LoginApi extends HttpApiGroup.make("login").add(
       LoginEmailNotSentHttpError,
     ],
   }),
-  /** Opens a session. After `TwoFactorCodeRequiredHttpError`, send the same code again with a `twoFactorCode`. */
+  /** After `TwoFactorCodeRequiredHttpError`, send the same code again with a `twoFactorCode`. */
   HttpApiEndpoint.post("confirmLogin", "/login/confirm", {
     payload: Schema.Struct({ code: LoginCode, twoFactorCode: Schema.optionalKey(TwoFactorCode) }),
     success: HttpApiSchema.NoContent,

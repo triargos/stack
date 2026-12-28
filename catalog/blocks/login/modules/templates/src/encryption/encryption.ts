@@ -4,7 +4,6 @@ import { Base64 } from "effect/encoding"
 
 const algorithm = Aead.aes256Gcm
 
-/** 32 random bytes in Base64: `openssl rand -base64 32`. */
 const EncryptionKey = Schema.RedactedFromValue(
   Schema.Uint8ArrayFromBase64.check(
     Schema.makeFilter((bytes) => bytes.length === algorithm.keyLength || "Expected 32 bytes in Base64"),
@@ -13,7 +12,6 @@ const EncryptionKey = Schema.RedactedFromValue(
 
 export type EncryptInput = {
   readonly text: string
-  /** Names the row and column it is for. Moved to another one, it does not decrypt. */
   readonly place: string
 }
 
@@ -23,11 +21,7 @@ const encoder = new TextEncoder()
 
 const decoder = new TextDecoder()
 
-/**
- * For what the server must read again but the database must not reveal. What only needs a comparison is hashed instead.
- *
- * The first of `ENCRYPTION_KEYS` encrypts and all of them decrypt, so a new key goes in front of the old one.
- */
+/** The first of `ENCRYPTION_KEYS` encrypts, all of them decrypt: a new key goes in front of the old one. */
 export class Encryption extends Context.Service<Encryption>()("@repo/modules/encryption/encryption", {
   make: Effect.gen(function* () {
     const aead = yield* Aead.Aead
@@ -52,7 +46,6 @@ export class Encryption extends Context.Service<Encryption>()("@repo/modules/enc
         return Base64.encode(Uint8Array.from([...nonce, ...ciphertext]))
       }, Effect.orDie),
 
-      /** Dies on a text that someone changed, or that no key of `ENCRYPTION_KEYS` made. */
       decrypt: Effect.fn("Encryption.decrypt")(function* ({ encrypted, place }: DecryptInput) {
         const bytes = yield* Effect.fromResult(Base64.decode(encrypted))
         const nonce = bytes.slice(0, algorithm.nonceLength)

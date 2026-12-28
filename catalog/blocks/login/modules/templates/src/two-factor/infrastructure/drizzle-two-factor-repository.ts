@@ -83,7 +83,6 @@ const make = Effect.gen(function* () {
         Effect.flatMap(Effect.fromOption(() => TwoFactorSetupNotStartedError.make({}))),
       )
 
-      // Otherwise the code was for an older setup than the one that is stored now.
       yield* twoFactorFromRow(row).pipe(
         Effect.filterOrFail(
           ({ secret }) => secret === before.secret,

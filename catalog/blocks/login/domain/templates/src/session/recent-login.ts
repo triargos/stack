@@ -1,6 +1,5 @@
 import { DateTime, Duration } from "effect"
 
-/** How long after logging in a person may change how they log in. */
 export const RECENT_LOGIN_DURATION = Duration.minutes(10)
 
 export const isRecentLogin = ({

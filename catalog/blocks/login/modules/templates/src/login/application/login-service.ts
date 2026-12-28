@@ -57,10 +57,7 @@ export class LoginService extends Context.Service<LoginService>()(
       const baseUrl = yield* Config.String("BASE_URL")
 
       return {
-        /**
-         * Emails a code to anyone the policy lets log in. An address without an account, while registration is closed,
-         * gets an email that says so: the answer here is the same, so it tells nobody who has an account.
-         */
+        /** The answer never tells whether the address has an account: only the email does. */
         startLogin: Effect.fn("LoginService.startLogin")(function* (email: EmailAddress) {
           const now = yield* DateTime.now
           const uuid = yield* secureRandom.uuidV4()
@@ -86,7 +83,6 @@ export class LoginService extends Context.Service<LoginService>()(
           return attempt.loginAttemptId
         }),
 
-        /** The one way to a session. */
         confirmLogin: Effect.fn("LoginService.confirmLogin")(function* ({
           loginAttemptId,
           code,

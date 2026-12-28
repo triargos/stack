@@ -5,7 +5,6 @@ export class LoginCodeInvalidError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("LoginCodeInvalidError", {}) {}
 
-/** The attempt is over: used, too old, out of tries, or started in another browser. */
 export class LoginAttemptExpiredError extends Schema.TaggedError<
   LoginAttemptExpiredError,
   { readonly brand: unique symbol }

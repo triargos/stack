@@ -1,7 +1,8 @@
 import { assert, it } from "@effect/vitest"
-import { Array, ConfigProvider, Context, Effect, Layer, Ref, Result, Schema } from "effect"
+import { Array, ConfigProvider, Context, Effect, Layer, Ref, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http"
+import { HttpClient, HttpClientResponse } from "effect/http"
+import { RateLimiter } from "effect/persistence"
 import { EmailNotSentError, EmailSender } from "../src/email/application/email-sender.ts"
 import { ResendEmailSenderLayerNoDeps } from "../src/email/infrastructure/resend-email-sender.ts"
 
@@ -9,49 +10,77 @@ const Settings = ConfigProvider.layer(
   ConfigProvider.fromUnknown({ RESEND_API_KEY: "re_test", EMAIL_FROM: "app@app.test" }),
 )
 
-/** Sends an email through a Resend that answers with `statuses`, one per request, and returns those requests. */
-const sendThrough = Effect.fn("sendThrough")(function* (statuses: ReadonlyArray<number>) {
-  const requests = yield* Ref.make(Array.empty<HttpClientRequest.HttpClientRequest>())
+const sent = () => Response.json({ data: [] })
+
+const refuseSecond = () => Response.json({ data: [], errors: [{ index: 1, message: "Invalid `to`" }] })
+
+/** Sends `count` emails at once, through a Resend that gives `answers` in turn. */
+const sendThrough = Effect.fn("sendThrough")(function* (
+  count: number,
+  answers: ReadonlyArray<() => Response>,
+) {
+  const keys = yield* Ref.make(Array.empty<string>())
 
   const resend = HttpClient.make((request) =>
-    Ref.getAndUpdate(requests, Array.append(request)).pipe(
-      Effect.map((before) => new Response(null, { status: statuses[before.length] ?? 500 })),
-      Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
+    Ref.getAndUpdate(keys, Array.append(request.headers["idempotency-key"] ?? "")).pipe(
+      Effect.map((before) => HttpClientResponse.fromWeb(request, (answers[before.length] ?? sent)())),
     ),
   )
 
   const emails = yield* ResendEmailSenderLayerNoDeps.pipe(
-    Layer.provide([Layer.succeed(HttpClient.HttpClient, resend), SecureRandom.layerWebCrypto, Settings]),
+    Layer.provide([
+      Layer.succeed(HttpClient.HttpClient, resend),
+      SecureRandom.layerWebCrypto,
+      RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory)),
+      Settings,
+    ]),
     Layer.build,
     Effect.map(Context.get(EmailSender)),
   )
 
-  const result = yield* emails
-    .sendEmail({ to: "ada@example.com", subject: "Hello", text: "Hello, Ada!" })
-    .pipe(Effect.result)
-
-  const headers = yield* Effect.map(
-    Ref.get(requests),
-    Array.map((request) => request.headers),
+  const results = yield* Effect.forEach(
+    Array.range(1, count),
+    (number) =>
+      Effect.result(emails.sendEmail({ to: `${number}@example.com`, subject: "Hello", text: "Hello!" })),
+    { concurrency: count },
   )
 
-  return { result, headers }
+  const requestKeys = yield* Ref.get(keys)
+
+  return { failures: Array.getFailures(results), requestKeys, sentCount: Array.getSuccesses(results).length }
 })
 
-it.live("repeats a request that failed for the moment, as the same email", () =>
+it.live("sends what is asked for at once in batches of a hundred", () =>
   Effect.gen(function* () {
-    const { result, headers } = yield* sendThrough([503, 200])
-    assert.isTrue(Result.isSuccess(result))
-    const [first, second] = Array.map(headers, (header) => header["idempotency-key"])
-    assert.isDefined(first)
-    assert.strictEqual(first, second)
+    const { requestKeys, sentCount } = yield* sendThrough(150, [])
+    assert.lengthOf(requestKeys, 2)
+    assert.strictEqual(sentCount, 150)
   }),
 )
 
-it.live("fails when Resend refuses the email", () =>
+it.live("fails only the emails that Resend refuses", () =>
   Effect.gen(function* () {
-    const { result, headers } = yield* sendThrough([422])
-    assert.isTrue(Result.isFailure(result) && Schema.is(EmailNotSentError)(result.failure))
-    assert.lengthOf(headers, 1)
+    const { failures, sentCount } = yield* sendThrough(3, [refuseSecond])
+    assert.strictEqual(sentCount, 2)
+    assert.lengthOf(failures, 1)
+    assert.isTrue(Array.every(failures, Schema.is(EmailNotSentError)))
+  }),
+)
+
+it.live("repeats a request that failed for the moment, as the same batch", () =>
+  Effect.gen(function* () {
+    const { requestKeys, sentCount } = yield* sendThrough(2, [() => new Response(null, { status: 503 })])
+    const [first, second] = requestKeys
+    assert.isNotEmpty(first)
+    assert.strictEqual(first, second)
+    assert.strictEqual(sentCount, 2)
+  }),
+)
+
+it.live("fails every email of a batch that Resend does not take", () =>
+  Effect.gen(function* () {
+    const { failures, requestKeys } = yield* sendThrough(2, [() => new Response(null, { status: 401 })])
+    assert.lengthOf(failures, 2)
+    assert.lengthOf(requestKeys, 1)
   }),
 )

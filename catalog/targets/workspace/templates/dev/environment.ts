@@ -68,7 +68,6 @@ export const remembered = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exist
 
 const examplesFile = `${repoRoot}/apps/server/.env.example`
 
-/** 32 bytes that only this machine knows, the same at every start. */
 const developmentSecret = Effect.fn("developmentSecret")(function* (key: string) {
   const digest = yield* Digest.Digest
   const { POSTGRES_PASSWORD } = yield* secrets

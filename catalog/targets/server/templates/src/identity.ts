@@ -17,10 +17,6 @@ const isDevelopment = Config.URL("BASE_URL").pipe(
   Effect.map(Option.exists(({ hostname }) => String.endsWith(".localhost")(hostname))),
 )
 
-/**
- * Who the caller of the API is, until the `login` block replaces this file: under `pnpm dev` everyone is the same
- * user, and anywhere else nobody is.
- */
 export const Identity = isDevelopment.pipe(
   Effect.map((development) =>
     IdentityMiddleware.of((httpEffect) =>

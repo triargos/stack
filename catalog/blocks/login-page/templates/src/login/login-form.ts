@@ -64,16 +64,12 @@ const confirmLogin = (code: LoginCode, twoFactorCode: Option.Option<TwoFactorCod
     }),
   )
 
-/** Codes are often pasted with spaces, or in the case the person wrote them down in. */
 const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
 
-/** Email, then the code sent there, then, for who turned it on, a second code. */
 export const LoginFormNoDeps = Html.component({
   name: "LoginForm",
   props: Schema.Struct({
-    /** The one address to confirm, instead of asking for any. */
     email: Schema.optionalKey(Schema.String),
-    /** From the link in the email. */
     code: Schema.optionalKey(Schema.String),
   }),
   model: LoginFormModel,

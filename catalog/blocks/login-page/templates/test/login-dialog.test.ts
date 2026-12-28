@@ -10,7 +10,6 @@ import { LoginPromptLayer } from "../src/login/login-prompt.ts"
 
 const noContent = () => new Response(null, { status: 204 })
 
-/** A server that wants a second code of everyone. `/api/two-factor` wants a recent login of ada's. */
 const ServerFake = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {

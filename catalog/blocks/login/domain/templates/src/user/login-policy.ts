@@ -3,7 +3,6 @@ import type { EmailAddress } from "./email-address.ts"
 import { EmailDomainNotAllowedError, RegistrationClosedError } from "./user-error.ts"
 import type { UserId } from "./user-id.ts"
 
-/** The part after the `@`, or `*` for any. A subdomain is a domain of its own. */
 export const EmailDomain = Schema.String.check(
   Schema.isPattern(/^(\*|[a-z0-9-]+(\.[a-z0-9-]+)+)$/, {
     message: "Expected a domain such as example.com, in lower case, or *",
@@ -12,10 +11,8 @@ export const EmailDomain = Schema.String.check(
 
 export const Registration = Schema.Literals(["open", "closed"])
 
-/** Who may log in, whatever the login method. */
 export type LoginPolicy = {
   readonly emailDomains: ReadonlyArray<string>
-  /** Whether a first login makes a user. */
   readonly registration: typeof Registration.Type
 }
 

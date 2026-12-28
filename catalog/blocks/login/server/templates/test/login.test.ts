@@ -62,7 +62,6 @@ const settings = {
   EMAIL_SENDER: "console",
 }
 
-/** The app answers each request in this process, whatever its host: over HTTPS, as the cookies are for that alone. */
 const fetchFromApp = (changes: Partial<typeof settings>) =>
   Layer.effect(
     FetchHttpClient.Fetch,
@@ -88,7 +87,6 @@ const testLayer = (changes: Partial<typeof settings> = {}) =>
     SecureRandom.layerWebCrypto,
   )
 
-/** A client of the API with cookies of its own. */
 const openBrowser = Effect.gen(function* () {
   const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
   const httpClient = yield* Effect.map(HttpClient.HttpClient, HttpClient.withCookiesRef(cookies))
@@ -98,12 +96,10 @@ const openBrowser = Effect.gen(function* () {
 
 type Browser = Effect.Success<typeof openBrowser>
 
-/** An address no other test has. */
 const freshEmail = SecureRandom.SecureRandom.use((secureRandom) => secureRandom.uuidV4()).pipe(
   Effect.flatMap((uuid) => Schema.decodeEffect(EmailAddress)(`${uuid}@example.com`)),
 )
 
-/** The last email to `email`. */
 const readLastEmail = Effect.fn("readLastEmail")(function* (email: EmailAddress) {
   // @effect-diagnostics-next-line unstableApiUsage:off -- the emails are printed: this reads what was.
   const lines = yield* TestConsole.logLines
@@ -116,7 +112,6 @@ const readLastEmail = Effect.fn("readLastEmail")(function* (email: EmailAddress)
   return yield* Effect.fromOption(lastEmail)
 })
 
-/** The code in the last email to `email`. */
 const readLoginCode = Effect.fn("readLoginCode")(function* (email: EmailAddress) {
   const lastEmail = yield* readLastEmail(email)
 
@@ -139,7 +134,6 @@ const logIn = Effect.fn("logIn")(function* (
 
 const otherCode = (code: LoginCode) => LoginCode.make(code === "00000000" ? "11111111" : "00000000")
 
-/** Turns two-factor authentication on for the browser's user, and returns their authenticator app. */
 const enableTwoFactor = Effect.fn("enableTwoFactor")(function* (browser: Browser) {
   const authenticatorCodes = yield* AuthenticatorCodes
   const { uri } = yield* browser.twoFactor.startTwoFactorSetup()
@@ -255,7 +249,6 @@ layer(testLayer())("Login", (it) => {
       yield* logIn(browser, email)
       const { readAuthenticatorCode, recoveryCodes } = yield* enableTwoFactor(browser)
 
-      // Turning it on ends the sessions that were opened without it.
       yield* browser.session.getCurrentUser()
       const ended = yield* Effect.flip(otherBrowser.session.getCurrentUser())
       assert.deepStrictEqual(ended, UnauthenticatedHttpError.make({}))

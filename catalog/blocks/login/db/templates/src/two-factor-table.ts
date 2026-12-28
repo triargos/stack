@@ -9,7 +9,6 @@ export const twoFactorTable = pgTable(
   {
     userId: text("user_id").primaryKey(),
     encryptedSecret: text("encrypted_secret").notNull(),
-    /** Null until the setup is finished. */
     enabledAt: instant("enabled_at"),
     /** The time step of the last accepted code: that one and older ones are refused. */
     lastTimeStep: integer("last_time_step").notNull().default(0),

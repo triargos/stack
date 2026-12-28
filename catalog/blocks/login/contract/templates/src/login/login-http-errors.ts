@@ -27,7 +27,6 @@ export class LoginAttemptExpiredHttpError extends Schema.TaggedError<
   { httpApiStatus: 410 },
 ) {}
 
-/** Said openly: it tells which domains are allowed, not who has an account. */
 export class EmailDomainNotAllowedHttpError extends Schema.TaggedError<
   EmailDomainNotAllowedHttpError,
   { readonly brand: unique symbol }
@@ -37,7 +36,6 @@ export class EmailDomainNotAllowedHttpError extends Schema.TaggedError<
   { httpApiStatus: 403 },
 ) {}
 
-/** Only who reads the address's mail gets to see this. */
 export class RegistrationClosedHttpError extends Schema.TaggedError<
   RegistrationClosedHttpError,
   { readonly brand: unique symbol }
@@ -47,7 +45,6 @@ export class RegistrationClosedHttpError extends Schema.TaggedError<
   { httpApiStatus: 403 },
 ) {}
 
-/** Too many from one network, whatever the addresses. */
 export class LoginRateLimitExceededHttpError extends Schema.TaggedError<
   LoginRateLimitExceededHttpError,
   { readonly brand: unique symbol }

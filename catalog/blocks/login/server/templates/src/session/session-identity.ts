@@ -40,7 +40,6 @@ export const RecentLoginLayer = Layer.succeed(
   ),
 )
 
-/** The session's user is the caller. */
 export const SessionIdentityLayer = Layer.mergeAll(
   SessionIdentityLayerNoDeps.pipe(Layer.provide(BetterAuthSessionsLayer)),
   RecentLoginLayer,

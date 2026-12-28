@@ -71,7 +71,7 @@ How and why: `docs/decisions/0012-login.md`.
 
 ## Email
 
-`--target server/:email` (the `login` block brings it) adds a port, `EmailSender`, and a layer per way to send: `ConsoleEmailSenderLayer` and `ResendEmailSenderLayer`. A service asks for `EmailSender`; `apps/server/src/email.ts` alone knows the layers, and `EMAIL_SENDER` picks one. For another provider or a queue, write a layer and add its line there.
+`--target server/:email` (the `login` block brings it) adds a port, `EmailSender`, and a layer per way to send: `ConsoleEmailSenderLayer` and `ResendEmailSenderLayer`. A service asks for `EmailSender`; `apps/server/src/email.ts` alone knows the layers, and `EMAIL_SENDER` picks one. `ResendEmailSenderLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and add its line there.
 
 ## Production
 
@@ -83,7 +83,6 @@ How and why: `docs/decisions/0012-login.md`.
 | `LOGIN_EMAIL_DOMAINS`, `REGISTRATION`                 | who may log in                                                                                |
 | `SESSION_SECRET`, `ENCRYPTION_KEYS`                   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one |
 | `EMAIL_SENDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | how emails go out                                                                             |
-| `TRUSTED_PROXIES` (optional)                          | networks of the proxies in front, when they are not private ones (a CDN): `203.0.113.0/24`    |
 
 What the server does against attacks, and what is left to you: `docs/decisions/0013-security.md`.
 
@@ -109,7 +108,7 @@ pnpm lint && pnpm format:check && pnpm typecheck
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
 3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
-4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login under its Content-Security-Policy, and an unknown path shows the not-found page.
+4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
 5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.

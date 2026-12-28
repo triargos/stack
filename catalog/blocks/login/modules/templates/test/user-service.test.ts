@@ -12,7 +12,6 @@ const ada = UserId.make("ada")
 
 const isGrace = String.startsWith("grace@")
 
-/** Grace is a user; anyone else becomes Ada. */
 const Users = Layer.succeed(
   UserRepository,
   UserRepository.of({
@@ -21,7 +20,6 @@ const Users = Layer.succeed(
   }),
 )
 
-/** Logs `address` in under the given settings. */
 const logIn = Effect.fn("logIn")(function* (
   address: string,
   settings: { readonly LOGIN_EMAIL_DOMAINS: string; readonly REGISTRATION: string },

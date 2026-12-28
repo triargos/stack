@@ -23,7 +23,6 @@ import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
 import { Email } from "../email.ts"
 import { LoginRateLimit, LoginRateLimitLayer } from "./login-rate-limit.ts"
 
-/** Ties a login attempt to the browser that started it, so an emailed code is of no use anywhere else. */
 const LoginCookie = HttpApiSecurity.apiKey({ key: "__Host-login", in: "cookie" })
 
 const setLoginCookie = (loginAttemptId: LoginAttemptId) =>

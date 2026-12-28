@@ -4,10 +4,6 @@ import { UserRepository } from "@repo/domain/user-repository"
 import { Config, Context, Effect, Layer } from "effect"
 import { DrizzleUserRepositoryLayer } from "../infrastructure/drizzle-user-repository.ts"
 
-/**
- * Who may log in and who becomes a user, for every login method: `LOGIN_EMAIL_DOMAINS` and `REGISTRATION`. Neither has
- * a default, so an app is never open to everyone by accident.
- */
 export class UserService extends Context.Service<UserService>()(
   "@repo/modules/user/application/user-service/UserService",
   {
@@ -27,7 +23,6 @@ export class UserService extends Context.Service<UserService>()(
       return {
         requireLoginAllowed: requireAllowed,
 
-        /** The one way to a user. Only for an address its owner has confirmed; a first login creates the user. */
         findOrRegisterUser: Effect.fn("UserService.findOrRegisterUser")(function* (email: EmailAddress) {
           yield* requireAllowed(email)
 

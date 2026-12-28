@@ -4,11 +4,11 @@ Status: adopted
 What an app has from its first day, so that nobody has to remember it. Each line names the attack.
 
 ## Every server (`apps/server/src/security.ts`)
-- **Requests from other sites** (CSRF): anything but GET, HEAD and OPTIONS needs `Sec-Fetch-Site` to be the app's own origin. `SameSite` cookies are not enough: a sibling subdomain counts as the same site. A request without that header and without `Origin` is no browser's and passes, so webhooks work. This needs GET to change nothing.
-- **Injected scripts and framing**: a Content-Security-Policy that runs only the app's own files and lets nobody frame it; HSTS, `nosniff`, `Referrer-Policy`, and the cross-origin policies.
+- **Requests from other sites** (CSRF): anything but GET, HEAD and OPTIONS needs `Sec-Fetch-Site` to be the app's own origin. `SameSite` cookies are not enough: a sibling subdomain counts as the same site. A request without that header is no current browser's and passes, so webhooks work. This needs GET to change nothing.
+- **Framing and downgrades**: `X-Frame-Options`, HSTS and `nosniff`.
 - **Cached answers**: `no-store`, unless an answer says otherwise.
 - **Large bodies**: 1 MiB.
-- **A faked client address**: `X-Forwarded-For` counts only from a proxy in `TRUSTED_PROXIES`, by default the private networks.
+- **A faked client address**: `X-Forwarded-For` counts only from a proxy on the server's private network.
 - **A forgotten login**: without the `login` block, only `pnpm dev` has a user. Deployed, the API refuses everyone.
 
 ## The login block
@@ -23,8 +23,10 @@ What an app has from its first day, so that nobody has to remember it. Each line
 - The rate limit counts in memory: with several servers each has its own. `RateLimiter.layerStoreRedis` is a drop-in.
 - A new encryption key encrypts what is written from then on; nothing rewrites older rows, so the old key stays in the list.
 - Someone can use up an address's five open codes, which blocks its email login for up to 15 minutes.
+- There is no Content-Security-Policy: it would limit what an injected script can do, and every app would have to maintain it. effect/ui sets text, not HTML.
+- Behind a CDN, the login limit counts per address of the CDN, unless `security.ts` learns its networks.
 - There is no audit log, no list of a person's sessions, and no check of dependencies for known vulnerabilities.
 - Nobody outside has reviewed it.
 
 ## How it is checked
-`apps/server/test/{security,login}.test.ts`, `packages/modules/test/{encryption,user-service}.test.ts`, and in `pnpm verify` the built app in Chromium, where a Content-Security-Policy violation fails the run.
+`apps/server/test/{security,login}.test.ts`, `packages/modules/test/{encryption,user-service}.test.ts`, and `pnpm verify` in Chromium.

@@ -31,7 +31,6 @@ export type RequireTwoFactorCodeRequest = {
   readonly code: Option.Option<TwoFactorCode>
 }
 
-/** Off until a person turns it on. What changes it needs a recent login, so it takes the person from there. */
 export class TwoFactorService extends Context.Service<TwoFactorService>()(
   "@repo/modules/two-factor/application/two-factor-service/TwoFactorService",
   {
@@ -72,7 +71,6 @@ export class TwoFactorService extends Context.Service<TwoFactorService>()(
         }
       })
 
-      /** So that the person learns of a change they did not make. The change stands even when the email fails. */
       const notify = (to: string, change: string) =>
         emails
           .sendEmail({
@@ -92,7 +90,6 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
           return Option.exists(twoFactor, Schema.is(EnabledTwoFactor))
         }),
 
-        /** Returns the `otpauth:` URI that an authenticator app reads from a QR code. */
         startTwoFactorSetup: Effect.gen(function* () {
           const { userId, email } = yield* RecentlyLoggedInUser
           const secret = yield* Effect.map(secureRandom.randomBytes(32), twoFactorSecretFromRandom)
@@ -102,7 +99,6 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
           return `otpauth://totp/${encodeURIComponent(`${issuer}:${email}`)}?${query}`
         }).pipe(Effect.withSpan("TwoFactorService.startTwoFactorSetup")),
 
-        /** Returns the recovery codes, which are stored only as hashes. */
         enableTwoFactor: Effect.fn("TwoFactorService.enableTwoFactor")(function* (code: AuthenticatorCode) {
           const { userId, email } = yield* RecentlyLoggedInUser
 
@@ -133,14 +129,12 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
           return recoveryCodes
         }),
 
-        /** Also drops a setup that was never finished. */
         disableTwoFactor: Effect.gen(function* () {
           const { userId, email } = yield* RecentlyLoggedInUser
           yield* repository.disableTwoFactor({ userId })
           yield* notify(email, "off")
         }).pipe(Effect.withSpan("TwoFactorService.disableTwoFactor")),
 
-        /** Every login passes here. It asks for nothing until the person has turned two-factor authentication on. */
         requireTwoFactorCode: Effect.fn("TwoFactorService.requireTwoFactorCode")(function* (
           request: RequireTwoFactorCodeRequest,
         ) {

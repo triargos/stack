@@ -10,13 +10,11 @@ export class TwoFactorSetupNotStartedError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("TwoFactorSetupNotStartedError", {}) {}
 
-/** The person has turned two-factor authentication on and gave no code. */
 export class TwoFactorCodeRequiredError extends Schema.TaggedError<
   TwoFactorCodeRequiredError,
   { readonly brand: unique symbol }
 >()("TwoFactorCodeRequiredError", {}) {}
 
-/** Wrong, too old, or used before. */
 export class TwoFactorCodeInvalidError extends Schema.TaggedError<
   TwoFactorCodeInvalidError,
   { readonly brand: unique symbol }

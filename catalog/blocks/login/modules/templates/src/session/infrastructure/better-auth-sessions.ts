@@ -14,7 +14,7 @@ const StartSession = Schema.toStandardSchemaV1(
   Schema.Struct({ userId: UserId, loggedInAt: Schema.DateTimeUtc }),
 )
 
-/** What Better Auth has only as a part of its own login methods. `SERVER_ONLY`: no URL reaches it. */
+/** `SERVER_ONLY`: no URL reaches it. */
 const startSessionPlugin = {
   id: "start-session",
   endpoints: {
@@ -48,7 +48,6 @@ const startSessionPlugin = {
 
 const SessionSecret = Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(32)))
 
-/** What Better Auth answers with `returnHeaders`. */
 type Answer<A> = { readonly headers: Headers; readonly response: A }
 
 const make = Effect.gen(function* () {
@@ -60,10 +59,9 @@ const make = Effect.gen(function* () {
     baseURL: yield* Config.String("BASE_URL"),
     secret: Redacted.value(secret),
     telemetry: { enabled: false },
-    // A session ends a week after its login, used or not: a stolen cookie does not live on.
     session: { expiresIn: Duration.toSeconds("7 days"), disableSessionRefresh: true },
     advanced: {
-      // `__Host-`: no other subdomain can set it. Better Auth's own prefix, `__Secure-`, allows that.
+      // `__Host-`: unlike Better Auth's own `__Secure-`, no other subdomain can set it.
       useSecureCookies: false,
       cookies: { session_token: { name: "__Host-session" } },
       defaultCookieAttributes: { secure: true },
@@ -74,7 +72,6 @@ const make = Effect.gen(function* () {
 
   const { use } = EffectSqlAdapter.bind(auth)
 
-  /** Calls Better Auth with the request's cookies, and puts the cookies it sets on the answer. */
   const callForBrowser = <A>(call: (api: typeof auth.api, headers: Headers) => Promise<Answer<A>>) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest

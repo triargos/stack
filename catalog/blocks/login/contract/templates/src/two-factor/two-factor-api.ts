@@ -14,12 +14,10 @@ export class TwoFactorApi extends HttpApiGroup.make("twoFactor")
     HttpApiEndpoint.get("getTwoFactor", "/two-factor", {
       success: Schema.Struct({ enabled: Schema.Boolean }),
     }),
-    /** `uri` is what an authenticator app reads from a QR code. */
     HttpApiEndpoint.post("startTwoFactorSetup", "/two-factor/setup", {
       success: Schema.Struct({ uri: Schema.String }),
       error: TwoFactorAlreadyEnabledHttpError,
     }).middleware(RecentLoginMiddleware),
-    /** The only time anyone sees the recovery codes. */
     HttpApiEndpoint.post("enableTwoFactor", "/two-factor/enable", {
       payload: Schema.Struct({ code: AuthenticatorCode }),
       success: Schema.Struct({ recoveryCodes: Schema.Array(RecoveryCode) }),
