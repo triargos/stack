@@ -1,12 +1,7 @@
 import { Db, DbLayer } from "@repo/db/db"
 import { loginAttemptTable } from "@repo/db/login-attempt-table"
 import { EmailAddress } from "@repo/domain/email-address"
-import {
-  LOGIN_ATTEMPT_TRIES,
-  LoginAttempt,
-  type LoginAttemptId,
-  OPEN_LOGIN_ATTEMPT_LIMIT,
-} from "@repo/domain/login-attempt"
+import { LOGIN_ATTEMPT_TRIES, LoginAttempt, OPEN_LOGIN_ATTEMPT_LIMIT } from "@repo/domain/login-attempt"
 import { LoginAttemptRepository } from "@repo/domain/login-attempt-repository"
 import { LoginAttemptExpiredError, LoginAttemptLimitExceededError } from "@repo/domain/login-error"
 import { and, eq, gt, lte, sql } from "drizzle-orm"
@@ -19,8 +14,6 @@ const LoginAttemptRow = Schema.Struct({
   email: EmailAddress,
   expiresAt: Schema.DateTimeUtcFromDate,
 })
-
-const codePlace = (loginAttemptId: LoginAttemptId) => `login_attempt.encrypted_code:${loginAttemptId}`
 
 const isLimitExceeded = Schema.is(LoginAttemptLimitExceededError)
 
@@ -48,10 +41,7 @@ const make = Effect.gen(function* () {
           ),
         )
 
-        const encryptedCode = yield* encryption.encrypt({
-          text: after.code,
-          place: codePlace(after.loginAttemptId),
-        })
+        const encryptedCode = yield* encryption.encrypt(LoginAttempt.fields.code, after.code)
 
         yield* db
           .insert(loginAttemptTable)
@@ -91,10 +81,7 @@ const make = Effect.gen(function* () {
 
       const row = yield* Array.head(rows).pipe(Effect.fromOption(() => LoginAttemptExpiredError.make({})))
 
-      const code = yield* encryption.decrypt({
-        encrypted: row.encryptedCode,
-        place: codePlace(loginAttemptId),
-      })
+      const code = yield* encryption.decrypt(LoginAttempt.fields.code, row.encryptedCode)
 
       return yield* Schema.decodeEffect(LoginAttemptRow)({ ...row, code }).pipe(Effect.orDie)
     }),

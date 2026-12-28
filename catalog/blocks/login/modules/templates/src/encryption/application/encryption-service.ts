@@ -1,17 +1,9 @@
-import { Context, type Effect } from "effect"
-
-export type EncryptInput = {
-  readonly text: string
-  /** Names the row and column it is for. Moved to another one, it does not decrypt. */
-  readonly place: string
-}
-
-export type DecryptInput = { readonly encrypted: string; readonly place: string }
+import { Context, type Effect, type Schema } from "effect"
 
 export class EncryptionService extends Context.Service<
   EncryptionService,
   {
-    encrypt(input: EncryptInput): Effect.Effect<string>
-    decrypt(input: DecryptInput): Effect.Effect<string>
+    encrypt<A>(schema: Schema.Codec<A, unknown>, value: A): Effect.Effect<string>
+    decrypt<A>(schema: Schema.Codec<A, unknown>, encrypted: string): Effect.Effect<A>
   }
 >()("@repo/modules/encryption/application/encryption-service/EncryptionService") {}

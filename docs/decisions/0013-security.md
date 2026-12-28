@@ -13,7 +13,7 @@ What an app has from its first day, so that nobody has to remember it. Each line
 - **A forgotten login**: without the `login` block, only `pnpm dev` has a user. Deployed, the API refuses everyone.
 
 ## The login block
-- **A stolen database**: the secrets of authenticator apps and the open login codes are encrypted with AES-256-GCM (`EncryptionService`), bound to their row, with a key the database never sees. Recovery codes have 80 random bits and are stored as hashes. A session's cookie is signed, so its row alone opens nothing.
+- **A stolen database**: the secrets of authenticator apps and the open login codes are encrypted with AES-256-GCM (`EncryptionService`), with a key the database never sees. Recovery codes have 80 random bits and are stored as hashes. A session's cookie is signed, so its row alone opens nothing.
 - **A stolen cookie**: `__Host-` cookies, which no other subdomain can set; a session ends a week after its login; a sensitive change needs a login within ten minutes.
 - **Guessing**: five tries per code, counted before the comparison.
 - **Flooding mailboxes**: five open codes per address, thirty login emails per network in 15 minutes.
@@ -22,6 +22,7 @@ What an app has from its first day, so that nobody has to remember it. Each line
 
 ## What it does not do
 - The rate limit counts in memory: with several servers each has its own. `RateLimiter.layerStoreRedis` is a drop-in.
+- An encrypted text is not bound to its row. That would only stop someone who can write to the database, and they can delete a two-factor row or change an email address anyway.
 - A new encryption key encrypts what is written from then on; nothing rewrites older rows, so the old key stays in the list.
 - Someone can use up an address's five open codes, which blocks its email login for up to 15 minutes.
 - Behind a CDN, the login limit counts per address of the CDN, unless `security.ts` learns its networks.

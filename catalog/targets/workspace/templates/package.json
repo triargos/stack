@@ -9,7 +9,6 @@
     "start": "pnpm --filter ./apps/server start",
     "check": "effect-tsgo vp check && pnpm typecheck",
     "typecheck": "pnpm -r --no-bail --stream --if-present typecheck",
-    "typecheck:tsc": "pnpm -r --no-bail --stream --if-present typecheck:tsc",
     "lint": "effect-tsgo vp lint",
     "format": "vp fmt",
     "format:check": "vp fmt --check",

@@ -22,8 +22,6 @@ import { AesEncryptionServiceLayer } from "../../encryption/infrastructure/aes-e
 
 type TwoFactorRow = typeof twoFactorTable.$inferSelect
 
-const secretPlace = (userId: UserId) => `two_factor.encrypted_secret:${userId}`
-
 const make = Effect.gen(function* () {
   const db = yield* Db
   const encryption = yield* EncryptionService
@@ -31,8 +29,8 @@ const make = Effect.gen(function* () {
 
   const twoFactorFromRow = Effect.fnUntraced(function* (row: TwoFactorRow) {
     const userId = UserId.make(row.userId)
-    const text = yield* encryption.decrypt({ encrypted: row.encryptedSecret, place: secretPlace(userId) })
-    const fields = { userId, secret: TwoFactorSecret.make(text) }
+    const secret = yield* encryption.decrypt(TwoFactorSecret, row.encryptedSecret)
+    const fields = { userId, secret }
 
     return row.enabledAt === null ? PendingTwoFactor.make(fields) : EnabledTwoFactor.make(fields)
   })
@@ -56,10 +54,7 @@ const make = Effect.gen(function* () {
       return yield* row.pipe(Option.map(twoFactorFromRow), Effect.transposeOption)
     }),
     savePendingTwoFactor: Effect.fn("DrizzleTwoFactorRepository.savePendingTwoFactor")(function* ({ after }) {
-      const encryptedSecret = yield* encryption.encrypt({
-        text: after.secret,
-        place: secretPlace(after.userId),
-      })
+      const encryptedSecret = yield* encryption.encrypt(TwoFactorSecret, after.secret)
 
       yield* db
         .insert(twoFactorTable)

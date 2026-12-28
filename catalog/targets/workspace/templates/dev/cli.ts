@@ -1,13 +1,13 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Console, Effect, FileSystem, Option, Schedule, Stdio } from "effect"
 import { Argument, CliConfig, Command, GlobalFlag } from "effect/cli"
-import { Digest, SecureRandom } from "effect/crypto"
+import { Digest } from "effect/crypto"
 import * as os from "node:os"
-import { proxyDown as removeProxy, servicesDown as removeServices } from "./compose.ts"
-import { migrate, psql, reset } from "./database.ts"
+import { proxyDown as removeProxy, servicesDown as removeServices, startPostgres } from "./compose.ts"
+import { migrate, prepareDatabase, psql, reset } from "./database.ts"
 import { describe } from "./describe.ts"
-import { appEnvironment, current } from "./environment.ts"
-import { rootCa } from "./proxy.ts"
+import { environment } from "./environment.ts"
+import { baseUrl, rootCa } from "./proxy.ts"
 import { attached, DevError, runningPid } from "./stage.ts"
 import { down, start } from "./start.ts"
 
@@ -101,15 +101,11 @@ const services = Command.make("services").pipe(
 
 const status = Effect.gen(function* () {
   const pid = yield* runningPid
-  const url = yield* current.pipe(Effect.option)
+  const url = yield* baseUrl
 
-  if (Option.isSome(pid)) {
-    return `Running (process ${pid.value}) at ${Option.match(url, { onNone: () => "", onSome: (env) => env.BASE_URL })}`
-  }
-
-  return Option.match(url, {
+  return Option.match(pid, {
     onNone: () => "Stopped. Run `pnpm dev` to start this checkout.",
-    onSome: (env) => `Stopped. Last URL ${env.BASE_URL}`,
+    onSome: (running) => `Running (process ${running}) at ${url}`,
   })
 })
 
@@ -124,18 +120,19 @@ const dev = Command.make("dev", {}, () => start).pipe(
     Command.make("down", {}, () => down).pipe(
       Command.withDescription("Remove this checkout's database and route. Stop `pnpm dev` first."),
     ),
-    Command.make("migrate", {}, () => Effect.flatMap(current, migrate)).pipe(
+    Command.make("migrate", {}, () => Effect.andThen(startPostgres, migrate)).pipe(
       Command.withDescription("Apply the pending migrations to this checkout's database."),
     ),
-    Command.make("reset", {}, () => Effect.flatMap(current, reset)).pipe(
+    Command.make("reset", {}, () => Effect.andThen(startPostgres, reset)).pipe(
       Command.withDescription("Replace this checkout's database with an empty one and migrate it."),
     ),
-    Command.make("psql", { args: psqlArgs }, ({ args }) => Effect.andThen(current, psql(args))).pipe(
+    Command.make("psql", { args: psqlArgs }, ({ args }) => Effect.andThen(startPostgres, psql(args))).pipe(
       Command.withDescription("psql on this checkout's database (`pnpm dev psql -c '\\dt'`)."),
     ),
     Command.make("run", { command }, ({ command: [executable = "", ...rest] }) =>
-      current.pipe(
-        Effect.flatMap(appEnvironment),
+      startPostgres.pipe(
+        Effect.andThen(prepareDatabase),
+        Effect.andThen(environment),
         Effect.flatMap((env) => attached(executable, rest, { env })),
       ),
     ).pipe(Command.withDescription("Run a command with the app's environment (`pnpm dev run pnpm test`).")),
@@ -161,7 +158,6 @@ Effect.gen(function* () {
   Effect.provide([
     CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Completions] }),
     NodeServices.layer,
-    SecureRandom.layerWebCrypto,
     Digest.layerWebCrypto,
   ]),
   NodeRuntime.runMain,

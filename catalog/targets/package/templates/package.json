@@ -5,7 +5,6 @@
   "exports": {},
   "scripts": {
     "typecheck": "effect-tsgo tsrs -b",
-    "typecheck:tsc": "tsc -b",
     "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {

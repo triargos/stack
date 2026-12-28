@@ -27,7 +27,7 @@ Boundaries (`pnpm lint-boundaries`): 23 probe files, one lint run, all as expect
 - Add `"incremental": true` to the tsconfig. Without it, `-b` on a `noEmit` project is never up to date ("output file src/client-main.js does not exist"), so every run is a full check. sync-engine's `tsconfig.base.json` lacks it.
 - Incremental gives only the "no change" shortcut. After any edit, even a body-only edit in a leaf view, tsc rechecks the whole program (Check time 0.93s, same as cold, at 206 files). Agent loop cost is the cold time. I did not investigate the cause.
 - The `effect-tsgo` Node wrapper adds about 0.1s per run (no-change: 0.17s vs 0.06s for the tsc binary). It matters only on the no-change path.
-- tsrs follows TypeScript 7.1.0-beta, not the pinned 7.0.2. It agreed on every seeded error here. Keep `typecheck:tsc` (`tsc -b`) as a fallback script.
+- tsrs follows TypeScript 7.1.0-beta, not the pinned 7.0.2. It agreed on every seeded error here.
 - Keep `prepare: effect-tsgo patch --typescript` only for the editor. It makes `node_modules/.bin/tsc` Effect-patched, so "plain tsc" disappears. `check` calls `effect-tsgo tsrs`, which needs no patch.
 - oxlint `overrides` replace a rule's options; they don't merge them. The domain override has to repeat the drizzle pattern. Without it, `drizzle-orm` imports in domain/ pass (checked). Keep all `no-restricted-imports` patterns in one place in the config.
 - Boundary rules: (a), (b), (e) as built-ins in `.oxlintrc.json`; (c), (d) from `tools/oxlint/boundaries/index.ts` (about 100 lines, `jsPlugins`). Where a rule applies is set by `overrides` globs, not inside the rules. The rules keep lint time at 0.38s.
