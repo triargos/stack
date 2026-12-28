@@ -1,6 +1,6 @@
 # stack
 
-A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server; `stack-effect add` adds blocks to it. The plan is `plans/template.md`, the catalog decisions are `docs/decisions/0008-catalog.md`.
+A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it. The plan is `plans/template.md`, the catalog decisions are `docs/decisions/0008-catalog.md`.
 
 ## Use
 
@@ -8,11 +8,14 @@ The catalog is served from GitHub Pages at `https://triargos.github.io/stack/cat
 
 ```sh
 pnpm dlx stack-effect@0.30.0 create my-app --yes --package-manager pnpm --typescript 7 \
-  --catalog stack=https://triargos.github.io/stack/catalog.json --target server/
+  --catalog stack=https://triargos.github.io/stack/catalog.json --target web/
 cd my-app && pnpm install && pnpm check
 export DATABASE_URL=postgres://user:password@127.0.0.1:5432/my_app   # any Postgres 18
-pnpm db:migrate && pnpm test && pnpm start   # GET /health -> {"status":"ok"}
+pnpm db:migrate && pnpm test
+pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/health -> {"status":"ok"}
 ```
+
+`web` is a block: with `--target server/` instead, the app has no `apps/web`, and `stack-effect add --yes --target web/` adds it later.
 
 The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
 
@@ -23,10 +26,17 @@ The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` a
 | `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain               |
 | `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db |
 | `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | all                  |
+| `apps/web` (block)  | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract             |
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 
-`--target server/:example` (or `stack-effect add --yes --target server/:example` in an existing app) adds the `example` block: one `Note` aggregate through every layer, with `POST /notes` (answers the note, read back) and `GET /notes`, a test of the use case on `layerNoDeps` with a fake repository, and a test of the Drizzle adapters against a migrated `DATABASE_URL`. Copy it for the next aggregate. The block's server edits print imports with semicolons, so run `pnpm format` after it (stack-effect lists it as a skipped script).
+`--target server/:example` (or `stack-effect add --yes --target server/:example` in an existing app) adds the `example` block: one `Note` aggregate through every layer, with `POST /api/notes` (answers the note, read back) and `GET /api/notes`, a test of the use case on `layerNoDeps` with a fake repository, and a test of the Drizzle adapters against a migrated `DATABASE_URL`. Copy it for the next aggregate. The block's server edits print imports with semicolons, so run `pnpm format` after it (stack-effect lists it as a skipped script).
+
+## Web
+
+Every endpoint of `Api` is under `/api`; every other path is a page. In production the server is the only process: it answers `/api`, and serves `apps/web/dist`, which `pnpm build` writes, for the rest. Under `pnpm dev` the proxy sends `/api` to the server and everything else to Vite, on one HTTPS URL, and an edit reloads the page.
+
+`--target web/:notes-page` adds the demo, and the `example` block it needs: a page at `/notes` that lists and creates notes. A block adds a page of its own the same way, with two structured edits: a field of `Route.union` in `src/routes.ts`, and the same field of `AppRoute.match` in `src/app.ts` (`catalog/blocks/notes-page/notes-page.ts`).
 
 ## Database
 
@@ -55,7 +65,7 @@ pnpm verify    # builds, serves the catalog, runs every scenario, one PASS/FAIL/
 pnpm lint && pnpm format:check && pnpm typecheck
 ```
 
-`pnpm verify` needs Docker: it starts one Postgres 18 container on a free port in 54340-54349, gives each scenario its own database, and removes the container at the end. It creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths); a run that passes removes the directory, a failed one keeps it and prints its path again. The `dev-stack` scenario runs `pnpm dev` in its app: it uses the machine's shared PostgreSQL (`dev-postgres`) and HTTPS proxy on port 443, starts them when none runs and removes them afterwards, and removes its own database and route. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
+`pnpm verify` needs Docker and Playwright's Chromium (`pnpm exec playwright install chromium`, once): it starts one Postgres 18 container on a free port in 54340-54349, gives each scenario its own database, and removes the container at the end. It creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths); a run that passes removes the directory, a failed one keeps it and prints its path again. The `dev-stack` and `dev-web` scenarios run `pnpm dev` in their app: they use the machine's shared PostgreSQL (`dev-postgres`) and HTTPS proxy on port 443, start them when none runs and remove them afterwards, and remove their own database and route. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
 ## Layout
 
@@ -72,6 +82,7 @@ scripts/build.ts                pnpm build
 scripts/verify.ts               pnpm verify
 scripts/verify/scenarios.ts     the scenarios, as data
 scripts/verify/checks.ts        the checks scenarios use, among them `rejects`: a file that must fail one rule
+scripts/verify/browser.ts       what Chromium does with the web app
 scripts/verify/postgres.ts      the run's Postgres container
 ```
 

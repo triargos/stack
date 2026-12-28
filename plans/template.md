@@ -45,7 +45,7 @@ Adapters live in `packages/modules` because a use case's `layer` names its defau
 | `identity-authentik` | verifies the forwarded or bearer token; register script | Authentik deploy | 0005 |
 | `example` | one aggregate through every layer: `Note { id, text, createdBy, createdAt }`, one command (create; rule: text not empty), one list query, tests | | |
 | `email` | `EmailService` port (`sendEmail`); Resend in production, file outbox in development | | 0007 |
-| `web` | `apps/web` on `effect/ui`, served by the server | | 0002 |
+| `web` | `apps/web` on `effect/ui`, served by the server; the demo is `notes-page` | | 0002, 06-web |
 | `live` | rowcast in its own `rowcast` schema, HttpApi + SSE, `effect-ui` adapter | `web` | 0001, 0003 |
 | `mcp` | `/mcp` with `effect/ai` `McpServer`, same `CurrentUser` | an identity block | 0006, 0007 |
 | `workflows` | `apps/runner`, `Workflow`/`Activity` in `modules` | deferred | none |
@@ -76,7 +76,7 @@ Blocks are wiring only. A block's demo (a page in `web`, a live list in `live`, 
 ## Open
 
 1. Identity without a capability: with the `identity` capability unpinned, `init` and every later `add` fail as ambiguous unless the provider is restated. My plan: no capability; the three identity blocks are plain modules, the README gives one `create` command per provider, and the server fails to type-check without one.
-2. Is `web` part of the default `create` command? My plan: yes, the documented commands include it; it stays a block.
+2. Settled: the documented `create` includes `web`; it stays a block.
 4. The catalog's https URL. The repo is `github.com/triargos/stack` (not created yet).
 5. anti-slop pins `oxlint@1.96.0`, `tsrs@7.1.0-beta.tsrs8` and `@effect/tsgo@0.74.4`; our spikes ran on TypeScript 7.0.2. Step 2 settles one set of pins and whether all its rules pass on our base code.
 6. Where workflows run (in the server, one runner, or a cluster), when that block starts.
@@ -91,7 +91,7 @@ Each step ends with the catalog's verify script green: from an empty directory i
 - [ ] 3b Vite+ for lint and format, with the Effect diagnostics as lint rules; format-on-edit and lint-before-stop hooks for Claude Code and Pi.
 - [x] 4 Dev stack: `pnpm dev` and its commands, on Docker Compose and an Effect CLI (0010; it began on Alchemy).
 - [ ] 5 `identity-dev`, `email`, `identity-better-auth`.
-- [ ] 6 `web`.
+- [x] 6 `web`, and its demo `notes-page`; the API moved under `/api` (plans/results/06-web.md).
 - [ ] 7 `live`, after the rowcast `table-schema` build is verified and spikes 1 and 3 rerun against it.
 - [ ] 8 `mcp`.
 - [ ] 9 `identity-authentik` and `deploy`.

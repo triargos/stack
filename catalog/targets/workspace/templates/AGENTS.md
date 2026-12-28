@@ -4,7 +4,7 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Commands
 
-- `pnpm dev`: starts the machine's PostgreSQL and HTTPS proxy with Docker Compose, creates and migrates this checkout's database, and runs the server in watch mode at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C or `pnpm dev stop` stops the server; the services keep running. It needs Docker with Compose v2.24 or newer, port 443 free or held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
+- `pnpm dev`: starts the machine's PostgreSQL and HTTPS proxy with Docker Compose, creates and migrates this checkout's database, and runs the server and, when there is an `apps/web`, Vite in watch mode at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C or `pnpm dev stop` stops them; the services keep running. It needs Docker with Compose v2.24 or newer, port 443 free or held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
 - `pnpm dev run <command…>`: runs a command with the app's environment (`DATABASE_URL`, `BASE_URL`, `NODE_EXTRA_CA_CERTS`) once `pnpm dev` has started. Tests that use the database run as `pnpm dev run pnpm test`.
 - `pnpm dev psql`: opens psql on the app's database; its arguments pass to psql (`pnpm dev psql -c '\dt'`). `pnpm dev migrate` applies pending migrations; `pnpm dev reset` replaces the database with an empty one and migrates it.
 - `pnpm dev down`: removes this checkout's database and route. Stop `pnpm dev` first. `pnpm dev describe` lists every dev command.
@@ -12,6 +12,7 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 - `pnpm check`: format check and lint (Vite+, with the Effect rules), then typecheck. No tests.
 - `pnpm format`, `pnpm lint`, `pnpm typecheck` run one of those; `pnpm integrity` fails a branch that weakens the checks.
 - `pnpm test`: vitest in every package.
+- `pnpm build`: writes the web app to `apps/web/dist`, which `pnpm start` serves.
 - `pnpm db:generate`: writes a migration from the `packages/db/src/*-table.ts` files. `pnpm dev` applies it.
 
 ## Hooks
@@ -33,6 +34,12 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 Only `packages/db` and `packages/modules/src/<module>/infrastructure/` may import `drizzle-orm` or `@repo/db/*`; lint enforces it.
 
 Persistence is Drizzle where the skill's pages show Prisma. When the `example` block is installed, `packages/modules/src/note/infrastructure/drizzle-note-repository.ts` and `drizzle-note-views.ts` are the reference adapters, and the `note` module is the reference slice.
+
+## Web
+
+The API is under `/api`; every other path belongs to `apps/web`, when the `web` block is installed. It is an `effect/ui` app that imports only `packages/contract`. `effect/ui` is newer than your training: read its guides in `apps/web/node_modules/effect/ai-docs/src/90_ui/` (start with `01_basics/LLMS.md`).
+
+To add a page, write `apps/web/src/pages/<name>-page.ts`, give it a route in `src/routes.ts` and a case in the `AppRoute.match` of `src/app.ts`. Its queries and commands come from the endpoints, through `UiHttpApi` and `ApiClient` (`src/api-client.ts`). When the `notes-page` block is installed, `src/pages/notes-page.ts` and its test are the reference.
 
 ## Database errors
 

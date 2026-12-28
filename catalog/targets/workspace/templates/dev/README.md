@@ -1,11 +1,11 @@
 # dev/
 
 `pnpm dev` starts this checkout's stage: the machine's PostgreSQL 18 and HTTPS proxy in Docker Compose, this
-checkout's database with its migrations, and the server in watch mode on the host. It needs Node, pnpm, and Docker
+checkout's database with its migrations, and the server and the web app in watch mode on the host. It needs Node, pnpm, and Docker
 with Compose v2.24 or newer. There is no `.env`: a command that needs the app's environment runs under `pnpm dev run`.
 
 ```sh
-pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the server, the services keep running
+pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the app, the services keep running
 pnpm dev stop             # stop the running `pnpm dev` from anywhere, as Ctrl-C does
 pnpm dev down             # remove this checkout's database and route
 pnpm dev describe         # this checkout's state and every command; works while stopped too
@@ -29,7 +29,9 @@ pnpm dev services down    # remove the machine's PostgreSQL and every checkout's
   `~/.local/state/dev-postgres/secrets.json`.
 - `proxy.yaml` runs Caddy, the Compose project `dev-proxy`, on port 443. On Linux `proxy.linux.yaml` puts it on the
   host's network, as your user, to reach the app on loopback.
-- The server runs on the host (`node --watch`) on a loopback port drawn at every start, behind the proxy.
+- The server runs on the host (`node --watch`) on a loopback port drawn at every start, behind the proxy. When there is
+  an `apps/web`, Vite runs on another: the proxy sends `/api` to the server and every other path to Vite. Without one,
+  the server gets everything.
 - `.dev/` holds this checkout's environment (`environment.json`) and the running `pnpm dev`'s process id. Keep it
   private; git ignores it.
 
