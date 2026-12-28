@@ -3,6 +3,7 @@ import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/h
 import { createServer } from "node:net"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
+import { notesPageRoundTripAt, pagesShow } from "./browser.ts"
 import { runCommand, startCommand } from "./command.ts"
 import { CheckFailedError, exitedZero, lastLines, type Check, type GeneratedApp } from "./scenario.ts"
 
@@ -329,3 +330,24 @@ export const notesRoundTrip: Check = {
       yield* notesRoundTripAt(server.url)
     }).pipe(Effect.scoped),
 }
+
+/** Checks the pages of the running server: one process, serving the API and the web app that `pnpm build` left. */
+const inServedApp = (name: string, use: (url: string) => Effect.Effect<void, CheckFailedError>): Check => ({
+  name: `pnpm start, then in Chromium ${name}`,
+  run: (app) =>
+    Effect.gen(function* () {
+      const server = yield* startServer(app)
+      yield* firstAnswer(server, "/api/health")
+      yield* use(server.url(""))
+    }).pipe(Effect.scoped),
+})
+
+export const serverServesPages = (headings: Record<string, string>) =>
+  inServedApp(
+    Object.entries(headings)
+      .map(([path, heading]) => `${path} shows "${heading}"`)
+      .join(", "),
+    (url) => pagesShow(url, headings),
+  )
+
+export const serverServesNotesPage = inServedApp("/notes creates a note and lists it", notesPageRoundTripAt)

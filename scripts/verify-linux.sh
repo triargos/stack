@@ -13,6 +13,7 @@ docker exec "$container" sh -euc "
   apt-get install -y -qq --no-install-recommends docker.io docker-compose-v2 git curl ca-certificates xz-utils libatomic1 >/dev/null
   curl -fsSL https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-$node_arch.tar.xz | tar -xJ -C /usr/local --strip-components=1
   npm install -g --silent pnpm@12.9.1
+  npx --yes playwright@1.63.0 install-deps chromium >/dev/null
   useradd -m -u 1001 -G docker runner
   nohup dockerd --storage-driver=vfs >/var/log/dockerd.log 2>&1 &
   until docker info >/dev/null 2>&1; do sleep 1; done
@@ -20,6 +21,7 @@ docker exec "$container" sh -euc "
 git archive --format=tar --prefix=stack/ HEAD | docker exec -i "$container" sh -c 'tar -x -C /home/runner && chown -R runner:runner /home/runner/stack'
 docker exec --user runner --workdir /home/runner/stack --env HOME=/home/runner "$container" sh -euc '
   pnpm install --frozen-lockfile --reporter=silent
+  pnpm exec playwright install chromium
   pnpm lint && pnpm format:check && pnpm typecheck
   pnpm verify
 '

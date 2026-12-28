@@ -2,6 +2,7 @@ import { NodeHttpClient } from "@effect/platform-node"
 import { Deferred, Duration, Effect, FileSystem, Path, Ref, String } from "effect"
 import type { PlatformError } from "effect/PlatformError"
 import { homedir } from "node:os"
+import { notesPageRoundTripAt, trusting } from "./browser.ts"
 import { notesRoundTripAt } from "./checks.ts"
 import { runCommand, startCommand } from "./command.ts"
 import { CheckFailedError, exitedZero, type Check, type GeneratedApp } from "./scenario.ts"
@@ -97,29 +98,29 @@ const ownBranch = (app: GeneratedApp) =>
   })
 
 /**
- * The proxy's CA, as the app's environment names it (`NODE_EXTRA_CA_CERTS`), as a client that trusts it for this
- * check's requests only. It reaches `*.localhost` on loopback, as `pnpm dev` does: not every Linux resolves it.
+ * A certificate (PEM) of the proxy's CA: `root.crt`, which the app's environment names (`NODE_EXTRA_CA_CERTS`), or
+ * `intermediate.crt` beside it, which signs the hosts' certificates and which the proxy sends along with them.
  */
-const trustingTheProxy = (app: GeneratedApp) =>
+const proxyCertificate = (app: GeneratedApp, name: "root.crt" | "intermediate.crt") =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const caFile = yield* succeeded(app, "pnpm", [
-      "--silent",
-      "dev",
-      "run",
-      "printenv",
-      "NODE_EXTRA_CA_CERTS",
-    ])
-    const ca = yield* fs.readFileString(caFile)
-    return NodeHttpClient.layerUndiciOptions({
-      connect: {
-        ca,
-        lookup: (_hostname, options, callback) =>
-          options.all === true
-            ? callback(null, [{ address: "127.0.0.1", family: 4 }])
-            : callback(null, "127.0.0.1", 4),
-      },
-    })
+    const path = yield* Path.Path
+    const root = yield* succeeded(app, "pnpm", ["--silent", "dev", "run", "printenv", "NODE_EXTRA_CA_CERTS"])
+    return yield* fs.readFileString(path.join(path.dirname(root), name))
+  }).pipe(inStep("the proxy's CA"))
+
+/**
+ * A client that trusts the proxy's CA for this check's requests only. It reaches `*.localhost` on loopback, as `pnpm dev` does: not every Linux resolves it.
+ */
+const trustingTheProxy = (ca: string) =>
+  NodeHttpClient.layerUndiciOptions({
+    connect: {
+      ca,
+      lookup: (_hostname, options, callback) =>
+        options.all === true
+          ? callback(null, [{ address: "127.0.0.1", family: 4 }])
+          : callback(null, "127.0.0.1", 4),
+    },
   })
 
 /**
@@ -179,18 +180,24 @@ const cleanUpAfter = (app: GeneratedApp) =>
     )
   })
 
+/** Starts `pnpm dev` on a host of the run's own; what it makes on the machine goes when the scope closes. */
+const startDevFromNothing = (app: GeneratedApp) =>
+  Effect.gen(function* () {
+    yield* cleanUpAfter(app).pipe(inStep("docker ps"))
+    yield* ownBranch(app).pipe(inStep("git"))
+    return yield* startDev(app).pipe(inStep("pnpm dev"))
+  })
+
 const fail = (detail: string) => new CheckFailedError({ detail })
 
 export const devStackRoundTrip: Check = {
   name: "pnpm dev from nothing answers POST /api/notes and GET /api/notes over HTTPS, pnpm dev run pnpm test passes, pnpm dev down removes the checkout's database and route",
   run: (app) =>
     Effect.gen(function* () {
-      yield* cleanUpAfter(app).pipe(inStep("docker ps"))
-      yield* ownBranch(app).pipe(inStep("git"))
-      const dev = yield* startDev(app).pipe(inStep("pnpm dev"))
-      const client = yield* trustingTheProxy(app).pipe(inStep("the proxy's CA"))
+      const dev = yield* startDevFromNothing(app)
+      const ca = yield* proxyCertificate(app, "root.crt")
       yield* notesRoundTripAt((path) => `${dev.url}${path}`).pipe(
-        Effect.provide(client),
+        Effect.provide(trustingTheProxy(ca)),
         inStep("POST /api/notes, then GET /api/notes"),
       )
       yield* succeeded(app, "pnpm", ["dev", "run", "pnpm", "test"]).pipe(inStep("pnpm dev run pnpm test"))
@@ -219,5 +226,15 @@ export const devStackRoundTrip: Check = {
       if (left.length > 0) {
         return yield* fail(`pnpm dev down left ${left.join(", ")}`)
       }
+    }).pipe(Effect.scoped),
+}
+
+export const devServesNotesPage: Check = {
+  name: "pnpm dev, then in Chromium /notes at the HTTPS URL creates a note and lists it",
+  run: (app) =>
+    Effect.gen(function* () {
+      const dev = yield* startDevFromNothing(app)
+      const issuer = yield* proxyCertificate(app, "intermediate.crt")
+      yield* notesPageRoundTripAt(dev.url, [trusting(issuer)]).pipe(inStep("/notes in Chromium"))
     }).pipe(Effect.scoped),
 }

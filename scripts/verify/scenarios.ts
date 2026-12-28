@@ -8,11 +8,13 @@ import {
   notesRoundTrip,
   rejects,
   serverAnswers,
+  serverServesNotesPage,
+  serverServesPages,
   typecheck,
   workspaceDependencies,
   type Violation,
 } from "./checks.ts"
-import { devStackRoundTrip } from "./dev-stack.ts"
+import { devServesNotesPage, devStackRoundTrip } from "./dev-stack.ts"
 import { add, type Scenario } from "./scenario.ts"
 
 const basePackages = [
@@ -103,6 +105,13 @@ const violations: ReadonlyArray<Violation> = [
     rules: ["effect(globalFetch)"],
   },
   {
+    // The web app bundles the contract, so nothing in it may need Node.
+    script: "typecheck",
+    file: "packages/contract/src/violation.ts",
+    source: 'import { readFileSync } from "node:fs"\n\nexport const read = () => readFileSync("a", "utf8")\n',
+    rules: ["TS2591", "effect(nodeBuiltinImport)"],
+  },
+  {
     script: "typecheck",
     file: "apps/server/src/violation.ts",
     source: floatingEffect,
@@ -161,6 +170,32 @@ const exampleApp = [
   commandSucceeds("pnpm", ["test"]),
   serverAnswers("/api/health", { status: "ok" }),
   notesRoundTrip,
+]
+
+const webPackages = [...basePackages, "apps/web"]
+
+const build = commandSucceeds("pnpm", ["build"])
+
+/** The documented `create`: the base app with the web block and no demo. */
+const webApp = [
+  ...layerDependencies,
+  workspaceDependencies("apps/web", ["@repo/contract"]),
+  install,
+  commandSucceeds("pnpm", ["format"]),
+  typecheck(webPackages),
+  commandSucceeds("pnpm", ["check"]),
+  commandSucceeds("pnpm", ["typecheck:tsc"]),
+  commandSucceeds("pnpm", ["test"]),
+  build,
+  serverServesPages({ "/": "web", "/no/such/page": "Page not found" }),
+]
+
+const notesPageApp = [
+  ...exampleApp,
+  workspaceDependencies("apps/web", ["@repo/contract"]),
+  typecheck(webPackages),
+  build,
+  serverServesNotesPage,
 ]
 
 const misspelledConstraint: Violation = {
@@ -232,5 +267,34 @@ export const scenarios: ReadonlyArray<Scenario> = [
     create: ["--target", "server/:example"],
     adds: [],
     checks: [install, devStackRoundTrip],
+  },
+  { name: "web", database: "verify", create: ["--target", "web/"], adds: [], checks: webApp },
+  {
+    name: "notes-page",
+    database: "verify",
+    create: ["--target", "web/:notes-page"],
+    adds: [],
+    checks: notesPageApp,
+  },
+  {
+    name: "add-notes-page",
+    database: "verify",
+    create: ["--target", "server/"],
+    adds: [["--target", "web/"]],
+    // Twice: once formatted, the block's edits are found and not made again.
+    checks: [
+      install,
+      add(["--target", "web/:notes-page"]),
+      commandSucceeds("pnpm", ["format"]),
+      add(["--target", "web/:notes-page"]),
+      ...notesPageApp,
+    ],
+  },
+  {
+    name: "dev-web",
+    database: "pnpm dev",
+    create: ["--target", "web/:notes-page"],
+    adds: [],
+    checks: [install, devServesNotesPage],
   },
 ]
