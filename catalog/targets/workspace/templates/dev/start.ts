@@ -3,7 +3,7 @@ import { Console, Effect, FileSystem, Predicate, Schedule } from "effect"
 import { HttpClient } from "effect/http"
 import { httpsProxy, postgres } from "./compose.ts"
 import { databaseUrl, drop, prepareDatabase } from "./database.ts"
-import { forget, remember, remembered, type Environment } from "./environment.ts"
+import { appEnvironment, forget, remember, remembered, type Environment } from "./environment.ts"
 import { app } from "./names.ts"
 import { hostname, register, rootCa, unregister } from "./proxy.ts"
 import { checked, DevError, holdStage, repoRoot } from "./stage.ts"
@@ -19,11 +19,12 @@ const freePort = Effect.gen(function* () {
   return server.address.port
 }).pipe(Effect.scoped)
 
-const server = (environment: Environment, port: number) =>
-  checked("node", ["--watch", "src/main.ts"], {
+const server = Effect.fn("server")(function* (environment: Environment, port: number) {
+  yield* checked("node", ["--watch", "src/main.ts"], {
     cwd: `${repoRoot}/apps/server`,
-    env: { ...environment, PORT: String(port) },
+    env: { ...(yield* appEnvironment(environment)), PORT: String(port) },
   })
+})
 
 const webDirectory = `${repoRoot}/apps/web`
 

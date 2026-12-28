@@ -1,9 +1,9 @@
 {
-  "type": "base",
+  "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "4140d81a-07fb-46b0-86d4-217e71bb6283",
-  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "id": "ac04d59e-8f41-43b0-9dd6-1777686d9702",
+  "prevIds": ["4a361b18-5ad8-4a47-a851-aa31588c1cce"],
   "footprints": [
     {
       "statementType": "create_table",
@@ -19,72 +19,90 @@
       "reads": ["n|sch|public"]
     }
   ],
-  "ddl": [
+  "deltas": [
     {
-      "schema": "public",
-      "name": "note",
-      "isRlsEnabled": false,
-      "entityType": "tables"
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "note",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
     },
     {
-      "schema": "public",
-      "table": "note",
-      "name": "id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "note",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
     },
     {
-      "schema": "public",
-      "table": "note",
-      "name": "text",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "note",
+        "name": "text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
     },
     {
-      "schema": "public",
-      "table": "note",
-      "name": "created_by",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "note",
+        "name": "created_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
     },
     {
-      "schema": "public",
-      "table": "note",
-      "name": "created_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "note",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
     },
     {
-      "schema": "public",
-      "table": "note",
-      "name": "note_pkey",
-      "columns": ["id"],
-      "nameExplicit": false,
-      "entityType": "pks"
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "note",
+        "name": "note_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
     }
   ]
 }

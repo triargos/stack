@@ -6,7 +6,7 @@ import { homedir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { buildCatalogDocument, catalogDocumentPath } from "./catalog-document.ts"
-import { createNote, inChromium, showsHeading } from "./verify/browser.ts"
+import { createNote, inChromium, showsHeading, useTwoFactor } from "./verify/browser.ts"
 import { serveCatalog } from "./verify/catalog-server.ts"
 import { capture, logPath, run, start, step, StepFailed } from "./verify/command.ts"
 
@@ -88,7 +88,7 @@ const verify = Effect.gen(function* () {
   })
 
   // A bare app, without a database.
-  const create = (directory: string, target: string) => {
+  const create = (directory: string, ...targets: ReadonlyArray<string>) => {
     const flags = [
       "--yes",
       "--package-manager",
@@ -98,7 +98,13 @@ const verify = Effect.gen(function* () {
       "--catalog",
       `stack=${catalogUrl}`,
     ]
-    return stackEffect(directory, "create", name, ...flags, "--target", target)
+    return stackEffect(
+      directory,
+      "create",
+      name,
+      ...flags,
+      ...targets.flatMap((target) => ["--target", target]),
+    )
   }
   yield* create(folder, "server/")
   yield* install
@@ -119,11 +125,12 @@ const verify = Effect.gen(function* () {
   // Every block, added to the app that exists.
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:notes-page")
+  yield* stackEffect(cwd, "add", "--yes", "--target", "web/:login-page")
 
   // The same app, created with every block at once.
   const created = `${folder}/created`
   yield* fs.makeDirectory(created)
-  yield* create(created, "web/:notes-page")
+  yield* create(created, "web/:notes-page", "web/:login-page")
   yield* step(
     "it has the same lines as the app that got them one by one",
     capture("bash", ["-c", sameLines, cwd, `${created}/${name}`], { cwd: folder }),
@@ -143,6 +150,7 @@ const verify = Effect.gen(function* () {
   yield* Effect.gen(function* () {
     const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
     yield* inChromium("the notes page of `pnpm dev` creates a note", createNote(devUrl))
+    yield* inChromium("two-factor authentication guards a login", useTwoFactor(devUrl))
     yield* pnpm("dev", "run", "pnpm", "test")
     const builtUrl = yield* startServer("dev", "run", "pnpm", "start")
     yield* inChromium("the notes page of the built app creates a note", createNote(builtUrl))

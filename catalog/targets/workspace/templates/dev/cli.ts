@@ -6,7 +6,7 @@ import * as os from "node:os"
 import { proxyDown as removeProxy, servicesDown as removeServices } from "./compose.ts"
 import { migrate, psql, reset } from "./database.ts"
 import { describe } from "./describe.ts"
-import { current } from "./environment.ts"
+import { appEnvironment, current } from "./environment.ts"
 import { rootCa } from "./proxy.ts"
 import { attached, DevError, runningPid } from "./stage.ts"
 import { down, start } from "./start.ts"
@@ -134,7 +134,10 @@ const dev = Command.make("dev", {}, () => start).pipe(
       Command.withDescription("psql on this checkout's database (`pnpm dev psql -c '\\dt'`)."),
     ),
     Command.make("run", { command }, ({ command: [executable = "", ...rest] }) =>
-      Effect.flatMap(current, (env) => attached(executable, rest, { env })),
+      current.pipe(
+        Effect.flatMap(appEnvironment),
+        Effect.flatMap((env) => attached(executable, rest, { env })),
+      ),
     ).pipe(Command.withDescription("Run a command with the app's environment (`pnpm dev run pnpm test`).")),
     proxy,
     services,

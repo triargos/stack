@@ -13,9 +13,12 @@ export class CatalogFileNotCreateOnlyError extends Schema.TaggedError<CatalogFil
 
 type Definition = CatalogDocument["targets"][number] | CatalogDocument["modules"][number]
 
+/** A file may also replace the default one it knows (`previousContents`): one the app changed is a conflict instead. */
 const fileContributionsNotCreateOnly = (definition: Definition) =>
   definition.contributions.flatMap((contribution) =>
-    contribution._tag === "file" && contribution.createOnly !== true
+    contribution._tag === "file" &&
+    contribution.createOnly !== true &&
+    contribution.previousContents === undefined
       ? [`${"kind" in definition ? definition.kind : definition.id}: ${contribution.path}`]
       : [],
   )

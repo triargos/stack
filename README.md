@@ -48,7 +48,26 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 - `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`, each with the `migration.ts` beside it, if any, in one transaction.
 - `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/modules`). That test inserts notes with fresh ids and leaves them; the tests in `packages/db` make tables of their own in a transaction that rolls back.
 
-Requests act for a `CurrentUser { userId, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. In development the server wires `DevIdentity`, a fixed user; an identity block replaces that one line in `apps/server/src/main.ts`.
+## Login
+
+Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user, in `apps/server/src/identity.ts`; the `login` block replaces that file.
+
+- `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on. In development the emails are printed by `pnpm dev`. In production set `SESSION_SECRET`, `BASE_URL`, `EMAIL_URL` (`smtps://...`) and `EMAIL_FROM`.
+- `--target web/:login-page`: the dialog that asks the person to log in when a request needs it, and `/security`.
+
+An endpoint that needs a login within the last ten minutes says so once; the web app does the rest, on every page:
+
+```ts
+HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
+  success: HttpApiSchema.NoContent,
+}).middleware(RecentLoginMiddleware)
+
+const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
+```
+
+How and why: `docs/decisions/0012-login.md`.
+
+## Checks
 
 The app lints and formats through Vite+, configured in one root `vite.config.ts`. Its `pnpm check` runs `effect-tsgo vp check` (the format check, then lint: the vendored anti-slop rules, `tools/oxlint/boundaries`, the import restrictions and every Effect language-service rule, all errors) and then `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm lint`, `pnpm format` and `pnpm format:check` run one part. `pnpm test` runs vitest in every package. `pnpm typecheck:tsc` is the plain `tsc -b` fallback; `pnpm integrity` fails a branch that weakens its own checks against `main`.
 
@@ -60,7 +79,7 @@ Node 26.15.1 or later, pnpm 12.9.1.
 
 ```sh
 pnpm install
-pnpm build     # writes dist/catalog.json; fails if any file contribution is not createOnly
+pnpm build     # writes dist/catalog.json; fails if a file contribution would overwrite an edited file
 pnpm verify    # makes one app from the catalog and uses it; one line per step, stops at the first that fails
 pnpm lint && pnpm format:check && pnpm typecheck
 ```
@@ -69,7 +88,7 @@ pnpm lint && pnpm format:check && pnpm typecheck
 
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
-3. Runs `pnpm dev`: in Chromium the notes page creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
+3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, two-factor authentication guards a login, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 4. Starts the built app on the same database: its notes page works in Chromium, and an unknown path shows the not-found page.
 5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
@@ -79,7 +98,7 @@ The app is in a fresh temp folder. A run that passes removes it; a failed one ke
 
 ```text
 catalog/catalog.ts              the entry: registers every definition
-catalog/templates.ts            copyTemplates / copyTemplate, always createOnly
+catalog/templates.ts            copyTemplates / copyTemplate, always createOnly; replaceTemplate for a file a block replaces
 catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
 catalog/blocks/<block>/<block>.ts  a block: modules that add files and structured edits to targets

@@ -39,15 +39,16 @@ layer(DbLayer)("schema.ts", (it) => {
 
       const actual = yield* db.execute<{ name: string }>(
         sql`
-          select conrelid::regclass::text || ': ' || conname
+          select pg_class.relname || ': ' || conname
             || case contype when 'f' then ' ' || confdeltype::text || confupdtype::text else '' end as name
-          from pg_constraint
+          from pg_constraint join pg_class on pg_class.oid = conrelid
           where connamespace = 'public'::regnamespace and contype in ('c', 'f', 'x')
           union all
-          select indrelid::regclass::text || ': ' || indexrelid::regclass::text
+          select pg_class.relname || ': ' || unique_index.relname
           from pg_index
-          where indisunique
-            and indrelid in (select oid from pg_class where relnamespace = 'public'::regnamespace)
+          join pg_class on pg_class.oid = indrelid
+          join pg_class unique_index on unique_index.oid = indexrelid
+          where indisunique and pg_class.relnamespace = 'public'::regnamespace
         `,
         "objects",
       )

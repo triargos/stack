@@ -1,7 +1,8 @@
-import { Effect, FileSystem, Schema } from "effect"
+import { Config, Effect, FileSystem, Record, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import * as os from "node:os"
-import { DevError, local } from "./stage.ts"
+import { parseEnv } from "node:util"
+import { DevError, local, repoRoot } from "./stage.ts"
 
 /** The machine's PostgreSQL (`services.yaml`): its password, and the lock that one `docker compose up` holds. */
 export const servicesHome = `${os.homedir()}/.local/state/dev-postgres`
@@ -63,6 +64,23 @@ export const forget = Effect.flatMap(FileSystem.FileSystem, (fs) =>
 )
 
 export const remembered = Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(environmentFile))
+
+const examplesFile = `${repoRoot}/apps/server/.env.example`
+
+/**
+ * `environment` and the app's other settings: each from where `pnpm dev` runs, or else the value for development that
+ * `.env.example` gives it.
+ */
+export const appEnvironment = Effect.fn("appEnvironment")(function* (environment: Environment) {
+  const fs = yield* FileSystem.FileSystem
+  const examples = (yield* fs.exists(examplesFile)) ? yield* fs.readFileString(examplesFile) : ""
+
+  const settings = yield* Config.all(
+    Record.map(parseEnv(examples), (value = "", key) => Config.String(key).pipe(Config.withDefault(value))),
+  )
+
+  return { ...settings, ...environment }
+})
 
 /** The environment of the last `pnpm dev` in this checkout. */
 export const current = Effect.gen(function* () {

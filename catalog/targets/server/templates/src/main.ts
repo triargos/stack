@@ -6,11 +6,11 @@ import { HttpApiBuilder } from "effect/http-api"
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- NodeHttpServer takes the node:http server factory; it has no layer that builds one.
 import { createServer } from "node:http"
 import { HealthControllerLayer } from "./health-controller.ts"
-import { DevIdentity } from "./identity/dev-identity.ts"
+import { Identity } from "./identity.ts"
 
 const Controllers = Layer.mergeAll(HealthControllerLayer)
 
-const ApiRoutes = HttpApiBuilder.layer(Api).pipe(Layer.provide(Controllers), Layer.provide(DevIdentity))
+const ApiRoutes = HttpApiBuilder.layer(Api).pipe(Layer.provide(Controllers), Layer.provide(Identity))
 
 const Routes = Layer.mergeAll(ApiRoutes)
 

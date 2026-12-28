@@ -1,8 +1,9 @@
 # dev/
 
 `pnpm dev` starts this checkout's stage: the machine's PostgreSQL 18 and HTTPS proxy in Docker Compose, this
-checkout's database with its migrations, and the server and the web app in watch mode on the host. It needs Node, pnpm, and Docker
-with Compose v2.24 or newer. There is no `.env`: a command that needs the app's environment runs under `pnpm dev run`.
+checkout's database with its migrations, and the server and the web app in watch mode on the host. It needs Node, pnpm,
+and Docker with Compose v2.24 or newer. There is no `.env`: a command that needs the app's environment runs under
+`pnpm dev run`. The app's other settings have the values in `apps/server/.env.example`, unless the shell sets others.
 
 ```sh
 pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the app, the services keep running

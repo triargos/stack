@@ -1,0 +1,184 @@
+import { Api } from "@repo/contract/api"
+import { TwoFactorCodeRequiredHttpError } from "@repo/contract/two-factor-http-errors"
+import { EmailAddress } from "@repo/domain/email-address"
+import { LoginCode } from "@repo/domain/login-attempt"
+import { TwoFactorCode } from "@repo/domain/two-factor"
+import { Layer, Option, Schema, String } from "effect"
+import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { ApiClient, ApiClientLayer } from "../api-client.ts"
+
+export class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
+  api: Api,
+  client: ApiClient,
+  group: "login",
+  endpoint: "startLogin",
+}) {}
+
+export class ConfirmLogin extends UiHttpApi.CommandService<ConfirmLogin>()("login/ConfirmLogin", {
+  api: Api,
+  client: ApiClient,
+  group: "login",
+  endpoint: "confirmLogin",
+}) {}
+
+const LoginFormModel = Schema.Struct({
+  step: Schema.Literals(["Email", "Code", "TwoFactorCode"]),
+  email: Schema.String,
+  code: Schema.String,
+  twoFactorCode: Schema.String,
+  error: Schema.String,
+})
+
+const LoginFormMessage = UiSchema.TaggedEnum({
+  UpdatedEmail: { email: Schema.String },
+  SubmittedEmail: {},
+  SucceededStartLogin: {},
+  FailedStartLogin: { reason: Schema.String },
+  UpdatedCode: { code: Schema.String },
+  UpdatedTwoFactorCode: { twoFactorCode: Schema.String },
+  SubmittedCode: {},
+  SucceededConfirmLogin: {},
+  RequiredTwoFactorCode: {},
+  FailedConfirmLogin: { reason: Schema.String },
+  ClickedNewCode: {},
+})
+
+export const LoginFormEvents = UiSchema.TaggedEnum({ LoggedIn: {} })
+
+const isTwoFactorCodeRequired = Schema.is(TwoFactorCodeRequiredHttpError)
+
+const confirmLogin = (code: LoginCode, twoFactorCode: Option.Option<TwoFactorCode>) =>
+  ConfirmLogin.make({
+    payload: Option.match(twoFactorCode, {
+      onNone: () => ({ code }),
+      onSome: (given) => ({ code, twoFactorCode: given }),
+    }),
+  }).pipe(
+    Command.match({
+      onSuccess: () => LoginFormMessage.SucceededConfirmLogin(),
+      onFailure: (error) =>
+        isTwoFactorCodeRequired(error)
+          ? LoginFormMessage.RequiredTwoFactorCode()
+          : LoginFormMessage.FailedConfirmLogin({ reason: error.message }),
+    }),
+  )
+
+/** Codes are often pasted with spaces, or in the case the person wrote them down in. */
+const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
+
+/** Email, then the code sent there, then, for who turned it on, a second code. */
+export const LoginFormNoDeps = Html.component({
+  name: "LoginForm",
+  props: Schema.Struct({
+    /** The one address to confirm, instead of asking for any. */
+    email: Schema.optionalKey(Schema.String),
+    /** From the link in the email. */
+    code: Schema.optionalKey(Schema.String),
+  }),
+  model: LoginFormModel,
+  message: LoginFormMessage,
+  events: LoginFormEvents,
+}).make({
+  init: ($) => {
+    const { email = "", code = "" } = $.props
+    const model = { step: "Email" as const, email, code: "", twoFactorCode: "", error: "" }
+
+    return Option.match(Schema.decodeOption(LoginCode)(code), {
+      onNone: () => $.set(model),
+      onSome: (linked) => $.set({ ...model, step: "Code", code }).run(confirmLogin(linked, Option.none())),
+    })
+  },
+  update: {
+    UpdatedEmail: ($, { email }) => $.evolve({ email }),
+    SubmittedEmail: ($) =>
+      Option.match(Schema.decodeOption(EmailAddress)($.model.email), {
+        onNone: () => $.evolve({ error: "Enter your email address." }),
+        onSome: (email) =>
+          $.evolve({ error: "" }).run(
+            StartLogin.make({ payload: { email } }).pipe(
+              Command.match({
+                onSuccess: () => LoginFormMessage.SucceededStartLogin(),
+                onFailure: ({ message }) => LoginFormMessage.FailedStartLogin({ reason: message }),
+              }),
+            ),
+          ),
+      }),
+    SucceededStartLogin: ($) => $.evolve({ step: "Code", code: "" }),
+    FailedStartLogin: ($, { reason }) => $.evolve({ error: reason }),
+    UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
+    UpdatedTwoFactorCode: ($, { twoFactorCode }) => $.evolve({ twoFactorCode: cleanCode(twoFactorCode) }),
+    SubmittedCode: ($) => {
+      const code = Schema.decodeOption(LoginCode)($.model.code)
+      const twoFactorCode = Schema.decodeOption(TwoFactorCode)($.model.twoFactorCode)
+
+      if (Option.isNone(code)) {
+        return $.evolve({ error: "Enter the 8 digits from the email." })
+      }
+
+      if ($.model.step === "TwoFactorCode" && Option.isNone(twoFactorCode)) {
+        return $.evolve({ error: "Enter the 6 digits from your authenticator app, or a recovery code." })
+      }
+
+      return $.evolve({ error: "" }).run(confirmLogin(code.value, twoFactorCode))
+    },
+    SucceededConfirmLogin: ($) => $.emit(LoginFormEvents.LoggedIn()),
+    RequiredTwoFactorCode: ($) => $.evolve({ step: "TwoFactorCode", error: "" }),
+    FailedConfirmLogin: ($, { reason }) => $.evolve({ error: reason }),
+    ClickedNewCode: ($) => $.evolve({ step: "Email", twoFactorCode: "", error: "" }),
+  },
+  view: (h, { step, email, code, twoFactorCode, error }) => {
+    const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin)
+    const alert = error !== "" && h.p.attr("role", "alert").children(error)
+
+    if (step === "Email") {
+      return h.form
+        .key(step)
+        .on("submit", LoginFormMessage.SubmittedEmail())
+        .children(
+          h.props.email === undefined
+            ? h.label(
+                "Email",
+                h.input
+                  .attrs({ type: "email", autocomplete: "email" })
+                  .value(email)
+                  .on("input", ({ value }) => LoginFormMessage.UpdatedEmail({ email: value })),
+              )
+            : h.p(`We'll send a code to ${email}.`),
+          h.button.disabled(running).children("Email me a code"),
+          alert,
+        )
+    }
+
+    return h.form
+      .key(step)
+      .on("submit", LoginFormMessage.SubmittedCode())
+      .children(
+        step === "Code"
+          ? h.label(
+              "Code from the email",
+              h.input
+                .attrs({ autocomplete: "one-time-code", inputmode: "numeric" })
+                .value(code)
+                .on("input", ({ value }) => LoginFormMessage.UpdatedCode({ code: value })),
+            )
+          : h.label(
+              "Code from your authenticator app, or a recovery code",
+              h.input
+                .attrs({ autocomplete: "one-time-code" })
+                .value(twoFactorCode)
+                .on("input", ({ value }) => LoginFormMessage.UpdatedTwoFactorCode({ twoFactorCode: value })),
+            ),
+        h.button.disabled(running).children("Log in"),
+        h.button
+          .attr("type", "button")
+          .on("click", LoginFormMessage.ClickedNewCode())
+          .children("Send a new code"),
+        alert,
+      )
+  },
+})
+
+export const LoginForm = LoginFormNoDeps.pipe(
+  Component.provide(Layer.mergeAll(StartLogin.layer, ConfirmLogin.layer).pipe(Layer.provide(ApiClientLayer))),
+)

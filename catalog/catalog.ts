@@ -1,6 +1,8 @@
 import * as Catalog from "@stack-effect/author"
 import { Effect } from "effect"
 import { exampleDefinitions } from "./blocks/example/example.ts"
+import { LoginPage } from "./blocks/login-page/login-page.ts"
+import { loginDefinitions } from "./blocks/login/login.ts"
 import { NotesPage } from "./blocks/notes-page/notes-page.ts"
 import { webDefinitions } from "./blocks/web/web.ts"
 import { ModulesLayer } from "./targets/modules/modules.ts"
@@ -24,6 +26,8 @@ const definitions = [
   ...exampleDefinitions,
   ...webDefinitions,
   NotesPage,
+  ...loginDefinitions,
+  LoginPage,
 ]
 
 export default Catalog.define(
