@@ -68,7 +68,7 @@ pnpm lint && pnpm format:check && pnpm typecheck
 `pnpm verify` needs Docker, port 443 and Playwright's Chromium (`pnpm exec playwright install chromium`, once). `scripts/verify.ts` reads top to bottom as what it does:
 
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
-2. Adds every block to it, one after the other; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
+2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
 3. Runs `pnpm dev`: in Chromium the notes page creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 4. Starts the built app on the same database: its notes page works in Chromium, and an unknown path shows the not-found page.
 5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.

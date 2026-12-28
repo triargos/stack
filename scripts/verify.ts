@@ -15,6 +15,13 @@ const stackEffectBinary = fileURLToPath(new URL("../node_modules/.bin/stack-effe
 /** The state of the machine's HTTPS proxy, which `pnpm dev` shares between every app. */
 const proxyHome = `${homedir()}/.local/state/dev-proxy`
 
+/** Compares two apps' files, whatever the order of the lines: a structured edit adds an import or a key at the end. `pnpm install` writes `pnpm-*.yaml`. */
+const sameLines = `
+  lines() {
+    cd "$1" && grep -r . . --exclude-dir={.git,node_modules} --exclude={pnpm-*.yaml,*.tsbuildinfo} | tr -d , | sort
+  }
+  diff <(lines "$0") <(lines "$1")`
+
 const freePort = NodeHttpServer.make(createServer, { port: 0 }).pipe(
   Effect.map(({ address }) => ("port" in address ? String(address.port) : "")),
   Effect.scoped,
@@ -81,9 +88,19 @@ const verify = Effect.gen(function* () {
   })
 
   // A bare app, without a database.
-  const createFlags = ["--yes", "--package-manager", "pnpm", "--typescript", "7"]
-  const catalog = `stack=${catalogUrl}`
-  yield* stackEffect(folder, "create", name, ...createFlags, "--catalog", catalog, "--target", "server/")
+  const create = (directory: string, target: string) => {
+    const flags = [
+      "--yes",
+      "--package-manager",
+      "pnpm",
+      "--typescript",
+      "7",
+      "--catalog",
+      `stack=${catalogUrl}`,
+    ]
+    return stackEffect(directory, "create", name, ...flags, "--target", target)
+  }
+  yield* create(folder, "server/")
   yield* install
   yield* run("test", ["-f", ".claude/skills/effect-ddd/SKILL.md"], { cwd })
   yield* pnpm("check")
@@ -102,6 +119,16 @@ const verify = Effect.gen(function* () {
   // Every block, added to the app that exists.
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:notes-page")
+
+  // The same app, created with every block at once.
+  const created = `${folder}/created`
+  yield* fs.makeDirectory(created)
+  yield* create(created, "web/:notes-page")
+  yield* step(
+    "it has the same lines as the app that got them one by one",
+    capture("bash", ["-c", sameLines, cwd, `${created}/${name}`], { cwd: folder }),
+  )
+
   yield* install
   yield* pnpm("format")
   yield* pnpm("check")
