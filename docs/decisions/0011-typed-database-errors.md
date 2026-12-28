@@ -17,7 +17,7 @@ Status: adopted
 - Drizzle's migrator runs SQL only.
 
 ## How it is checked
-- `pnpm verify`, scenario `typed-database`: the example app with two more tables and a code migration. `scripts/verify/fixtures/typed-database/` holds its tests: behaviour against PostgreSQL 18, and types (`typed-errors.ts`).
+- The example block's `packages/db/test/typed-database.test.ts` (behaviour against PostgreSQL) and `typed-errors.ts` (types, checked by `pnpm typecheck`), on two tables of their own. `test/migrations` makes the tables, one with a code migration, in a transaction that rolls back, so the app's schema and database stay as they are. `pnpm verify` runs them.
 - The example block's `packages/db/test/schema.test.ts` compares the tables in `schema.ts` with the migrated database: constraint names, and the actions of foreign keys.
 
 ## What it costs

@@ -12,5 +12,5 @@
     "types": ["node"]
   },
   "include": ["catalog", "scripts"],
-  "exclude": ["catalog/**/templates", "scripts/verify/fixtures"]
+  "exclude": ["catalog/**/templates"]
 }

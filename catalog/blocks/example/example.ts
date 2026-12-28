@@ -64,7 +64,8 @@ const ExampleContract = Catalog.module("example-contract", {
 
 const ExampleDb = Catalog.module("example-db", {
   title: "Example: db",
-  description: "The note table, its migration, and the test that the tables match the database",
+  description:
+    "The note table, its migration, and the tests of the tables, the typed errors and the migrator",
   visibility: "internal",
   on: [DbPackage],
   supportedRuntimes: ["node"],

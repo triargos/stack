@@ -1,10 +1,10 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import * as Pg from "drizzle-orm/pg-core"
 import { Effect, type Types } from "effect"
-import { authorTable } from "../src/author-table.ts"
-import { Db, requireTransaction, type Transaction } from "../src/db.ts"
-import { postTable } from "../src/post-table.ts"
+import { catchConstraints } from "../src/database-error.ts"
+import { requireTransaction, type Transaction, type TypedDatabase } from "../src/db.ts"
 import { type BlockingForeignKeys, foreignKey, type ForeignKeysByTarget, pgTable } from "../src/table.ts"
+import { authorTable, postTable, type relations } from "./tables.ts"
 
 // Checked by `pnpm typecheck`, never run.
 
@@ -17,8 +17,7 @@ type ConstraintNames<Query> =
 
 type Assert<Statement extends true> = Statement
 
-const makeQueries = Effect.gen(function* () {
-  const db = yield* Db
+const makeQueries = (db: TypedDatabase<typeof relations>) => {
   const insert = db.insert(postTable).values({ slug: "a", authorId: 1 })
   const lock = db.select().from(postTable).for("update").pipe(requireTransaction)
 
@@ -34,9 +33,14 @@ const makeQueries = Effect.gen(function* () {
     // @ts-expect-error -- Drizzle's own table does not say which constraints it has
     plain: db.delete(Pg.pgTable("plain", { id: Pg.integer("id") })),
   }
-})
+}
 
-type Queries = Effect.Success<typeof makeQueries>
+type Queries = ReturnType<typeof makeQueries>
+
+type Handle = (insert: Queries["insert"]) => void
+
+// @ts-expect-error -- the constraint is post_slug_key
+export const misspelled: Handle = catchConstraints({ post_slgu_key: () => Effect.void })
 
 type PostConstraint = "post_pkey" | "post_slug_key" | "post_author_fkey"
 

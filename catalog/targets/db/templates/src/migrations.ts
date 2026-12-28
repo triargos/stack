@@ -7,8 +7,6 @@ import { Db, type Transaction } from "./db.ts"
 /** The default export of a `migration.ts`. It runs right after the `migration.sql` beside it. */
 export type Migration = Effect.Effect<void, DatabaseError, Db | Transaction>
 
-const migrationsFolder = "drizzle"
-
 class MigrationImportError extends Schema.TaggedError<
   MigrationImportError,
   { readonly brand: unique symbol }
@@ -33,9 +31,9 @@ const importMigration = Effect.fn("importMigration")(function* (file: string) {
   return yield* Schema.decodeEffect(MigrationModule)(module)
 })
 
-const runCode = Effect.fn("runCode")(function* (name: string) {
+const runCode = Effect.fn("runCode")(function* (folder: string, name: string) {
   const fs = yield* FileSystem.FileSystem
-  const file = `${migrationsFolder}/${name}/migration.ts`
+  const file = `${folder}/${name}/migration.ts`
 
   if (yield* fs.exists(file)) {
     const { default: migration } = yield* importMigration(file)
@@ -50,14 +48,14 @@ const isApplied = Effect.fn("isApplied")(function* (name: string) {
   return count > 0
 })
 
-const applyMigration = Effect.fn("applyMigration")(function* (migration: MigrationMeta) {
+const applyMigration = Effect.fn("applyMigration")(function* (folder: string, migration: MigrationMeta) {
   const db = yield* Db
 
   yield* Effect.forEach(migration.sql, (statement) => db.execute(sql.raw(statement)), {
     concurrency: 1,
     discard: true,
   })
-  yield* runCode(migration.name)
+  yield* runCode(folder, migration.name)
   yield* db.execute(sql`insert into drizzle.migrations (name) values (${migration.name})`)
 })
 
@@ -80,19 +78,19 @@ const createJournal = Effect.gen(function* () {
   `)
 })
 
-/** Applies every pending migration: its SQL, its code and its journal row commit together or not at all. */
-export const migrateDatabase = Effect.gen(function* () {
+/** Applies every pending migration in `folder`: its SQL, its code and its journal row commit together or not at all. */
+export const migrateDatabase = Effect.fn("migrateDatabase")(function* (folder: string) {
   yield* exclusively(createJournal)
-  const migrations = yield* Effect.sync(() => readMigrationFiles({ migrationsFolder }))
+  const migrations = yield* Effect.sync(() => readMigrationFiles({ migrationsFolder: folder }))
 
   yield* Effect.forEach(
     migrations,
     (migration) =>
       exclusively(
         isApplied(migration.name).pipe(
-          Effect.flatMap((applied) => (applied ? Effect.void : applyMigration(migration))),
+          Effect.flatMap((applied) => (applied ? Effect.void : applyMigration(folder, migration))),
         ),
       ),
     { concurrency: 1, discard: true },
   )
-}).pipe(Effect.withSpan("migrateDatabase"))
+})

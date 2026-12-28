@@ -43,7 +43,7 @@ type RelationTables<Relations extends AnyRelations> = { [Key in keyof Relations]
  * Drizzle's database, failing with a `DatabaseError` that names the constraints a query can violate.
  * Raw SQL, and a `with` that may contain writes, can violate any in the schema.
  */
-interface TypedDatabase<
+export interface TypedDatabase<
   Relations extends AnyRelations,
   AnyConstraint extends Constraint = SchemaConstraints<RelationTables<Relations>>,
   ForeignKeys = ForeignKeysByTarget<RelationTables<Relations>>,

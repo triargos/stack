@@ -1,42 +1,147 @@
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Console, Effect, Layer, Schema } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Console, Effect, Exit, FileSystem } from "effect"
+import { FetchHttpClient, HttpClient } from "effect/http"
+import { createServer } from "node:http"
+import { homedir } from "node:os"
+import { fileURLToPath } from "node:url"
+import { isDeepStrictEqual } from "node:util"
 import { buildCatalogDocument, catalogDocumentPath } from "./catalog-document.ts"
+import { createNote, inChromium, showsHeading } from "./verify/browser.ts"
 import { serveCatalog } from "./verify/catalog-server.ts"
-import { Postgres } from "./verify/postgres.ts"
-import { runScenario } from "./verify/scenario.ts"
-import { scenarios } from "./verify/scenarios.ts"
-import { VerifyRun } from "./verify/verify-run.ts"
+import { capture, logPath, run, start, step, StepFailed } from "./verify/command.ts"
 
-const runScenarios = Effect.gen(function* () {
-  const run = yield* VerifyRun
-  yield* Console.log(`catalog ${run.catalogUrl}\nlog ${run.logPath}\n`)
-  const results = yield* Effect.forEach(scenarios, runScenario)
-  const failed = results.filter((result) => !result.passed).map((result) => result.scenario)
-  yield* Console.log(
-    failed.length === 0
-      ? `\nPASS all ${results.length} scenarios`
-      : `\nFAIL ${failed.length} of ${results.length} scenarios: ${failed.join(", ")}`,
+const stackEffectBinary = fileURLToPath(new URL("../node_modules/.bin/stack-effect", import.meta.url))
+
+/** The state of the machine's HTTPS proxy, which `pnpm dev` shares between every app. */
+const proxyHome = `${homedir()}/.local/state/dev-proxy`
+
+const freePort = NodeHttpServer.make(createServer, { port: 0 }).pipe(
+  Effect.map(({ address }) => ("port" in address ? String(address.port) : "")),
+  Effect.scoped,
+)
+
+const expect = <A, E, R>(name: string, actual: Effect.Effect<A, E, R>, expected: A) =>
+  step(
+    name,
+    Effect.flatMap(actual, (found) =>
+      isDeepStrictEqual(found, expected)
+        ? Effect.void
+        : new StepFailed({ message: `expected ${JSON.stringify(expected)}, found ${JSON.stringify(found)}` }),
+    ),
   )
-  return failed.length === 0
+
+/** The run's folder. A passing run removes it, for it fills gigabytes; a failed one keeps it to look into. */
+const workFolder = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.acquireRelease(fs.makeTempDirectory({ prefix: "stack-verify-" }), (folder, exit) =>
+    Exit.isSuccess(exit)
+      ? Effect.orDie(fs.remove(folder, { recursive: true }))
+      : Console.log(`\nkept ${folder}\nlog ${logPath}`),
+  )
 })
 
-/** A failed scenario: the run's temp folder stays (`VerifyRun`), and the process exits 1. */
-class ScenariosFailed extends Schema.TaggedError<ScenariosFailed>()("ScenariosFailed", {}) {}
-
+/** Makes one app and uses it as its developer would, up to the first step that fails. */
 const verify = Effect.gen(function* () {
-  yield* buildCatalogDocument
-  const catalogUrl = yield* serveCatalog(catalogDocumentPath)
-  yield* runScenarios.pipe(
-    Effect.flatMap((passed) => (passed ? Effect.void : new ScenariosFailed())),
-    Effect.provide(
-      Layer.mergeAll(
-        Postgres.layer.pipe(Layer.provideMerge(VerifyRun.layer(catalogUrl))),
-        FetchHttpClient.layer,
+  const fs = yield* FileSystem.FileSystem
+  const catalogUrl = yield* step(
+    "build and serve the catalog",
+    Effect.andThen(buildCatalogDocument, serveCatalog(catalogDocumentPath)),
+  )
+  yield* fs.remove(logPath, { force: true })
+  const folder = yield* workFolder
+
+  // The name is new in every run, so the app's host and its database are no other checkout's.
+  const name = `verify-${Date.now().toString(36)}`
+  const cwd = `${folder}/${name}`
+  const pnpm = (...args: ReadonlyArray<string>) => run("pnpm", args, { cwd })
+  const stackEffect = (directory: string, ...args: ReadonlyArray<string>) =>
+    // A cache of the run's own, so that no earlier catalog is served from it.
+    run(stackEffectBinary, args, { cwd: directory, env: { XDG_CACHE_HOME: `${folder}/cache` } })
+  // CI makes `--frozen-lockfile` pnpm's default, and a fresh app has no lockfile.
+  const install = pnpm("install", "--no-frozen-lockfile")
+
+  const startServer = Effect.fn("startServer")(function* (...command: ReadonlyArray<string>) {
+    const port = yield* freePort
+    yield* start("pnpm", command, { cwd, env: { PORT: port }, ready: /(Listening on)/ })
+    return `http://127.0.0.1:${port}`
+  })
+
+  const containers = (project: "dev-postgres" | "dev-proxy") =>
+    capture("docker", ["ps", "--quiet", "--filter", `label=com.docker.compose.project=${project}`], { cwd })
+  const devContainers = Effect.all({ postgres: containers("dev-postgres"), proxy: containers("dev-proxy") })
+
+  /** How many databases the app has on the machine's PostgreSQL, and how many routes in its HTTPS proxy. */
+  const devTraces = Effect.gen(function* () {
+    const postgres = yield* containers("dev-postgres")
+    const sql = `SELECT count(*) FROM pg_database WHERE datname LIKE '${name}%'`
+    const psql = ["exec", postgres, "psql", "--username", "postgres", "--tuples-only", "--command", sql]
+    const databases = Number(yield* capture("docker", psql, { cwd }))
+    const routes = yield* fs.glob(`{compose-routes,routes}/${name}*`, { root: proxyHome })
+    return { databases, routes: routes.length }
+  })
+
+  // A bare app, without a database.
+  const createFlags = ["--yes", "--package-manager", "pnpm", "--typescript", "7"]
+  const catalog = `stack=${catalogUrl}`
+  yield* stackEffect(folder, "create", name, ...createFlags, "--catalog", catalog, "--target", "server/")
+  yield* install
+  yield* run("test", ["-f", ".claude/skills/effect-ddd/SKILL.md"], { cwd })
+  yield* pnpm("check")
+  yield* pnpm("test")
+  yield* startServer("start").pipe(
+    Effect.flatMap((url) =>
+      expect(
+        "GET /api/health",
+        Effect.flatMap(HttpClient.get(`${url}/api/health`), (response) => response.json),
+        { status: "ok" },
       ),
     ),
-    Effect.catchTag("ScenariosFailed", () => Effect.sync(() => (process.exitCode = 1))),
+    Effect.scoped,
   )
-}).pipe(Effect.scoped)
 
-verify.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)
+  // Every block, added to the app that exists.
+  yield* stackEffect(cwd, "add", "--yes", "--target", "web/")
+  yield* stackEffect(cwd, "add", "--yes", "--target", "web/:notes-page")
+  yield* install
+  yield* pnpm("format")
+  yield* pnpm("check")
+  yield* pnpm("build")
+  const migrations = fs.readDirectory(`${cwd}/packages/db/drizzle`)
+  const migrationsBefore = yield* migrations
+  yield* pnpm("db:generate")
+  yield* expect("the blocks' migrations make their tables", migrations, migrationsBefore)
+
+  // The app in development and as built, on one database.
+  const containersBefore = yield* step("find the dev containers that run already", devContainers)
+  yield* Effect.gen(function* () {
+    const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
+    yield* inChromium("the notes page of `pnpm dev` creates a note", createNote(devUrl))
+    yield* pnpm("dev", "run", "pnpm", "test")
+    const builtUrl = yield* startServer("dev", "run", "pnpm", "start")
+    yield* inChromium("the notes page of the built app creates a note", createNote(builtUrl))
+    const unknownPage = `${builtUrl}/no/such/page`
+    yield* inChromium("an unknown path shows the not-found page", showsHeading(unknownPage, "Page not found"))
+
+    yield* expect("`pnpm dev` made one database and one route", devTraces, { databases: 1, routes: 1 })
+    yield* pnpm("dev", "stop")
+    yield* pnpm("dev", "down")
+    yield* expect("`pnpm dev down` removed both", devTraces, { databases: 0, routes: 0 })
+  }).pipe(
+    Effect.onError(() => pnpm("dev", "stop").pipe(Effect.andThen(pnpm("dev", "down")), Effect.ignore)),
+    Effect.scoped,
+    Effect.ensuring(
+      Effect.gen(function* () {
+        if (containersBefore.postgres === "") yield* pnpm("dev", "services", "down")
+        if (containersBefore.proxy === "") yield* pnpm("dev", "proxy", "down")
+        yield* expect("no other dev containers run than before", devContainers, containersBefore)
+      }).pipe(Effect.orDie),
+    ),
+  )
+})
+
+verify.pipe(
+  Effect.scoped,
+  Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
+  // A failed step has printed why.
+  NodeRuntime.runMain({ disableErrorReporting: true }),
+)

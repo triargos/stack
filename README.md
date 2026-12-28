@@ -46,7 +46,7 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 
 - `pnpm db:generate`: drizzle-kit writes a migration to `packages/db/drizzle/` from the `src/*-table.ts` files.
 - `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`, each with the `migration.ts` beside it, if any, in one transaction.
-- `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/modules`). That test inserts notes with fresh ids and leaves them.
+- `pnpm test` needs a migrated `DATABASE_URL` once a package has a database test (the `example` block's `packages/modules`). That test inserts notes with fresh ids and leaves them; the tests in `packages/db` make tables of their own in a transaction that rolls back.
 
 Requests act for a `CurrentUser { userId, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. In development the server wires `DevIdentity`, a fixed user; an identity block replaces that one line in `apps/server/src/main.ts`.
 
@@ -61,11 +61,19 @@ Node 26.15.1 or later, pnpm 12.9.1.
 ```sh
 pnpm install
 pnpm build     # writes dist/catalog.json; fails if any file contribution is not createOnly
-pnpm verify    # builds, serves the catalog, runs every scenario, one PASS/FAIL/SKIP line per check
+pnpm verify    # makes one app from the catalog and uses it; one line per step, stops at the first that fails
 pnpm lint && pnpm format:check && pnpm typecheck
 ```
 
-`pnpm verify` needs Docker and Playwright's Chromium (`pnpm exec playwright install chromium`, once): it starts one Postgres 18 container on a free port in 54340-54349, gives each scenario its own database, and removes the container at the end. It creates each app in a fresh temp directory and appends every command's output to `verify.log` there (it prints both paths); a run that passes removes the directory, a failed one keeps it and prints its path again. The `dev-stack` and `dev-web` scenarios run `pnpm dev` in their app: they use the machine's shared PostgreSQL (`dev-postgres`) and HTTPS proxy on port 443, start them when none runs and remove them afterwards, and remove their own database and route. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
+`pnpm verify` needs Docker, port 443 and Playwright's Chromium (`pnpm exec playwright install chromium`, once). `scripts/verify.ts` reads top to bottom as what it does:
+
+1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
+2. Adds every block to it, one after the other; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
+3. Runs `pnpm dev`: in Chromium the notes page creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
+4. Starts the built app on the same database: its notes page works in Chromium, and an unknown path shows the not-found page.
+5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
+
+The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
 ## Layout
 
@@ -80,10 +88,8 @@ catalog/targets/workspace/gitignore  copied as .gitignore; outside templates/ so
 catalog/targets/workspace/templates/.agents/skills/effect-ddd/  the vendored skill, byte-for-byte (the formatters ignore it)
 scripts/build.ts                pnpm build
 scripts/verify.ts               pnpm verify
-scripts/verify/scenarios.ts     the scenarios, as data
-scripts/verify/checks.ts        the checks scenarios use, among them `rejects`: a file that must fail one rule
+scripts/verify/command.ts       a step's line, and running a command as a step
 scripts/verify/browser.ts       what Chromium does with the web app
-scripts/verify/postgres.ts      the run's Postgres container
 ```
 
 ## Add a block
@@ -91,5 +97,5 @@ scripts/verify/postgres.ts      the run's Postgres container
 1. Write `catalog/blocks/<block>/<block>.ts` with a `Catalog.module` `on` the target it extends; copy its files with `copyTemplates("blocks/<block>/...")`. A block that reaches into the layer packages adds one internal module per package and requires them (`catalog/blocks/example/example.ts`). Edit existing files only with structured edits (`Catalog.mergeLayer`, `Catalog.typescript(...).callArgument`, `Catalog.packageJson()`); expose each file another package imports with `Catalog.packageJson().export`. Never use `Catalog.copy` or `Catalog.file` directly: every file must be `createOnly`, or a later `add` overwrites hand edits (`pnpm build` refuses it).
 2. Put its files in `catalog/blocks/<block>/templates/`, laid out as they land in the target.
 3. Add the module to `definitions` in `catalog/catalog.ts`.
-4. Add a scenario to `scripts/verify/scenarios.ts`: the `create` flags, the `add` flags (`["--target", "server/:<block>"]`), and the checks.
+4. Add it to the app in `scripts/verify.ts`: one `stackEffect(cwd, "add", "--yes", "--target", "server/:<block>")`. The block's own tests, in its templates, then run with the app's.
 5. `pnpm verify`.
