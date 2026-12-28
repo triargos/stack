@@ -72,7 +72,7 @@ const make = Effect.gen(function* () {
 
   const { use } = EffectSqlAdapter.bind(auth)
 
-  const callForBrowser = <A>(call: (api: typeof auth.api, headers: Headers) => Promise<Answer<A>>) =>
+  const callBetterAuth = <A>(call: (api: typeof auth.api, headers: Headers) => Promise<Answer<A>>) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
 
@@ -91,7 +91,7 @@ const make = Effect.gen(function* () {
     })
 
   return Sessions.of({
-    findCurrentUser: callForBrowser((api, headers) => api.getSession({ headers, returnHeaders: true })).pipe(
+    findCurrentUser: callBetterAuth((api, headers) => api.getSession({ headers, returnHeaders: true })).pipe(
       Effect.map(Option.fromNullishOr),
       Effect.map(
         Option.map(({ user, session }) =>
@@ -108,15 +108,15 @@ const make = Effect.gen(function* () {
     startSession: Effect.fn("BetterAuthSessions.startSession")(function* ({ userId }) {
       const loggedInAt = yield* DateTime.now
 
-      yield* callForBrowser((api, headers) =>
+      yield* callBetterAuth((api, headers) =>
         api.startSession({ headers, body: { userId, loggedInAt }, returnHeaders: true }),
       )
     }),
-    endSession: callForBrowser((api, headers) => api.signOut({ headers, returnHeaders: true })).pipe(
+    endSession: callBetterAuth((api, headers) => api.signOut({ headers, returnHeaders: true })).pipe(
       Effect.asVoid,
       Effect.withSpan("BetterAuthSessions.endSession"),
     ),
-    endOtherSessions: callForBrowser((api, headers) =>
+    endOtherSessions: callBetterAuth((api, headers) =>
       api.revokeOtherSessions({ headers, returnHeaders: true }),
     ).pipe(Effect.asVoid, Effect.withSpan("BetterAuthSessions.endOtherSessions")),
   })
