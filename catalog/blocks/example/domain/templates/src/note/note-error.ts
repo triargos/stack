@@ -10,5 +10,3 @@ export class NoteNotFoundError extends Schema.TaggedError<
   NoteNotFoundError,
   { readonly brand: unique symbol }
 >()("NoteNotFoundError", { noteId: NoteId }) {}
-
-export type NoteError = NoteTextInvalidError | NoteNotFoundError

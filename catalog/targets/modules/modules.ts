@@ -22,5 +22,7 @@ export const ModulesLayer = Catalog.module("modules-layer", {
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().workspace("@repo/contract"),
     Catalog.packageJson().workspace("@repo/db"),
+    Catalog.packageJson().dependency("drizzle-orm", "1.0.0-rc.6"),
+    Catalog.packageJson().dependency("effect", "4.2.2"),
   ],
 })

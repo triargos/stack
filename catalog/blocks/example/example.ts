@@ -8,24 +8,13 @@ import { copyTemplates } from "../../templates.ts"
 
 const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
 
-const vitest = [
-  Catalog.packageJson().script("test", "vitest run"),
-  Catalog.packageJson().devDependency("@effect/vitest", "4.2.2"),
-  Catalog.packageJson().devDependency("vite", "8.4.4"),
-  Catalog.packageJson().devDependency("vitest", "5.1.2"),
-]
-
 const ExampleDomain = Catalog.module("example-domain", {
   title: "Example: domain",
   description: "Note, its branded id, the rule that its text is not empty, and the NoteRepository port",
   visibility: "internal",
   on: [DomainPackage],
   supportedRuntimes: ["node"],
-  contributions: [
-    copyTemplates("blocks/example/domain"),
-    exportFile("./note", "./src/note/index.ts"),
-    ...vitest,
-  ],
+  contributions: [copyTemplates("blocks/example/domain"), exportFile("./note", "./src/note/index.ts")],
 })
 
 const ExampleModules = Catalog.module("example-modules", {
@@ -39,9 +28,6 @@ const ExampleModules = Catalog.module("example-modules", {
     exportFile("./create-note-service", "./src/note/application/create-note-service.ts"),
     exportFile("./note-views", "./src/note/view/note-views.ts"),
     exportFile("./drizzle-note-views", "./src/note/infrastructure/drizzle-note-views.ts"),
-    ...vitest,
-    Catalog.packageJson().dependency("drizzle-orm", "1.0.0-rc.6"),
-    Catalog.packageJson().dependency("effect", "4.2.2"),
   ],
 })
 
@@ -72,7 +58,6 @@ const ExampleDb = Catalog.module("example-db", {
   contributions: [
     copyTemplates("blocks/example/db"),
     exportFile("./note-table", "./src/note-table.ts"),
-    ...vitest,
     Catalog.typescript(Catalog.targetPath("src/schema.ts"), {
       from: "./note-table.ts",
       named: ["noteTable"],
@@ -96,7 +81,7 @@ export const Example = Catalog.module("example", {
     Catalog.mergeLayer(Catalog.targetPath("src/main.ts"), {
       into: "Controllers",
       from: "./note/note-controller.ts",
-      name: "NoteController",
+      name: "NoteControllerLayer",
     }),
   ],
 })

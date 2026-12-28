@@ -4,17 +4,14 @@ import { NoteViews } from "@repo/modules/note-views"
 import { Api } from "@repo/contract/api"
 import { CurrentUser } from "@repo/contract/identity"
 import { NoteNotFoundHttpError, NoteTextInvalidHttpError } from "@repo/contract/note-http-errors"
-import type { NoteError } from "@repo/domain/note"
-import { Effect, Layer, Match } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-const noteHttpErrorFromNoteError = (error: NoteError) =>
-  Match.valueTags(error, {
-    NoteTextInvalidError: () => NoteTextInvalidHttpError.make({}),
-    NoteNotFoundError: () => NoteNotFoundHttpError.make({}),
-  })
+const refuseTextInvalid = () => Effect.fail(NoteTextInvalidHttpError.make({}))
 
-const NoteControllerNoDeps = HttpApiBuilder.group(
+const refuseNotFound = () => Effect.fail(NoteNotFoundHttpError.make({}))
+
+export const NoteControllerLayerNoDeps = HttpApiBuilder.group(
   Api,
   "notes",
   Effect.fn(function* (handlers) {
@@ -22,21 +19,24 @@ const NoteControllerNoDeps = HttpApiBuilder.group(
     const noteViews = yield* NoteViews
 
     return handlers.handleAll({
-      createNote: Effect.fn("NoteController.createNote")(function* ({ payload }) {
-        const currentUser = yield* CurrentUser
+      createNote: Effect.fn("NoteController.createNote")(
+        function* ({ payload }) {
+          const currentUser = yield* CurrentUser
 
-        const noteId = yield* createNoteService.createNote({
-          text: payload.text,
-          createdBy: currentUser.userId,
-        })
+          const noteId = yield* createNoteService.createNote({
+            text: payload.text,
+            createdBy: currentUser.userId,
+          })
 
-        return yield* noteViews.getNoteById({ noteId })
-      }, Effect.mapError(noteHttpErrorFromNoteError)),
+          return yield* noteViews.getNoteById({ noteId })
+        },
+        Effect.catchTags({ NoteTextInvalidError: refuseTextInvalid, NoteNotFoundError: refuseNotFound }),
+      ),
       listNotes: () => noteViews.listNotes,
     })
   }),
 )
 
-export const NoteController = NoteControllerNoDeps.pipe(
+export const NoteControllerLayer = NoteControllerLayerNoDeps.pipe(
   Layer.provide([CreateNoteServiceLayer, DrizzleNoteViewsLayer]),
 )

@@ -5,6 +5,12 @@
   "exports": {},
   "scripts": {
     "typecheck": "effect-tsgo tsrs -b",
-    "typecheck:tsc": "tsc -b"
+    "typecheck:tsc": "tsc -b",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
   }
 }

@@ -1,6 +1,6 @@
 export { Note } from "./note.ts"
 
-export { type NoteError, NoteNotFoundError, NoteTextInvalidError } from "./note-error.ts"
+export { NoteNotFoundError, NoteTextInvalidError } from "./note-error.ts"
 
 export { NoteId } from "./note-id.ts"
 
