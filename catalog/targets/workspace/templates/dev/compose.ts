@@ -1,4 +1,5 @@
-import { Array, Effect, FileSystem, Option } from "effect"
+import { Array, Effect, FileSystem, Option, Record } from "effect"
+import * as os from "node:os"
 import { secrets, servicesHome, type Secrets } from "./environment.ts"
 import { composeRoutes, proxyHome, runningProxy } from "./proxy.ts"
 import { capture, checked, DevError, exclusive, repoRoot } from "./stage.ts"
@@ -21,9 +22,16 @@ const proxy = compose(
   process.platform === "linux" ? ["proxy.yaml", "proxy.linux.yaml"] : ["proxy.yaml"],
 )
 
+// Linux can run without IPv6, and Caddy refuses to start on an address the host does not have.
+const hasIpv6Loopback = Array.some(
+  Array.flatMap(Record.values(os.networkInterfaces()), (addresses) => addresses ?? []),
+  ({ address }) => address === "::1",
+)
+
 const proxyEnv = {
   PROXY_HOME: proxyHome,
   PROXY_USER: `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
+  PROXY_BIND: hasIpv6Loopback ? "127.0.0.1 [::1]" : "127.0.0.1",
 }
 
 const up = (project: ReadonlyArray<string>, env: Secrets | typeof proxyEnv) =>

@@ -4,5 +4,5 @@ services:
     ports: !reset []
     network_mode: host
     environment:
-      LOCAL_BIND: "default_bind 127.0.0.1 [::1]"
+      LOCAL_BIND: default_bind ${PROXY_BIND}
     user: ${PROXY_USER}
