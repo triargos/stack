@@ -13,7 +13,7 @@ What an app has from its first day, so that nobody has to remember it. Each line
 - **A forgotten login**: without the `login` block, only `pnpm dev` has a user. Deployed, the API refuses everyone.
 
 ## The login block
-- **A stolen database**: the secrets of authenticator apps and the open login codes are encrypted with AES-256-GCM (`Encryption`), bound to their row, with a key the database never sees. Recovery codes have 80 random bits and are stored as hashes. A session's cookie is signed, so its row alone opens nothing.
+- **A stolen database**: the secrets of authenticator apps and the open login codes are encrypted with AES-256-GCM (`EncryptionService`), bound to their row, with a key the database never sees. Recovery codes have 80 random bits and are stored as hashes. A session's cookie is signed, so its row alone opens nothing.
 - **A stolen cookie**: `__Host-` cookies, which no other subdomain can set; a session ends a week after its login; a sensitive change needs a login within ten minutes.
 - **Guessing**: five tries per code, counted before the comparison.
 - **Flooding mailboxes**: five open codes per address, thirty login emails per network in 15 minutes.
@@ -28,5 +28,21 @@ What an app has from its first day, so that nobody has to remember it. Each line
 - There is no audit log, no list of a person's sessions, and no check of dependencies for known vulnerabilities.
 - Nobody outside has reviewed it.
 
+## Quantum computers
+A large one would break the public-key half of cryptography: key exchange and signatures. The app has none of it yet.
+
+| Used for | Algorithm | Against a quantum computer |
+| --- | --- | --- |
+| secrets in the database | AES-256-GCM | holds: NIST's highest category |
+| session cookies | HMAC-SHA-256 | holds |
+| recovery codes | SHA-256 of 80 random bits | the weakest: about 2^40 steps per code, after stealing the database, for a second factor only |
+| authenticator apps | HMAC-SHA-1, which every app speaks | holds: 160-bit secret |
+| TLS from Node 26 | X25519MLKEM768 by default | holds when the other side speaks it too |
+
+- ML-KEM in `EncryptionService` would add nothing: it lets two sides agree on a key, and here the same server encrypts and decrypts.
+- TLS to the browser is the proxy's: enable X25519MLKEM768 there. TLS to PostgreSQL depends on `DATABASE_URL`.
+- An OAuth provider will sign tokens. `Signature.mlDsa65` in `effect/crypto` is there for that, once clients accept it.
+- Encrypted texts carry no version. Another algorithm later gets a prefix with a dot, which Base64 never has.
+
 ## How it is checked
-`apps/server/test/{security,login}.test.ts`, `packages/modules/test/{encryption,user-service}.test.ts`, and `pnpm verify` in Chromium, where a violation of the Content-Security-Policy fails the run.
+`apps/server/test/{security,login}.test.ts`, `packages/modules/test/{aes-encryption-service,user-service,email-service-layer}.test.ts`, and `pnpm verify` in Chromium, where a violation of the Content-Security-Policy fails the run.

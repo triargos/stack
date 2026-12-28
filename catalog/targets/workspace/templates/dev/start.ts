@@ -86,6 +86,7 @@ export const start = Effect.gen(function* () {
   const host = yield* hostname
 
   const environment = {
+    APP_ENVIRONMENT: "development",
     DATABASE_URL: databaseUrl(address, password),
     BASE_URL: `https://${host}`,
     NODE_EXTRA_CA_CERTS: rootCa,

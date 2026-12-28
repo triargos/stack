@@ -20,6 +20,7 @@ import {
 import { EmailAddress } from "@repo/domain/email-address"
 import { LoginCode } from "@repo/domain/login-attempt"
 import { AuthenticatorCode, type TwoFactorCode, TwoFactorSecret } from "@repo/domain/two-factor"
+import { AppEnvironment } from "@repo/modules/app-environment"
 import { AuthenticatorCodes, AuthenticatorCodesLayer } from "@repo/modules/authenticator-codes"
 import {
   Array,
@@ -49,6 +50,7 @@ const LoginBlockApi = HttpApi.make("api").add(LoginApi, SessionApi, TwoFactorApi
 const Routes = HttpApiBuilder.layer(LoginBlockApi).pipe(
   Layer.provide([LoginControllerLayer, SessionControllerLayer, TwoFactorControllerLayer]),
   Layer.provide(Identity),
+  Layer.provide(Layer.succeed(AppEnvironment, "development")),
 )
 
 const baseUrl = "https://app.test"
@@ -59,7 +61,6 @@ const settings = {
   REGISTRATION: "open",
   SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
   ENCRYPTION_KEYS: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
-  EMAIL_SENDER: "console",
 }
 
 const fetchFromApp = (changes: Partial<typeof settings>) =>

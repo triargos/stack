@@ -1,17 +1,18 @@
 import { assert, it } from "@effect/vitest"
 import { ConfigProvider, Context, Effect, Exit, Layer, String } from "effect"
 import { Base64 } from "effect/encoding"
-import { Encryption, EncryptionLayer } from "../src/encryption/encryption.ts"
+import { EncryptionService } from "../src/encryption/application/encryption-service.ts"
+import { AesEncryptionServiceLayer } from "../src/encryption/infrastructure/aes-encryption-service.ts"
 
 const oldKey = Base64.encode(new Uint8Array(32).fill(1))
 
 const newKey = Base64.encode(new Uint8Array(32).fill(2))
 
 const encryptionWith = (keys: string) =>
-  EncryptionLayer.pipe(
+  AesEncryptionServiceLayer.pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENCRYPTION_KEYS: keys }))),
     Layer.build,
-    Effect.map(Context.get(Encryption)),
+    Effect.map(Context.get(EncryptionService)),
   )
 
 const place = "table.column:1"

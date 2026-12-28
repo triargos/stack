@@ -17,7 +17,8 @@ import { TwoFactorRepository } from "@repo/domain/two-factor-repository"
 import { UserId } from "@repo/domain/user"
 import { and, eq, gt, isNull, lt, lte, or, sql } from "drizzle-orm"
 import { Array, DateTime, Effect, Layer, Option } from "effect"
-import { Encryption, EncryptionLayer } from "../../encryption/encryption.ts"
+import { EncryptionService } from "../../encryption/application/encryption-service.ts"
+import { AesEncryptionServiceLayer } from "../../encryption/infrastructure/aes-encryption-service.ts"
 
 type TwoFactorRow = typeof twoFactorTable.$inferSelect
 
@@ -25,7 +26,7 @@ const secretPlace = (userId: UserId) => `two_factor.encrypted_secret:${userId}`
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const encryption = yield* Encryption
+  const encryption = yield* EncryptionService
   const returning = { userId: twoFactorTable.userId }
 
   const twoFactorFromRow = Effect.fnUntraced(function* (row: TwoFactorRow) {
@@ -175,5 +176,5 @@ const make = Effect.gen(function* () {
 export const DrizzleTwoFactorRepositoryLayerNoDeps = Layer.effect(TwoFactorRepository, make)
 
 export const DrizzleTwoFactorRepositoryLayer = DrizzleTwoFactorRepositoryLayerNoDeps.pipe(
-  Layer.provide([DbLayer, EncryptionLayer]),
+  Layer.provide([DbLayer, AesEncryptionServiceLayer]),
 )

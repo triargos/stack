@@ -89,7 +89,7 @@ const LoginDb = Catalog.module("login-db", {
 
 const LoginModules = Catalog.module("login-modules", {
   title: "Login: modules",
-  description: "LoginService, UserService, TwoFactorService, Encryption, and Sessions on Better Auth",
+  description: "LoginService, UserService, TwoFactorService, EncryptionService, and Sessions on Better Auth",
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
@@ -101,7 +101,8 @@ const LoginModules = Catalog.module("login-modules", {
     exportFile("./login-service", "./src/login/application/login-service.ts"),
     exportFile("./two-factor-service", "./src/two-factor/application/two-factor-service.ts"),
     exportFile("./authenticator-codes", "./src/two-factor/application/authenticator-codes.ts"),
-    exportFile("./encryption", "./src/encryption/encryption.ts"),
+    exportFile("./encryption-service", "./src/encryption/application/encryption-service.ts"),
+    exportFile("./aes-encryption-service", "./src/encryption/infrastructure/aes-encryption-service.ts"),
     exportFile("./user-service", "./src/user/application/user-service.ts"),
     Catalog.packageJson().dependency("better-auth", "1.7.32"),
     Catalog.packageJson().dependency("better-auth-effect", "1.0.3"),

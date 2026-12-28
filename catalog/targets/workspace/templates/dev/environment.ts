@@ -14,6 +14,7 @@ export type Secrets = typeof Secrets.Type
 
 /** What a command needs to reach the app's database and the app, as `pnpm dev run` hands it on. */
 const Environment = Schema.Struct({
+  APP_ENVIRONMENT: Schema.String,
   DATABASE_URL: Schema.String,
   BASE_URL: Schema.String,
   // Node trusts the proxy's certificates: `pnpm dev run`, and the app calling itself.

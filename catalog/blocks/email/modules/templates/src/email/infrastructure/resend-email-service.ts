@@ -2,7 +2,7 @@ import { Array, Config, Effect, Layer, Option, Request, RequestResolver, Schema 
 import { SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { RateLimiter } from "effect/persistence"
-import { type Email, EmailNotSentError, EmailSender } from "../application/email-sender.ts"
+import { type Email, EmailNotSentError, EmailService } from "../application/email-service.ts"
 
 const BATCH_WINDOW = "50 millis"
 
@@ -39,7 +39,7 @@ const make = Effect.gen(function* () {
     HttpClient.retryTransient({ times: 3 }),
   )
 
-  const sendBatch = Effect.fn("ResendEmailSender.sendBatch")(function* (emails: ReadonlyArray<Email>) {
+  const sendBatch = Effect.fn("ResendEmailService.sendBatch")(function* (emails: ReadonlyArray<Email>) {
     const idempotencyKey = yield* secureRandom.uuidV4()
 
     const request = HttpClientRequest.post("https://api.resend.com/emails/batch").pipe(
@@ -81,16 +81,16 @@ const make = Effect.gen(function* () {
     ),
   ).pipe(RequestResolver.setDelay(BATCH_WINDOW), RequestResolver.batchN(BATCH_SIZE))
 
-  return EmailSender.of({
-    sendEmail: Effect.fn("ResendEmailSender.sendEmail")((email: Email) =>
+  return EmailService.of({
+    sendEmail: Effect.fn("ResendEmailService.sendEmail")((email: Email) =>
       Effect.request(new SendEmail({ email }), resolver),
     ),
   })
 })
 
-export const ResendEmailSenderLayerNoDeps = Layer.effect(EmailSender, make)
+export const ResendEmailServiceLayerNoDeps = Layer.effect(EmailService, make)
 
-export const ResendEmailSenderLayer = ResendEmailSenderLayerNoDeps.pipe(
+export const ResendEmailServiceLayer = ResendEmailServiceLayerNoDeps.pipe(
   Layer.provide([FetchHttpClient.layer, SecureRandom.layerWebCrypto, RateLimiter.layer]),
   Layer.provide(RateLimiter.layerStoreMemory),
 )

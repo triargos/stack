@@ -10,8 +10,8 @@ import { LoginAttemptRepository } from "@repo/domain/login-attempt-repository"
 import type { TwoFactorCode } from "@repo/domain/two-factor"
 import { Config, Context, DateTime, Effect, Layer, type Option, String } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { EmailSender } from "../../email/application/email-sender.ts"
-import { EmailSenderLayerConfig } from "../../email/infrastructure/email-sender-config.ts"
+import { EmailService } from "../../email/application/email-service.ts"
+import { EmailServiceLayer } from "../../email/infrastructure/email-service-layer.ts"
 import { Sessions } from "../../session/application/sessions.ts"
 import { BetterAuthSessionsLayer } from "../../session/infrastructure/better-auth-sessions.ts"
 import { TwoFactorService, TwoFactorServiceLayer } from "../../two-factor/application/two-factor-service.ts"
@@ -53,7 +53,7 @@ export class LoginService extends Context.Service<LoginService>()(
       const users = yield* UserService
       const twoFactor = yield* TwoFactorService
       const sessions = yield* Sessions
-      const emails = yield* EmailSender
+      const emails = yield* EmailService
       const secureRandom = yield* SecureRandom.SecureRandom
       const baseUrl = yield* Config.String("BASE_URL")
 
@@ -112,7 +112,7 @@ export const LoginServiceLayer = LoginServiceLayerNoDeps.pipe(
     UserServiceLayer,
     TwoFactorServiceLayer,
     BetterAuthSessionsLayer,
-    EmailSenderLayerConfig,
+    EmailServiceLayer,
     SecureRandom.layerWebCrypto,
   ]),
 )

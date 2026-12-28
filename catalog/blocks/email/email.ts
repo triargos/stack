@@ -5,16 +5,16 @@ import { copyTemplates } from "../../templates.ts"
 
 const EmailModules = Catalog.module("email-modules", {
   title: "Email: modules",
-  description: "The EmailSender port, and its layers for the console and for Resend",
+  description: "The EmailService port, and its layers for development and production",
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
   contributions: [
     copyTemplates("blocks/email/modules"),
-    Catalog.packageJson().export("./email-sender", "./src/email/application/email-sender.ts"),
+    Catalog.packageJson().export("./email-service", "./src/email/application/email-service.ts"),
     Catalog.packageJson().export(
-      "./email-sender-config",
-      "./src/email/infrastructure/email-sender-config.ts",
+      "./email-service-layer",
+      "./src/email/infrastructure/email-service-layer.ts",
     ),
   ],
 })
@@ -26,19 +26,14 @@ export const Email = Catalog.module("email", {
   supportedRuntimes: ["node"],
   dependencies: [Catalog.requiresModule(EmailModules, { on: ModulesPackage })],
   contributions: [
-    Catalog.envExample("EMAIL_SENDER", {
-      group: "Email",
-      comment: "`console` prints emails, `resend` sends them.",
-      value: "console",
-    }),
     Catalog.envExample("EMAIL_FROM", {
       group: "Email",
-      comment: "The sender of the app's emails. For `resend`.",
+      comment: "The sender of the app's emails. For production, through Resend.",
       commented: true,
     }),
     Catalog.envExample("RESEND_API_KEY", {
       group: "Email",
-      comment: "An API key that may only send. For `resend`.",
+      comment: "A Resend API key that may only send. For production.",
       commented: true,
     }),
   ],

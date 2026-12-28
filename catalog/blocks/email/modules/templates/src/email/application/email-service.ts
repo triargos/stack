@@ -7,9 +7,9 @@ export class EmailNotSentError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("EmailNotSentError", { cause: Schema.Defect() }) {}
 
-export class EmailSender extends Context.Service<
-  EmailSender,
+export class EmailService extends Context.Service<
+  EmailService,
   {
     sendEmail(email: Email): Effect.Effect<void, EmailNotSentError>
   }
->()("@repo/modules/email/application/email-sender/EmailSender") {}
+>()("@repo/modules/email/application/email-service/EmailService") {}

@@ -71,18 +71,23 @@ How and why: `docs/decisions/0012-login.md`.
 
 ## Email
 
-`--target server/:email` (the `login` block brings it) adds a port, `EmailSender`, and a layer per way to send: `ConsoleEmailSenderLayer` and `ResendEmailSenderLayer`. `EmailSenderLayerConfig` picks one of them by `EMAIL_SENDER`, and nothing else knows them. A service that sends emails yields `EmailSender` and provides `EmailSenderLayerConfig` in its own layer. `ResendEmailSenderLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and add its line to `email-sender-config.ts`.
+`--target server/:email` (the `login` block brings it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
+
+## Development and production
+
+`APP_ENVIRONMENT` is the one switch, `development` or `production`, and `pnpm dev` sets the first. Where they differ, a layer picks by it, as in `email-service-layer.ts`: `{ development: ConsoleEmailServiceLayer, production: ResendEmailServiceLayer }`. Only the picked layer is built, so development needs none of production's settings. No service asks which environment it runs in.
 
 ## Production
 
 `pnpm dev` takes the settings from `apps/server/.env.example` and makes up the secrets, which are empty there. Production has no defaults: the server does not start while one of these is missing.
 
-| Setting                                               | Is                                                                                            |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`, `BASE_URL`                            | the database, and the app's `https://` URL                                                    |
-| `LOGIN_EMAIL_DOMAINS`, `REGISTRATION`                 | who may log in                                                                                |
-| `SESSION_SECRET`, `ENCRYPTION_KEYS`                   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one |
-| `EMAIL_SENDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | how emails go out                                                                             |
+| Setting                               | Is                                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `APP_ENVIRONMENT=production`          | real emails and real users, not the stand-ins of `development`                                |
+| `DATABASE_URL`, `BASE_URL`            | the database, and the app's `https://` URL                                                    |
+| `LOGIN_EMAIL_DOMAINS`, `REGISTRATION` | who may log in                                                                                |
+| `SESSION_SECRET`, `ENCRYPTION_KEYS`   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one |
+| `RESEND_API_KEY`, `EMAIL_FROM`        | how emails go out                                                                             |
 
 What the server does against attacks, and what is left to you: `docs/decisions/0013-security.md`.
 

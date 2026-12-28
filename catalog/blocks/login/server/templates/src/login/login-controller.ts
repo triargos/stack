@@ -15,7 +15,7 @@ import {
 } from "@repo/contract/two-factor-http-errors"
 import { LOGIN_ATTEMPT_DURATION, LoginAttemptId } from "@repo/domain/login-attempt"
 import { LoginAttemptExpiredError } from "@repo/domain/login-error"
-import type { EmailNotSentError } from "@repo/modules/email-sender"
+import type { EmailNotSentError } from "@repo/modules/email-service"
 import { LoginService, LoginServiceLayer } from "@repo/modules/login-service"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"

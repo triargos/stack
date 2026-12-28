@@ -3,8 +3,8 @@ import { Array, ConfigProvider, Context, Effect, Layer, Ref, Schema } from "effe
 import { SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { RateLimiter } from "effect/persistence"
-import { EmailNotSentError, EmailSender } from "../src/email/application/email-sender.ts"
-import { ResendEmailSenderLayerNoDeps } from "../src/email/infrastructure/resend-email-sender.ts"
+import { EmailNotSentError, EmailService } from "../src/email/application/email-service.ts"
+import { ResendEmailServiceLayerNoDeps } from "../src/email/infrastructure/resend-email-service.ts"
 
 const Settings = ConfigProvider.layer(
   ConfigProvider.fromUnknown({ RESEND_API_KEY: "re_test", EMAIL_FROM: "app@app.test" }),
@@ -27,7 +27,7 @@ const sendThrough = Effect.fn("sendThrough")(function* (
     ),
   )
 
-  const emails = yield* ResendEmailSenderLayerNoDeps.pipe(
+  const emails = yield* ResendEmailServiceLayerNoDeps.pipe(
     Layer.provide([
       Layer.succeed(HttpClient.HttpClient, resend),
       SecureRandom.layerWebCrypto,
@@ -35,7 +35,7 @@ const sendThrough = Effect.fn("sendThrough")(function* (
       Settings,
     ]),
     Layer.build,
-    Effect.map(Context.get(EmailSender)),
+    Effect.map(Context.get(EmailService)),
   )
 
   const results = yield* Effect.forEach(

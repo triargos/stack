@@ -11,7 +11,8 @@ import { LoginAttemptRepository } from "@repo/domain/login-attempt-repository"
 import { LoginAttemptExpiredError, LoginAttemptLimitExceededError } from "@repo/domain/login-error"
 import { and, eq, gt, lte, sql } from "drizzle-orm"
 import { Array, DateTime, Effect, Layer, Schema } from "effect"
-import { Encryption, EncryptionLayer } from "../../encryption/encryption.ts"
+import { EncryptionService } from "../../encryption/application/encryption-service.ts"
+import { AesEncryptionServiceLayer } from "../../encryption/infrastructure/aes-encryption-service.ts"
 
 const LoginAttemptRow = Schema.Struct({
   ...LoginAttempt.fields,
@@ -25,7 +26,7 @@ const isLimitExceeded = Schema.is(LoginAttemptLimitExceededError)
 
 const make = Effect.gen(function* () {
   const db = yield* Db
-  const encryption = yield* Encryption
+  const encryption = yield* EncryptionService
 
   return LoginAttemptRepository.of({
     insertLoginAttempt: Effect.fn("DrizzleLoginAttemptRepository.insertLoginAttempt")(
@@ -115,5 +116,5 @@ const make = Effect.gen(function* () {
 export const DrizzleLoginAttemptRepositoryLayerNoDeps = Layer.effect(LoginAttemptRepository, make)
 
 export const DrizzleLoginAttemptRepositoryLayer = DrizzleLoginAttemptRepositoryLayerNoDeps.pipe(
-  Layer.provide([DbLayer, EncryptionLayer]),
+  Layer.provide([DbLayer, AesEncryptionServiceLayer]),
 )

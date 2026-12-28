@@ -69,7 +69,11 @@ const verify = Effect.gen(function* () {
 
   const startServer = Effect.fn("startServer")(function* (...command: ReadonlyArray<string>) {
     const port = yield* freePort
-    yield* start("pnpm", command, { cwd, env: { PORT: port }, ready: /(Listening on)/ })
+    yield* start("pnpm", command, {
+      cwd,
+      env: { APP_ENVIRONMENT: "production", PORT: port },
+      ready: /(Listening on)/,
+    })
     return `http://127.0.0.1:${port}`
   })
 
