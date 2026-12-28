@@ -167,14 +167,14 @@ importers:
   .:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+        specifier: 4.2.2
+        version: 4.2.2(effect@4.2.2)(redis@6.4.0)
       '@stack-effect/author':
         specifier: 0.15.0
-        version: 0.15.0(effect@4.2.0)
+        version: 0.15.0(effect@4.2.2)
       effect:
-        specifier: 4.2.0
-        version: 4.2.0
+        specifier: 4.2.2
+        version: 4.2.2
       stack-effect:
         specifier: 0.30.0
         version: 0.30.0
@@ -197,17 +197,17 @@ importers:
 
 packages:
 
-  '@effect/platform-node-shared@4.2.0':
-    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
+  '@effect/platform-node-shared@4.2.2':
+    resolution: {integrity: sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.2
 
-  '@effect/platform-node@4.2.0':
-    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
+  '@effect/platform-node@4.2.2':
+    resolution: {integrity: sha512-oZq3tVjlIdZrpBq7ZJs1t/HJwCXRqEWb9p3RI1rfNMiWCmiaohq2hSmXmTo3YxmvfFPfBWteCaJccdRuFJ86mQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.2
       redis: '>=5.1.0 <7.0.0'
 
   '@oxfmt/binding-android-arm-eabi@0.81.0':
@@ -622,8 +622,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  effect@4.2.0:
-    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
+  effect@4.2.2:
+    resolution: {integrity: sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg==}
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -706,19 +706,19 @@ packages:
 
 snapshots:
 
-  '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
+  '@effect/platform-node-shared@4.2.2(effect@4.2.2)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.2.0
+      effect: 4.2.2
       ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0)':
+  '@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
-      effect: 4.2.0
+      '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
+      effect: 4.2.2
       redis: 6.4.0
       undici: 8.14.1
     transitivePeerDependencies:
@@ -857,9 +857,9 @@ snapshots:
     dependencies:
       '@redis/client': 6.4.0
 
-  '@stack-effect/author@0.15.0(effect@4.2.0)':
+  '@stack-effect/author@0.15.0(effect@4.2.2)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.2
       jiti: 2.7.0
 
   '@types/node@26.6.11':
@@ -930,7 +930,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  effect@4.2.0: {}
+  effect@4.2.2: {}
 
   jiti@2.7.0: {}
 

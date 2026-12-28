@@ -13,6 +13,6 @@ export const DomainLayer = Catalog.module("domain-layer", {
   contributions: [
     copyTemplates("targets/domain"),
     Catalog.packageJson().export("./user", "./src/user/user-id.ts"),
-    Catalog.packageJson().dependency("effect", "4.2.1"),
+    Catalog.packageJson().dependency("effect", "4.2.2"),
   ],
 })

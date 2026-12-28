@@ -10,7 +10,7 @@ const exportFile = (subpath: string, file: string) => Catalog.packageJson().expo
 
 const vitest = [
   Catalog.packageJson().script("test", "vitest run"),
-  Catalog.packageJson().devDependency("@effect/vitest", "4.2.1"),
+  Catalog.packageJson().devDependency("@effect/vitest", "4.2.2"),
   Catalog.packageJson().devDependency("vite", "8.4.4"),
   Catalog.packageJson().devDependency("vitest", "5.1.2"),
 ]
@@ -41,7 +41,7 @@ const ExampleModules = Catalog.module("example-modules", {
     exportFile("./drizzle-note-views", "./src/note/infrastructure/drizzle-note-views.ts"),
     ...vitest,
     Catalog.packageJson().dependency("drizzle-orm", "1.0.0-rc.6"),
-    Catalog.packageJson().dependency("effect", "4.2.1"),
+    Catalog.packageJson().dependency("effect", "4.2.2"),
   ],
 })
 

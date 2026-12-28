@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node": "4.2.2",
     "@stack-effect/author": "0.15.0",
-    "effect": "4.2.0",
+    "effect": "4.2.2",
     "stack-effect": "0.30.0"
   },
   "devDependencies": {

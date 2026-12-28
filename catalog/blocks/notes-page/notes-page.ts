@@ -28,7 +28,7 @@ export const NotesPage = Catalog.module("notes-page", {
       value: "() => NotesPage(h, {})",
     }),
     Catalog.packageJson().script("test", "vitest run"),
-    Catalog.packageJson().devDependency("@effect/vitest", "4.2.1"),
+    Catalog.packageJson().devDependency("@effect/vitest", "4.2.2"),
     Catalog.packageJson().devDependency("vitest", "5.1.2"),
   ],
 })

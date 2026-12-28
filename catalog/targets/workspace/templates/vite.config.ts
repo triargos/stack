@@ -39,6 +39,8 @@ export default defineConfig({
       "effecttsgo/api-stability-leak": "off",
       // Asks every exported multi-argument function for a data-last overload (anti-slop turns it off too).
       "effecttsgo/missing-pipeable-signature": "off",
+      // A service carries its layer as `static layer`; anti-slop-effect/require-service-make-layer asks for it.
+      "effecttsgo/no-static-layer-on-service": "off",
       // boundaries/no-process-env reports the same line, and also destructuring and globalThis.process.
       "effecttsgo/process-env": "off",
       "effecttsgo/process-env-in-effect": "off",

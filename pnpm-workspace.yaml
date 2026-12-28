@@ -2,3 +2,7 @@ packages: []
 minimumReleaseAgeExclude:
   - stack-effect@0.30.0
   - "@stack-effect/author@0.15.0"
+peerDependencyRules:
+  allowedVersions:
+    # It pins an exact Effect; the repo runs on the latest.
+    "@stack-effect/author>effect": 4.2.2

@@ -18,6 +18,6 @@ export const ContractLayer = Catalog.module("contract-layer", {
     Catalog.packageJson().export("./health", "./src/health-api.ts"),
     Catalog.packageJson().export("./identity", "./src/identity.ts"),
     Catalog.packageJson().workspace("@repo/domain"),
-    Catalog.packageJson().dependency("effect", "4.2.1"),
+    Catalog.packageJson().dependency("effect", "4.2.2"),
   ],
 })
