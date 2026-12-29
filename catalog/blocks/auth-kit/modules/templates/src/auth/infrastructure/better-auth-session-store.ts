@@ -1,0 +1,113 @@
+import { SessionStore } from "@repo/auth-kit/AuthSessions"
+import { DbLayer } from "@repo/db/db"
+import { betterAuth, type BetterAuthPlugin } from "better-auth"
+import { createAuthEndpoint } from "better-auth/api"
+import { setSessionCookie } from "better-auth/cookies"
+import { EffectSqlAdapter } from "better-auth-effect"
+import { Config, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { SqlClient } from "effect/sql"
+
+const Session = Schema.Struct({ userId: Schema.String, login: Schema.Json })
+
+const FoundSession = Schema.OptionFromNullOr(Schema.Struct({ session: Session }))
+
+/** `SERVER_ONLY`: no URL reaches it. */
+const createSessionPlugin = {
+  id: "create-session",
+  endpoints: {
+    createSession: createAuthEndpoint(
+      { method: "POST", metadata: { SERVER_ONLY: true }, body: Schema.toStandardSchemaV1(Session) },
+      // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's endpoints are async functions.
+      async (endpoint) => {
+        const { internalAdapter } = endpoint.context
+        const { userId, login } = endpoint.body
+        const user = await internalAdapter.findUserById(userId)
+
+        if (user === null) {
+          throw new Error(`No user ${userId}`)
+        }
+
+        const session = await internalAdapter.createSession(userId, false, { login })
+        await setSessionCookie(endpoint, { session, user })
+
+        return endpoint.json(null)
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin
+
+const SessionSecret = Schema.RedactedFromValue(Schema.String.check(Schema.isMinLength(32)))
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const secret = yield* Config.schema(SessionSecret, "SESSION_SECRET")
+
+  const auth = betterAuth({
+    database: yield* EffectSqlAdapter.make(),
+    baseURL: yield* Config.String("BASE_URL"),
+    secret: Redacted.value(secret),
+    telemetry: { enabled: false },
+    session: {
+      expiresIn: Duration.toSeconds("7 days"),
+      disableSessionRefresh: true,
+      // Better Auth would write a `defaultValue` over the login.
+      additionalFields: { login: { type: "json", required: true, input: false } },
+    },
+    advanced: {
+      // `__Host-`: unlike Better Auth's own `__Secure-`, no other subdomain can set it.
+      useSecureCookies: false,
+      cookies: { session_token: { name: "__Host-session" } },
+      defaultCookieAttributes: { secure: true },
+      ipAddress: { disableIpTracking: true },
+    },
+    plugins: [createSessionPlugin],
+  })
+
+  const { use } = EffectSqlAdapter.bind(auth)
+
+  const callBetterAuth = Effect.fnUntraced(function* <A>(
+    call: (api: typeof auth.api, headers: Headers) => Promise<A>,
+  ) {
+    const request = yield* HttpServerRequest.HttpServerRequest
+
+    return yield* use((api) => call(api, new Headers(request.headers))).pipe(
+      // oxlint-disable-next-line anti-slop/no-reprovide-ambient-service -- the adapter asks each call for the client it was made with; callers of `SessionStore` have no use for it.
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.orDie,
+    )
+  })
+
+  const changeSession = Effect.fnUntraced(function* (
+    call: (api: typeof auth.api, headers: Headers) => Promise<{ readonly headers: Headers }>,
+  ) {
+    const { headers } = yield* callBetterAuth(call)
+    const cookies = Cookies.fromSetCookie(headers.getSetCookie())
+
+    yield* HttpEffect.appendPreResponseHandler((_, response) =>
+      response.pipe(HttpServerResponse.mergeCookies(cookies), Effect.succeed),
+    )
+  })
+
+  return SessionStore.of({
+    create: Effect.fn("BetterAuthSessionStore.create")(function* (body) {
+      yield* changeSession((api, headers) => api.createSession({ headers, body, returnHeaders: true }))
+    }),
+    find: callBetterAuth((api, headers) => api.getSession({ headers })).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(FoundSession)),
+      Effect.map(Option.map(({ session }) => session)),
+      Effect.orDie,
+      Effect.withSpan("BetterAuthSessionStore.find"),
+    ),
+    delete: changeSession((api, headers) => api.signOut({ headers, returnHeaders: true })).pipe(
+      Effect.withSpan("BetterAuthSessionStore.delete"),
+    ),
+    deleteOthers: changeSession((api, headers) =>
+      api.revokeOtherSessions({ headers, returnHeaders: true }),
+    ).pipe(Effect.withSpan("BetterAuthSessionStore.deleteOthers")),
+  })
+})
+
+export const BetterAuthSessionStoreLayerNoDeps = Layer.effect(SessionStore, make)
+
+export const BetterAuthSessionStoreLayer = BetterAuthSessionStoreLayerNoDeps.pipe(Layer.provide(DbLayer))

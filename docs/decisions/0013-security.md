@@ -21,7 +21,7 @@ What an app has from its first day, so that nobody has to remember it. Each line
 - **Known secrets**: `.env.example` has none. `pnpm dev` derives them from a password that only this machine has.
 
 ## What it does not do
-- The rate limit counts in memory: with several servers each has its own. `RateLimiter.layerStoreRedis` is a drop-in.
+- The rate limit counts in memory: with several servers each has its own. `RateLimiter.layerStoreRedis` is a drop-in. AuthKit (0014) counts in PostgreSQL.
 - An encrypted text is not bound to its row. That would only stop someone who can write to the database, and they can delete a two-factor row or change an email address anyway.
 - A new encryption key encrypts what is written from then on; nothing rewrites older rows, so the old key stays in the list.
 - Someone can use up an address's five open codes, which blocks its email login for up to 15 minutes.

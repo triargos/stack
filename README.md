@@ -69,6 +69,8 @@ Two settings say who gets in, whatever the login method: `LOGIN_EMAIL_DOMAINS` (
 
 How and why: `docs/decisions/0012-login.md`.
 
+`--target server/:auth-kit` is for a login of your own: `packages/auth-kit` has `AuthMethod`, `AuthPolicy`, `AuthFlow` and `AuthSessions` to build it from, with examples and instructions in its README, and sessions, limits and started logins on PostgreSQL. It takes the place of the `login` block; an app has one of them. It cannot yet turn on an authenticator app or register a passkey. How and why: `docs/decisions/0014-auth-kit.md`.
+
 ## Email
 
 `--target server/:email` (the `login` block brings it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
@@ -114,7 +116,8 @@ pnpm lint && pnpm format:check && pnpm typecheck
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
 3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
-5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
+5. Creates a second app with `auth-kit`, which passes `pnpm check` and, on a database, `pnpm test`.
+6. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 

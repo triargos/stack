@@ -110,6 +110,7 @@ const LoginModules = Catalog.module("login-modules", {
 })
 
 export const Login = Catalog.module("login", {
+  conflictsWith: ["auth-kit"],
   title: "Login",
   description: "Login with an emailed code, sessions, and two-factor authentication for who turns it on",
   on: [Server],
