@@ -1,6 +1,6 @@
 # stack
 
-A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it. The plan is `plans/template.md`.
+A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it.
 
 ## Use
 
