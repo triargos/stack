@@ -30,9 +30,15 @@ const proxies = [
 ] as const
 
 const mounting = (routes: string) =>
-  capture("docker", ["ps", "--quiet", "--filter", `volume=${routes}`]).pipe(
-    Effect.map((ids) => Array.filter(String.split(ids, "\n"), String.isNonEmpty)),
-  )
+  // Docker Desktop matches a bind mount only by its path inside the VM, `/host_mnt/...`. Repeated filters mean "either".
+  capture("docker", [
+    "ps",
+    "--quiet",
+    "--filter",
+    `volume=${routes}`,
+    "--filter",
+    `volume=/host_mnt${routes}`,
+  ]).pipe(Effect.map((ids) => Array.filter(String.split(ids, "\n"), String.isNonEmpty)))
 
 /** The running proxy that mounts one of the routes folders, whoever started it. */
 export const runningProxy = Effect.forEach(
