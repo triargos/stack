@@ -1,6 +1,6 @@
 # stack
 
-A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it. The plan is `plans/template.md`, the catalog decisions are `docs/decisions/0008-catalog.md`.
+A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it. The plan is `plans/template.md`.
 
 ## Use
 
@@ -40,7 +40,7 @@ Every endpoint of `Api` is under `/api`; every other path is a page. In producti
 
 ## UI components
 
-`--target web/:ui` adds Tailwind and [shadcn-effect](https://www.shadcn-effect.com), shadcn/ui's components on `effect/ui/kit`, until our own design system takes its place (`docs/decisions/0015-ui-components.md`). It brings button, input, label, field, card and alert; the app gets any other with:
+`--target web/:ui` adds Tailwind and [shadcn-effect](https://www.shadcn-effect.com), shadcn/ui's components on `effect/ui/kit`, until our own design system takes its place. It brings button, input, label, field, card and alert; the app gets any other with:
 
 ```sh
 pnpm --filter ./apps/web ui:add @shadcn-effect/dialog
@@ -52,7 +52,7 @@ The components are the app's own files, in `apps/web/src/components/ui/`. The co
 
 The app has one `PgClient` (`@effect/sql-pg`), built by `DbLayer` in `packages/db/src/db.ts` from the redacted `DATABASE_URL`; Drizzle runs on it. Each adapter's layer provides `DbLayer`, and a layer is built once per app, so every adapter shares one pool. The base server uses no adapter, so it starts without `DATABASE_URL`; with the `example` block it needs it.
 
-Queries on `Db` fail with tagged errors that name the constraints of their table (`packages/db/src/table.ts`, `docs/decisions/0011-typed-database-errors.md`), so an adapter catches the few it expects with `catchConstraints` and dies on the rest. `packages/db/src/schema.ts` lists every table; a block adds its own with `objectField`.
+Queries on `Db` fail with tagged errors that name the constraints of their table (`packages/db/src/table.ts`), so an adapter catches the few it expects with `catchConstraints` and dies on the rest. `packages/db/src/schema.ts` lists every table; a block adds its own with `objectField`.
 
 - `pnpm db:generate`: drizzle-kit writes a migration to `packages/db/drizzle/` from the `src/*-table.ts` files.
 - `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`, each with the `migration.ts` beside it, if any, in one transaction.
@@ -74,8 +74,6 @@ HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
 
 const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
 ```
-
-How and why: `docs/decisions/0012-login.md`.
 
 ## Checks
 
