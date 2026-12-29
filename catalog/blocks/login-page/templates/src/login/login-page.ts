@@ -9,6 +9,7 @@ const AppNavigation = Router.navigable(AppRoute)
 
 const LoginPageMessage = UiSchema.TaggedEnum({ LoggedInLoginForm: {}, CompletedCloseLoginPrompt: {} })
 
+/** Where the link in the email leads. Pages need no link here: a request that wants a login asks for one. */
 export const LoginPageNoDeps = Html.component({
   name: "LoginPage",
   props: Schema.Struct({ code: Schema.optionalKey(Schema.String) }),

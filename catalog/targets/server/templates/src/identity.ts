@@ -1,17 +1,20 @@
 import { CurrentUser, IdentityMiddleware, UnauthenticatedHttpError } from "@repo/contract/identity"
 import { UserId } from "@repo/domain/user"
 import { AppEnvironment } from "@repo/modules/app-environment"
-import { Effect, Layer } from "effect"
+import { DateTime, Effect, Layer } from "effect"
 
-const devUser = CurrentUser.of({
-  id: UserId.make("dev-user"),
-  email: "dev@example.com",
-  name: "Dev User",
-})
+const devUser = Effect.map(DateTime.now, (loggedInAt) =>
+  CurrentUser.of({
+    userId: UserId.make("dev-user"),
+    email: "dev@example.com",
+    name: "Dev User",
+    loggedInAt,
+  }),
+)
 
 const DevelopmentIdentity = Layer.succeed(
   IdentityMiddleware,
-  IdentityMiddleware.of((httpEffect) => Effect.provideService(httpEffect, CurrentUser, devUser)),
+  IdentityMiddleware.of((httpEffect) => Effect.provideServiceEffect(httpEffect, CurrentUser, devUser)),
 )
 
 const NobodyIdentity = Layer.succeed(

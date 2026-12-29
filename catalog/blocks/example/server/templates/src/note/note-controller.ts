@@ -25,7 +25,7 @@ export const NoteControllerLayerNoDeps = HttpApiBuilder.group(
 
           const noteId = yield* createNoteService.createNote({
             text: payload.text,
-            createdBy: currentUser.id,
+            createdBy: currentUser.userId,
           })
 
           return yield* noteViews.getNoteById({ noteId })

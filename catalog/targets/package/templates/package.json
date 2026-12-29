@@ -2,7 +2,6 @@
   "name": "{{stack:packageName}}",
   "private": true,
   "type": "module",
-  "sideEffects": false,
   "exports": {},
   "scripts": {
     "typecheck": "effect-tsgo tsrs -b",

@@ -43,7 +43,6 @@ export const LoginPage = Catalog.module("login-page", {
       from: "./login/login-dialog.ts",
       named: ["LoginDialog"],
     }).callArgument({ target: "App", call: "h.main", argument: "LoginDialog(h, {})" }),
-    Catalog.packageJson().workspace("@repo/auth-kit"),
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().dependency("uqr", "0.1.3"),
     Catalog.packageJson().script("test", "vitest run"),

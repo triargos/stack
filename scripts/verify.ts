@@ -15,10 +15,10 @@ const stackEffectBinary = fileURLToPath(new URL("../node_modules/.bin/stack-effe
 /** The state of the machine's HTTPS proxy, which `pnpm dev` shares between every app. */
 const proxyHome = `${homedir()}/.local/state/dev-proxy`
 
-/** Compares two apps' files, whatever the order of the lines, and of the words in one: a structured edit adds an import, a key or an argument at the end. `pnpm install` writes `pnpm-*.yaml`. */
+/** Compares two apps' files, whatever the order of the lines: a structured edit adds an import or a key at the end. `pnpm install` writes `pnpm-*.yaml`. */
 const sameLines = `
   lines() {
-    cd "$1" && grep -r . . --exclude-dir={.git,node_modules} --exclude={pnpm-*.yaml,*.tsbuildinfo} | perl -lpe '$_ = join " ", sort split /[\\s,()]+/' | sort
+    cd "$1" && grep -r . . --exclude-dir={.git,node_modules} --exclude={pnpm-*.yaml,*.tsbuildinfo} | tr -d , | sort
   }
   diff <(lines "$0") <(lines "$1")`
 
@@ -60,16 +60,12 @@ const verify = Effect.gen(function* () {
   // The name is new in every run, so the app's host and its database are no other checkout's.
   const name = `verify-${Date.now().toString(36)}`
   const cwd = `${folder}/${name}`
-  const pnpmIn =
-    (directory: string) =>
-    (...args: ReadonlyArray<string>) =>
-      run("pnpm", args, { cwd: directory })
-  const pnpm = pnpmIn(cwd)
+  const pnpm = (...args: ReadonlyArray<string>) => run("pnpm", args, { cwd })
   const stackEffect = (directory: string, ...args: ReadonlyArray<string>) =>
     // A cache of the run's own, so that no earlier catalog is served from it.
     run(stackEffectBinary, args, { cwd: directory, env: { XDG_CACHE_HOME: `${folder}/cache` } })
   // CI makes `--frozen-lockfile` pnpm's default, and a fresh app has no lockfile.
-  const install = ["install", "--no-frozen-lockfile"]
+  const install = pnpm("install", "--no-frozen-lockfile")
 
   const startServer = Effect.fn("startServer")(function* (...command: ReadonlyArray<string>) {
     const port = yield* freePort
@@ -96,7 +92,7 @@ const verify = Effect.gen(function* () {
   })
 
   // A bare app, without a database.
-  const create = (directory: string, app: string, ...targets: ReadonlyArray<string>) => {
+  const create = (directory: string, ...targets: ReadonlyArray<string>) => {
     const flags = [
       "--yes",
       "--package-manager",
@@ -109,13 +105,13 @@ const verify = Effect.gen(function* () {
     return stackEffect(
       directory,
       "create",
-      app,
+      name,
       ...flags,
       ...targets.flatMap((target) => ["--target", target]),
     )
   }
-  yield* create(folder, name, "server/")
-  yield* pnpm(...install)
+  yield* create(folder, "server/")
+  yield* install
   yield* run("test", ["-f", ".claude/skills/effect-ddd/SKILL.md"], { cwd })
   yield* pnpm("check")
   yield* pnpm("test")
@@ -138,13 +134,13 @@ const verify = Effect.gen(function* () {
   // The same app, created with every block at once.
   const created = `${folder}/created`
   yield* fs.makeDirectory(created)
-  yield* create(created, name, "web/:notes-page", "web/:login-page")
+  yield* create(created, "web/:notes-page", "web/:login-page")
   yield* step(
     "it has the same lines as the app that got them one by one",
     capture("bash", ["-c", sameLines, cwd, `${created}/${name}`], { cwd: folder }),
   )
 
-  yield* pnpm(...install)
+  yield* install
   yield* pnpm("format")
   yield* pnpm("check")
   yield* pnpm("build")
@@ -152,18 +148,6 @@ const verify = Effect.gen(function* () {
   const migrationsBefore = yield* migrations
   yield* pnpm("db:generate")
   yield* expect("the blocks' migrations make their tables", migrations, migrationsBefore)
-
-  // AuthKit without the login block, for a login of one's own.
-  const authKitName = `${name}-auth-kit`
-  const pnpmInAuthKit = pnpmIn(`${folder}/${authKitName}`)
-  yield* create(folder, authKitName, "server/:auth-kit", "server/:example")
-  yield* pnpmInAuthKit(...install)
-  yield* pnpmInAuthKit("format")
-  yield* pnpmInAuthKit("check")
-  const authKitMigrations = fs.readDirectory(`${folder}/${authKitName}/packages/db/drizzle`)
-  const authKitMigrationsBefore = yield* authKitMigrations
-  yield* pnpmInAuthKit("db:generate")
-  yield* expect("AuthKit's migration makes its tables", authKitMigrations, authKitMigrationsBefore)
 
   // The app in development and as built, on one database.
   const containersBefore = yield* step("find the dev containers that run already", devContainers)
@@ -181,10 +165,6 @@ const verify = Effect.gen(function* () {
     yield* pnpm("dev", "stop")
     yield* pnpm("dev", "down")
     yield* expect("`pnpm dev down` removed both", devTraces, { databases: 0, routes: 0 })
-
-    yield* pnpmInAuthKit("dev", "run", "pnpm", "test").pipe(
-      Effect.ensuring(Effect.ignore(pnpmInAuthKit("dev", "down"))),
-    )
   }).pipe(
     Effect.onError(() => pnpm("dev", "stop").pipe(Effect.andThen(pnpm("dev", "down")), Effect.ignore)),
     Effect.scoped,

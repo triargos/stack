@@ -15,11 +15,11 @@ export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("lo
   staleTime: "1 minute",
 }) {}
 
-export class GetAuthenticator extends UiHttpApi.QueryService<GetAuthenticator>()("login/GetAuthenticator", {
+export class GetTwoFactor extends UiHttpApi.QueryService<GetTwoFactor>()("login/GetTwoFactor", {
   api: Api,
   client: ApiClient,
-  group: "authenticator",
-  endpoint: "getAuthenticator",
+  group: "twoFactor",
+  endpoint: "getTwoFactor",
   staleTime: "1 minute",
 }) {}
 
@@ -35,32 +35,26 @@ export class LogOutOtherBrowsers extends UiHttpApi.CommandService<LogOutOtherBro
   { api: Api, client: ApiClient, group: "session", endpoint: "logOutOtherBrowsers" },
 ) {}
 
-export class SetUpAuthenticator extends UiHttpApi.CommandService<SetUpAuthenticator>()(
-  "login/SetUpAuthenticator",
-  { api: Api, client: ApiClient, group: "authenticator", endpoint: "setUpAuthenticator" },
+export class StartTwoFactorSetup extends UiHttpApi.CommandService<StartTwoFactorSetup>()(
+  "login/StartTwoFactorSetup",
+  { api: Api, client: ApiClient, group: "twoFactor", endpoint: "startTwoFactorSetup" },
 ) {}
 
-export class EnableAuthenticator extends UiHttpApi.CommandService<EnableAuthenticator>()(
-  "login/EnableAuthenticator",
-  {
-    api: Api,
-    client: ApiClient,
-    group: "authenticator",
-    endpoint: "enableAuthenticator",
-    invalidates: () => [GetAuthenticator],
-  },
-) {}
+export class EnableTwoFactor extends UiHttpApi.CommandService<EnableTwoFactor>()("login/EnableTwoFactor", {
+  api: Api,
+  client: ApiClient,
+  group: "twoFactor",
+  endpoint: "enableTwoFactor",
+  invalidates: () => [GetTwoFactor],
+}) {}
 
-export class DisableAuthenticator extends UiHttpApi.CommandService<DisableAuthenticator>()(
-  "login/DisableAuthenticator",
-  {
-    api: Api,
-    client: ApiClient,
-    group: "authenticator",
-    endpoint: "disableAuthenticator",
-    invalidates: () => [GetAuthenticator],
-  },
-) {}
+export class DisableTwoFactor extends UiHttpApi.CommandService<DisableTwoFactor>()("login/DisableTwoFactor", {
+  api: Api,
+  client: ApiClient,
+  group: "twoFactor",
+  endpoint: "disableTwoFactor",
+  invalidates: () => [GetTwoFactor],
+}) {}
 
 /** Loads the app anew: nothing the person saw stays in the page for whoever logs in next. */
 const RestartApp = Command.make("RestartApp", {}, () => Effect.sync(() => window.location.assign("/")))
@@ -71,12 +65,12 @@ const SecurityPageMessage = UiSchema.TaggedEnum({
   ClickedLogOutOtherBrowsers: {},
   SucceededLogOutOtherBrowsers: {},
   ClickedTurnOn: {},
-  SucceededSetUpAuthenticator: { uri: Schema.String },
+  SucceededStartTwoFactorSetup: { uri: Schema.String },
   UpdatedCode: { code: Schema.String },
   SubmittedCode: {},
-  SucceededEnableAuthenticator: { recoveryCodes: Schema.Array(Schema.String) },
+  SucceededEnableTwoFactor: { recoveryCodes: Schema.Array(Schema.String) },
   ClickedTurnOff: {},
-  SucceededDisableAuthenticator: {},
+  SucceededDisableTwoFactor: {},
   FailedCommand: { reason: Schema.String },
 })
 
@@ -85,6 +79,10 @@ const initial = { setupUri: "", code: "", recoveryCodes: Array.empty<string>(), 
 const onFailure = ({ message }: { readonly message: string }) =>
   SecurityPageMessage.FailedCommand({ reason: message })
 
+/**
+ * Who is logged in, and their two-factor authentication. Changing it needs a recent login, and nothing here knows:
+ * the request waits while the person confirms that it's them.
+ */
 export const SecurityPageNoDeps = Html.component({
   name: "SecurityPage",
   model: Schema.Struct({
@@ -97,7 +95,7 @@ export const SecurityPageNoDeps = Html.component({
   message: SecurityPageMessage,
   queries: {
     user: { query: GetCurrentUser, args: () => ({}) },
-    authenticator: { query: GetAuthenticator, args: () => ({}) },
+    twoFactor: { query: GetTwoFactor, args: () => ({}) },
   },
 }).make({
   init: () => initial,
@@ -118,37 +116,37 @@ export const SecurityPageNoDeps = Html.component({
     SucceededLogOutOtherBrowsers: ($) => $.evolve({ notice: "Your other browsers are logged out." }),
     ClickedTurnOn: ($) =>
       $.set(initial).run(
-        SetUpAuthenticator.make({}).pipe(
+        StartTwoFactorSetup.make({}).pipe(
           Command.match({
-            onSuccess: ({ uri }) => SecurityPageMessage.SucceededSetUpAuthenticator({ uri }),
+            onSuccess: ({ uri }) => SecurityPageMessage.SucceededStartTwoFactorSetup({ uri }),
             onFailure,
           }),
         ),
       ),
-    SucceededSetUpAuthenticator: ($, { uri }) => $.evolve({ setupUri: uri }),
+    SucceededStartTwoFactorSetup: ($, { uri }) => $.evolve({ setupUri: uri }),
     UpdatedCode: ($, { code }) => $.evolve({ code }),
     SubmittedCode: ($) =>
       Option.match(Schema.decodeOption(AuthenticatorCode)($.model.code), {
         onNone: () => $.evolve({ error: "Enter the 6 digits from your authenticator app." }),
         onSome: (code) =>
           $.evolve({ error: "" }).run(
-            EnableAuthenticator.make({ payload: { code } }).pipe(
+            EnableTwoFactor.make({ payload: { code } }).pipe(
               Command.match({
                 onSuccess: ({ recoveryCodes }) =>
-                  SecurityPageMessage.SucceededEnableAuthenticator({ recoveryCodes }),
+                  SecurityPageMessage.SucceededEnableTwoFactor({ recoveryCodes }),
                 onFailure,
               }),
             ),
           ),
       }),
-    SucceededEnableAuthenticator: ($, { recoveryCodes }) => $.set({ ...initial, recoveryCodes }),
+    SucceededEnableTwoFactor: ($, { recoveryCodes }) => $.set({ ...initial, recoveryCodes }),
     ClickedTurnOff: ($) =>
       $.set(initial).run(
-        DisableAuthenticator.make({}).pipe(
-          Command.match({ onSuccess: () => SecurityPageMessage.SucceededDisableAuthenticator(), onFailure }),
+        DisableTwoFactor.make({}).pipe(
+          Command.match({ onSuccess: () => SecurityPageMessage.SucceededDisableTwoFactor(), onFailure }),
         ),
       ),
-    SucceededDisableAuthenticator: ($) => $.evolve({ notice: "Two-factor authentication is off." }),
+    SucceededDisableTwoFactor: ($) => $.evolve({ notice: "Two-factor authentication is off." }),
     FailedCommand: ($, { reason }) => $.evolve({ error: reason }),
   },
   head: () => [Head.title("Security")],
@@ -165,7 +163,7 @@ export const SecurityPageNoDeps = Html.component({
         .on("click", SecurityPageMessage.ClickedLogOutOtherBrowsers())
         .children("Log out other browsers"),
       h.h2("Two-factor authentication"),
-      AsyncResult.match(h.queries.authenticator, {
+      AsyncResult.match(h.queries.twoFactor, {
         onInitial: () => null,
         onFailure: () => null,
         onSuccess: ({ value: { enabled } }) => {
@@ -212,12 +210,12 @@ export const SecurityPage = SecurityPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       GetCurrentUser.layer,
-      GetAuthenticator.layer,
+      GetTwoFactor.layer,
       LogOut.layer,
       LogOutOtherBrowsers.layer,
-      SetUpAuthenticator.layer,
-      EnableAuthenticator.layer,
-      DisableAuthenticator.layer,
+      StartTwoFactorSetup.layer,
+      EnableTwoFactor.layer,
+      DisableTwoFactor.layer,
     ).pipe(Layer.provide(ApiClientLayer)),
   ),
 )

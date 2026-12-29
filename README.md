@@ -50,40 +50,26 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 
 ## Login
 
-Requests act for a `CurrentUser { id, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `auth-kit` block replaces that file.
+Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `login` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
 - `--target web/:login-page`: the dialog that asks the person to log in when a request needs it, and `/security`.
 
-The app's login is one declaration, in code it owns. Another method or rule is one more entry:
+An endpoint that needs a login within the last ten minutes says so once; the web app does the rest, on every page:
 
 ```ts
-export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
-  methods: [EmailLogin, TwoFactorLogin],
-  policies: [AllowedDomainPolicy, RegistrationPolicy, TwoFactorPolicy],
-}) {}
-```
-
-An endpoint that needs a login within the last ten minutes says so; the web app does the rest, on every page:
-
-```ts
-HttpApiEndpoint.post("disableAuthenticator", "/authenticator/disable", {
+HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
   success: HttpApiSchema.NoContent,
-}).middleware(RecentLoginPolicy.Require)
+}).middleware(RecentLoginMiddleware)
+
+const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
 ```
 
-Two settings say who gets in, whatever the login method: `LOGIN_EMAIL_DOMAINS` (`example.com,example.org`, or `*`) and `REGISTRATION` (`open`, or `closed`: only who is a user already).
-
-For a login of your own, take the blocks that `login` is made of, and write the declaration yourself:
-
-- `--target server/:auth-kit`: `packages/auth-kit` with `AuthMethod`, `AuthPolicy`, `AuthFlow` and `AuthSessions`, examples and instructions; sessions, users, and the two settings.
-- `--target server/:two-factor`: `TwoFactorLogin` and `TwoFactorPolicy`, on an authenticator app and recovery codes.
-
-How and why: `docs/decisions/0012-login.md` and `docs/decisions/0014-auth-kit.md`.
+How and why: `docs/decisions/0012-login.md`.
 
 ## Email
 
-`--target server/:email` (the `two-factor` and `login` blocks bring it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
+`--target server/:email` (the `login` block brings it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
 
 ## Development and production
 
@@ -93,13 +79,12 @@ How and why: `docs/decisions/0012-login.md` and `docs/decisions/0014-auth-kit.md
 
 `pnpm dev` takes the settings from `apps/server/.env.example` and makes up the secrets, which are empty there. Production has no defaults: the server does not start while one of these is missing.
 
-| Setting                               | Is                                                                                            |
-| ------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `APP_ENVIRONMENT=production`          | real emails and real users, not the stand-ins of `development`                                |
-| `DATABASE_URL`, `BASE_URL`            | the database, and the app's `https://` URL                                                    |
-| `LOGIN_EMAIL_DOMAINS`, `REGISTRATION` | who may log in                                                                                |
-| `SESSION_SECRET`, `ENCRYPTION_KEYS`   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one |
-| `RESEND_API_KEY`, `EMAIL_FROM`        | how emails go out                                                                             |
+| Setting                        | Is                                                             |
+| ------------------------------ | -------------------------------------------------------------- |
+| `APP_ENVIRONMENT=production`   | real emails and real users, not the stand-ins of `development` |
+| `DATABASE_URL`, `BASE_URL`     | the database, and the app's `https://` URL                     |
+| `SESSION_SECRET`               | `openssl rand -base64 32`                                      |
+| `RESEND_API_KEY`, `EMAIL_FROM` | how emails go out                                              |
 
 What the server does against attacks, and what is left to you: `docs/decisions/0013-security.md`.
 
@@ -126,8 +111,7 @@ pnpm lint && pnpm format:check && pnpm typecheck
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
 3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
-5. Creates a second app with `auth-kit` alone, for a login of its own, which passes `pnpm check` and, on a database, `pnpm test`.
-6. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
+5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 

@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.base.json",
   // `files` lets a package start empty (modules has none until a block adds one): without it, tsc fails on no inputs.
   "files": [],
-  "include": ["src", "examples", "test", "*.config.ts"]
+  "include": ["src", "test", "*.config.ts"]
 }
