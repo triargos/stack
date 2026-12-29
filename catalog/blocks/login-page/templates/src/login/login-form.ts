@@ -7,8 +7,8 @@ import { Layer, Option, Schema, String } from "effect"
 import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
-import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
+import { FieldError } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 import { Label } from "../components/ui/label.ts"
 
@@ -134,8 +134,7 @@ export const LoginFormNoDeps = Html.component({
   view: (h, { step, email, code, twoFactorCode, error }) => {
     const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin)
 
-    const alert =
-      error !== "" && Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error))
+    const alert = error !== "" && FieldError(h).children(error)
 
     if (step === "Email") {
       return h.form

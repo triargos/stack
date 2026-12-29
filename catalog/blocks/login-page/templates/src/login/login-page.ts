@@ -30,8 +30,8 @@ export const LoginPageNoDeps = Html.component({
   view: (h) => {
     const { code } = h.props
 
-    return h.section.class("mx-auto flex max-w-sm flex-col gap-6 px-4 py-12").children(
-      h.h1.class("text-2xl font-semibold").children("Log in"),
+    return h.section.class("mx-auto flex max-w-sm flex-col gap-6").children(
+      h.h1("Log in"),
       LoginForm(h, {
         props: code === undefined ? {} : { code },
         onEmit: { LoggedIn: () => LoginPageMessage.LoggedInLoginForm() },

@@ -6,8 +6,7 @@ import { Html } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
-import { Card, CardContent } from "../components/ui/card.ts"
-import { Field, FieldLabel } from "../components/ui/field.ts"
+import { Field, FieldError, FieldLabel } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 
 export class ListNotes extends UiHttpApi.QueryService<ListNotes>()("notes/ListNotes", {
@@ -56,44 +55,35 @@ export const NotesPageNoDeps = Html.component({
   },
   head: () => [Head.title("Notes")],
   view: (h, { text, error }) =>
-    h.section.class("mx-auto flex max-w-lg flex-col gap-6 px-4 py-12").children(
-      h.h1.class("text-2xl font-semibold").children("Notes"),
-      h.form
-        .class("flex flex-col gap-4")
-        .on("submit", NotesPageMessage.SubmittedNote())
-        .children(
-          Field(h).children(
-            FieldLabel(h).attr("for", "new-note").children("New note"),
+    h.section.class("flex flex-col gap-8").children(
+      h.h1("Notes"),
+      h.form.on("submit", NotesPageMessage.SubmittedNote()).children(
+        Field(h).children(
+          FieldLabel(h).attr("for", "new-note").children("New note"),
+          h.div.class("flex gap-2").children(
             Input(h, {
               props: { value: text },
               onUpdate: ({ value }) => NotesPageMessage.UpdatedText({ text: value }),
             }).attr("id", "new-note"),
+            Button(h, { props: { type: "submit", disabled: h.isRunning(CreateNote) } }).children("Create"),
           ),
-          error !== "" && Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
-          Button(h, {
-            class: "self-start",
-            props: { type: "submit", disabled: h.isRunning(CreateNote) },
-          }).children("Create"),
+          error !== "" && FieldError(h).children(error),
         ),
+      ),
       AsyncResult.match(h.queries.notes, {
-        onInitial: () => h.p.class("text-muted-foreground").children("Loading notes…"),
+        onInitial: () => h.p.class("text-sm text-muted-foreground").children("Loading notes…"),
         onFailure: () =>
           Alert(h, { variant: "destructive" }).children(
             AlertDescription(h).children("The notes couldn't be loaded."),
           ),
         onSuccess: ({ value: notes }) =>
-          notes.length > 0 &&
-          Card(h).children(
-            CardContent(h).children(
-              h.ul
-                .class("divide-y")
+          notes.length === 0
+            ? h.p.class("text-sm text-muted-foreground").children("No notes yet.")
+            : h.ul
+                .class("divide-y rounded-lg border text-sm")
                 .children(
-                  Array.map(notes, (note) =>
-                    h.li.class("py-2 first:pt-0 last:pb-0").key(note.noteId).children(note.text),
-                  ),
+                  Array.map(notes, (note) => h.li.class("px-4 py-3").key(note.noteId).children(note.text)),
                 ),
-            ),
-          ),
       }),
     ),
 })

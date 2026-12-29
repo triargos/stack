@@ -123,36 +123,19 @@
     }
 }
 
-/*
- * Our look is written here, not in `components/ui/`: `ui:add` stops to ask about a component that was edited.
- * `:where` keeps a button's own `class`, and the corners of a button group, stronger than these rules.
- */
-@layer utilities {
-  .group\/button:where(.rounded-lg, [class*="rounded-[min("]):where(
-      :not([data-slot="button-group"][data-orientation="vertical"] *)
-    ) {
-    border-radius: calc(infinity * 1px);
+/* Our look is written here, not in `components/ui/`: `ui:add` stops to ask about a component that was edited. */
+@layer base {
+  main {
+    @apply mx-auto w-full max-w-2xl px-6 py-16;
   }
-  /* The color also fills the transparent border: without it a button looks 2px smaller than an input. */
-  .group\/button:where(.border-transparent) {
-    background-clip: border-box;
-  }
-  .group\/button:where(.px-2\.5) {
-    padding-inline: --spacing(3.5);
+  h1 {
+    @apply text-2xl font-semibold tracking-tight;
   }
 }
 
-@layer components {
-  /* The group sets its last corners with `!important`, which only an earlier layer can beat. */
-  [data-slot="button-group"]:not([data-orientation="vertical"]) > .group\/button:not(:has(~ [data-slot])) {
-    border-top-right-radius: calc(infinity * 1px) !important;
-    border-bottom-right-radius: calc(infinity * 1px) !important;
-  }
-
-  /* In a group, such as an input with a button inside, the group has the shadow. */
-  .border-input:is(input, textarea, select, [role="combobox"], [class*="group/input-group"]):not(
-      [class*="group/input-group"] *
-    ) {
-    @apply shadow-xs;
+@layer utilities {
+  /* The color also fills the transparent border: without it a button looks 2px smaller than an input. */
+  .group\/button:where(.border-transparent) {
+    background-clip: border-box;
   }
 }

@@ -14,7 +14,7 @@ Status: adopted, until our own design system is ready
 - They break our lint rules, so lint and format skip exactly those files, and the Effect diagnostics of `apps/web` come from `pnpm lint` alone.
 
 ## Our look
-Pill buttons (a vertical button group keeps its corners) and a faint shadow under form fields are the last rules of `src/style.css`. The components stay as the CLI wrote them: when it finds an edited one it asks before it overwrites, and without a terminal it ends there, with the remaining components missing.
+The last rules of `src/style.css` hold it: the frame every page shares (`main`), the page title, and filled buttons as tall as inputs. The components stay as the CLI wrote them: when it finds an edited one it asks before it overwrites, and without a terminal it ends there, with the remaining components missing.
 
 ## What it costs
 - shadcn-effect is unofficial and new: its first release was in December 2026.

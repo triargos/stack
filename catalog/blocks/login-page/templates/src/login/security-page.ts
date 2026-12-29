@@ -8,8 +8,16 @@ import { renderSVG } from "uqr"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card.ts"
+import { Field, FieldError, FieldLabel } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
-import { Label } from "../components/ui/label.ts"
 
 export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
   api: Api,
@@ -155,78 +163,102 @@ export const SecurityPageNoDeps = Html.component({
   },
   head: () => [Head.title("Security")],
   view: (h, { setupUri, code, recoveryCodes, notice, error }) =>
-    h.section.class("mx-auto flex max-w-lg flex-col gap-6 px-4 py-12").children(
-      h.h1.class("text-2xl font-semibold").children("Security"),
-      AsyncResult.match(h.queries.user, {
-        onInitial: () => null,
-        onFailure: () =>
-          Alert(h, { variant: "destructive" }).children(
-            AlertDescription(h).children("Log in to see this page."),
-          ),
-        onSuccess: ({ value: user }) => h.p(`You are logged in as ${user.email}.`),
-      }),
-      h.div.class("flex flex-wrap gap-2").children(
-        Button(h, { variant: "outline", onPress: SecurityPageMessage.ClickedLogOut() }).children("Log out"),
-        Button(h, {
-          variant: "outline",
-          onPress: SecurityPageMessage.ClickedLogOutOtherBrowsers(),
-        }).children("Log out other browsers"),
+    h.section.class("flex flex-col gap-6").children(
+      h.h1("Security"),
+      notice !== "" && Alert(h).attr("role", "status").children(AlertDescription(h).children(notice)),
+      error !== "" &&
+        setupUri === "" &&
+        Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
+      Card(h).children(
+        CardHeader(h).children(
+          CardTitle(h).children(h.h2("Account")),
+          AsyncResult.match(h.queries.user, {
+            onInitial: () => null,
+            onFailure: () => CardDescription(h).attr("role", "alert").children("Log in to see this page."),
+            onSuccess: ({ value: user }) =>
+              CardDescription(h).children(`You are logged in as ${user.email}.`),
+          }),
+        ),
+        CardContent(h, { class: "flex flex-wrap gap-2" }).children(
+          Button(h, { variant: "outline", onPress: SecurityPageMessage.ClickedLogOut() }).children("Log out"),
+          Button(h, {
+            variant: "outline",
+            onPress: SecurityPageMessage.ClickedLogOutOtherBrowsers(),
+          }).children("Log out other browsers"),
+        ),
       ),
-      h.h2.class("text-lg font-medium").children("Two-factor authentication"),
-      AsyncResult.match(h.queries.twoFactor, {
-        onInitial: () => null,
-        onFailure: () => null,
-        onSuccess: ({ value: { enabled } }) => {
-          if (enabled) {
-            return Button(h, {
-              variant: "destructive",
-              class: "self-start",
-              onPress: SecurityPageMessage.ClickedTurnOff(),
-            }).children("Turn off")
-          }
+      Card(h).children(
+        CardHeader(h).children(
+          CardTitle(h).children(h.h2("Two-factor authentication")),
+          CardDescription(h).children("A second step when you log in: a code from your authenticator app."),
+          AsyncResult.match(h.queries.twoFactor, {
+            onInitial: () => null,
+            onFailure: () => null,
+            onSuccess: ({ value: { enabled } }) => {
+              if (enabled) {
+                return CardAction(h).children(
+                  Button(h, {
+                    variant: "destructive",
+                    onPress: SecurityPageMessage.ClickedTurnOff(),
+                  }).children("Turn off"),
+                )
+              }
 
-          return setupUri === ""
-            ? Button(h, { class: "self-start", onPress: SecurityPageMessage.ClickedTurnOn() }).children(
-                "Turn on",
-              )
-            : null
-        },
-      }),
-      setupUri !== "" &&
-        h.form
-          .class("flex flex-col items-start gap-4")
-          .on("submit", SecurityPageMessage.SubmittedCode())
-          .children(
-            h.p("Scan this with your authenticator app, or enter its key by hand."),
-            h.img.attrs({
-              alt: "QR code for your authenticator app",
-              width: "200",
-              src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
-            }),
-            h.code.class("text-sm break-all").children(new URL(setupUri).searchParams.get("secret") ?? ""),
-            Label(h, { class: "w-full flex-col items-start" }).children(
-              "Code from the app",
-              Input(h, {
-                props: { value: code },
-                onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
-              }).attrs({ autocomplete: "one-time-code", inputmode: "numeric" }),
-            ),
-            Button(h, { props: { type: "submit" } }).children("Confirm"),
-          ),
-      recoveryCodes.length > 0 &&
-        h.section
-          .class("flex flex-col gap-4")
-          .attr("aria-label", "Recovery codes")
-          .children(
-            h.p("Two-factor authentication is on. Keep these codes: each logs you in once without the app."),
-            h.ul
-              .class("grid grid-cols-2 gap-2 font-mono text-sm")
+              return setupUri === ""
+                ? CardAction(h).children(
+                    Button(h, { onPress: SecurityPageMessage.ClickedTurnOn() }).children("Turn on"),
+                  )
+                : null
+            },
+          }),
+        ),
+        setupUri !== "" &&
+          CardContent(h).children(
+            h.form
+              .class("flex flex-col items-start gap-4")
+              .on("submit", SecurityPageMessage.SubmittedCode())
               .children(
-                Array.map(recoveryCodes, (recoveryCode) => h.li.key(recoveryCode).children(recoveryCode)),
+                h.p("Scan this with your authenticator app, or enter its key by hand."),
+                h.img.class("rounded-lg border").attrs({
+                  alt: "QR code for your authenticator app",
+                  width: "200",
+                  src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
+                }),
+                h.code.class("break-all").children(new URL(setupUri).searchParams.get("secret") ?? ""),
+                Field(h).children(
+                  FieldLabel(h).attr("for", "authenticator-code").children("Code from the app"),
+                  h.div.class("flex gap-2").children(
+                    Input(h, {
+                      props: { value: code },
+                      onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
+                    }).attrs({
+                      id: "authenticator-code",
+                      autocomplete: "one-time-code",
+                      inputmode: "numeric",
+                    }),
+                    Button(h, { props: { type: "submit" } }).children("Confirm"),
+                  ),
+                  error !== "" && FieldError(h).children(error),
+                ),
               ),
           ),
-      notice !== "" && h.p.attr("role", "status").children(notice),
-      error !== "" && Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
+        recoveryCodes.length > 0 &&
+          CardContent(h).children(
+            h.section
+              .class("flex flex-col gap-4")
+              .attr("aria-label", "Recovery codes")
+              .children(
+                h.p(
+                  "Two-factor authentication is on. Keep these codes: each logs you in once without the app.",
+                ),
+                h.ul
+                  .class("grid grid-cols-2 gap-2 rounded-lg bg-muted p-4 font-mono")
+                  .children(
+                    Array.map(recoveryCodes, (recoveryCode) => h.li.key(recoveryCode).children(recoveryCode)),
+                  ),
+              ),
+          ),
+      ),
     ),
 })
 
