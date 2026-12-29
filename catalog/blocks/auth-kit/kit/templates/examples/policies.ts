@@ -1,7 +1,6 @@
-import { Array, Config, DateTime, Effect, Layer, Option, Schema, SchemaTransformation, String } from "effect"
+import { Array, Config, DateTime, Effect, Layer, Schema, SchemaTransformation, String } from "effect"
 import * as AuthPolicy from "../src/auth-policy.ts"
 import { EmailAddress } from "../src/login.ts"
-import { UserService } from "./session-service.ts"
 import { AuthenticatorService, AuthenticatorLogin } from "./authenticator-login.ts"
 
 export class DomainNotAllowedError extends Schema.TaggedError<
@@ -25,24 +24,6 @@ export const AllowedDomainPolicyLayer = Layer.unwrap(
         return yield* isAllowed ? Effect.void : DomainNotAllowedError.make({})
       }),
     )
-  }),
-)
-
-export class NoAccountError extends Schema.TaggedError<NoAccountError, { readonly brand: unique symbol }>()(
-  "NoAccountError",
-  {},
-  { httpApiStatus: 403 },
-) {}
-
-export const ExistingUsersPolicy = AuthPolicy.make("ExistingUsers", { error: [NoAccountError] })
-
-export const ExistingUsersPolicyLayer = AuthPolicy.layer(
-  ExistingUsersPolicy,
-  Effect.fnUntraced(function* ({ email }) {
-    const users = yield* UserService
-    const user = yield* users.findByEmail(email)
-
-    return yield* Option.isSome(user) ? Effect.void : NoAccountError.make({})
   }),
 )
 

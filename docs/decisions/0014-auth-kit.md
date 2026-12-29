@@ -6,7 +6,7 @@ Status: adopted
 
 ## Declared, then implemented
 - Every part is declared with its schemas and errors, like an `HttpApiEndpoint`, and implemented in a layer. The browser imports the declaration only. A missing layer does not compile.
-- A flow makes its own HTTP API and client from the declarations.
+- A flow makes the endpoints for the app's `Api` from the declarations. Their client is Effect's `HttpApiClient`, as for any other endpoint.
 - A method knows only its own proof. `start` returns a **challenge**, which the server keeps encrypted; `confirm` compares and says who it is.
 - Policies run in order after each confirmation. One that refuses leaves the login open, so "log in, then prove a second factor" is an ordinary refused policy and not a state.
 - `secondFactor: true` is part of a method's type: it never logs anyone in alone, and its handlers know who is logging in.

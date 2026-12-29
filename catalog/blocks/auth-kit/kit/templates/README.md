@@ -96,7 +96,7 @@ export class AccountApi extends HttpApiGroup.make("account")
 
 ## In the browser
 
-`AuthFlow.layerHttpApiClient(LoginService)` gives `login.Email.start({ email })` and `login.Email.confirm({ code })`, with every error typed. In `effect/ui`, use the endpoints as any other: `group: "Login.Email", endpoint: "confirm"`.
+The login's endpoints are part of `Api`, so the app's `HttpApiClient` has them, with every error typed: `api["Login.Email"].confirm({ payload: { code } })`. In `effect/ui`: `group: "Login.Email", endpoint: "confirm"`.
 
 | Error               | Status | Show                                   |
 | ------------------- | ------ | -------------------------------------- |

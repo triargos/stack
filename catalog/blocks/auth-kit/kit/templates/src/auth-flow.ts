@@ -1,25 +1,19 @@
-import { Array, Context, Effect, Layer, Record, Schema, String, Struct } from "effect"
-import { HttpClient, type HttpServerRequest } from "effect/http"
+import { Array, Context, Effect, Layer, type Schema, String, Struct } from "effect"
+import type { HttpServerRequest } from "effect/http"
 import {
-  HttpApi,
+  type HttpApi,
   HttpApiBuilder,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
-  HttpApiSchema,
+  type HttpApiSchema,
 } from "effect/http-api"
 import type { Persistence, RateLimiter } from "effect/persistence"
 import { capture } from "./capture.ts"
 import { CurrentLogin, type Login } from "./login.ts"
-import { LoginExpiredError, LoginUnavailableError, TooManyTriesError } from "./login-error.ts"
+import { LoginExpiredError, TooManyTriesError } from "./login-error.ts"
 import type { AnyError, AnyMethod, AnyPayload, AnySchema, MethodLayer, Start } from "./auth-method.ts"
 import { PendingLogins, PendingLoginsLayer } from "./pending-logins.ts"
 import type { AnyPolicy, PolicyLayer } from "./auth-policy.ts"
-
-/** Comes from the layer of the flow called `Name`. */
-export interface FlowLayer<Name extends string> {
-  readonly flow: Name
-}
 
 type Request = HttpServerRequest.HttpServerRequest
 
@@ -31,26 +25,10 @@ type ConfirmError<M extends AnyMethod, P extends AnyPolicy> =
   | typeof LoginExpiredError
   | typeof TooManyTriesError
 
-type Call<Payload, Success, Error> = {} extends Payload
-  ? (payload?: Payload) => Effect.Effect<Success, Error | LoginUnavailableError>
-  : (payload: Payload) => Effect.Effect<Success, Error | LoginUnavailableError>
-
 /** Only a second factor's start needs an earlier step, which can expire. */
 type StartError<M> = M extends { readonly secondFactor: infer F; readonly start: infer S extends Start }
   ? S["error"][number] | typeof TooManyTriesError | (F extends true ? typeof LoginExpiredError : never)
   : never
-
-type StartCall<M> = M extends { readonly start: infer S extends Start }
-  ? {
-      readonly start: Call<S["payload"]["Type"], S["success"]["Type"], StartError<M>["Type"]>
-    }
-  : {}
-
-type LoginClient<M extends AnyMethod, P extends AnyPolicy> = {
-  readonly [Method in M as Method["name"]]: StartCall<Method> & {
-    readonly confirm: Call<Method["confirm"]["payload"]["Type"], void, ConfirmError<Method, P>["Type"]>
-  }
-}
 
 type Endpoint<
   Name extends string,
@@ -86,8 +64,8 @@ type MethodLayers<M extends AnyMethod> = M extends AnyMethod ? MethodLayer<M["na
 
 type PolicyLayers<P extends AnyPolicy> = P extends AnyPolicy ? PolicyLayer<P["policyName"]> : never
 
-type HandlerServices<Name extends string, M extends AnyMethod, P extends AnyPolicy> =
-  | FlowLayer<Name>
+type HandlerServices<Self, M extends AnyMethod, P extends AnyPolicy> =
+  | Self
   | MethodLayers<M>
   | PolicyLayers<P>
   | Persistence.Persistence
@@ -98,8 +76,7 @@ export interface AuthFlow<
   Name extends string,
   M extends AnyMethod,
   P extends AnyPolicy,
-> extends Context.ServiceClass<Self, Name, LoginClient<M, P>> {
-  readonly flowName: Name
+> extends Context.ServiceClass<Self, Name, FlowHandlers> {
   readonly methods: Array.NonEmptyReadonlyArray<M>
   readonly policies: ReadonlyArray<P>
   /** For the app's own `HttpApi`: `.add(...LoginService.groups)`. */
@@ -113,47 +90,32 @@ type LoginParts = {
 
 type WithPayload = { readonly payload: AnyPayload }
 
-type Send = (payload?: AnyPayload) => Effect.Effect<unknown, AnyError["Type"]>
-
-type Step = Start & {
-  readonly method: AnyMethod
-  readonly name: "start" | "confirm"
-  readonly path: `/login/${string}`
-}
-
-const stepsOf = (method: AnyMethod, policies: LoginParts["policies"]): Array.NonEmptyReadonlyArray<Step> => {
-  const { secondFactor, start, confirm } = method
+const groupOf = ({ name, secondFactor, start, confirm }: AnyMethod, policies: LoginParts["policies"]) => {
+  const path = `/login/${String.kebabCase(name)}` as const
   const startErrors = secondFactor ? [TooManyTriesError, LoginExpiredError] : [TooManyTriesError]
-  const path = `/login/${String.kebabCase(method.name)}` as const
 
-  const confirmStep: Step = {
-    method,
-    name: "confirm",
-    path: `${path}/confirm`,
+  const confirmErrors: ReadonlyArray<AnyError> = [
+    ...confirm.error,
+    LoginExpiredError,
+    TooManyTriesError,
+    ...Array.flatMap(policies, ({ error }) => error),
+  ]
+
+  const confirmEndpoint = HttpApiEndpoint.post("confirm", `${path}/confirm`, {
     payload: confirm.payload,
-    success: HttpApiSchema.NoContent,
-    error: [
-      ...confirm.error,
-      LoginExpiredError,
-      TooManyTriesError,
-      ...Array.flatMap(policies, ({ error }) => error),
-    ],
-  }
+    error: confirmErrors,
+  })
 
-  return start === undefined
-    ? [confirmStep]
-    : [{ method, name: "start", path, ...start, error: [...start.error, ...startErrors] }, confirmStep]
+  const endpoints =
+    start === undefined
+      ? ([confirmEndpoint] as const)
+      : ([
+          HttpApiEndpoint.post("start", path, { ...start, error: [...start.error, ...startErrors] }),
+          confirmEndpoint,
+        ] as const)
+
+  return HttpApiGroup.make(`Login.${name}`).add(...endpoints)
 }
-
-const handlersKey = (name: string) =>
-  Context.Service<FlowLayer<string>, FlowHandlers>(`@repo/auth-kit/flow/${name}`)
-
-const groupsOf = ({ methods, policies }: LoginParts) =>
-  Array.map(methods, (method) =>
-    HttpApiGroup.make(`Login.${method.name}`).add(
-      ...Array.map(stepsOf(method, policies), (step) => HttpApiEndpoint.post(step.name, step.path, step)),
-    ),
-  )
 
 // TypeScript cannot follow the names through the loops above and below, so the precise types are stated here.
 // The types and the behaviour meet in `test/`.
@@ -168,9 +130,8 @@ export function Service<Self>(): <
 export function Service() {
   return (name: string, parts: LoginParts): object =>
     Object.assign(Context.Service<never, never>()(name), {
-      flowName: name,
       ...parts,
-      groups: groupsOf(parts),
+      groups: Array.map(parts.methods, (method) => groupOf(method, parts.policies)),
     })
 }
 
@@ -182,21 +143,23 @@ export const layer = <Self, Name extends string, M extends AnyMethod, P extends 
     /** Runs once, after every policy has passed. */
     readonly onSuccess: (login: Login) => Effect.Effect<void, never, R>
   },
-): Layer.Layer<FlowLayer<Name>, never, Exclude<R, Request>> =>
+): Layer.Layer<Self, never, Exclude<R, Request>> =>
   Layer.effect(
-    handlersKey(flow.flowName),
-    Effect.map(capture<Request, R>(), (run) => ({ onSuccess: (login: Login) => run(onSuccess(login)) })),
+    flow,
+    capture<Request, R>().pipe(Effect.map((run) => ({ onSuccess: (login: Login) => run(onSuccess(login)) }))),
   )
 
-const handlersOf = (flow: LoginParts & { readonly flowName: string }, method: AnyMethod) =>
+type AnyFlow = LoginParts & Context.Key<FlowHandlers, FlowHandlers>
+
+const handlersOf = (flow: AnyFlow, method: AnyMethod) =>
   Effect.gen(function* () {
     const methodHandlers = yield* method.handlers
-    const { onSuccess } = yield* handlersKey(flow.flowName)
+    const { onSuccess } = yield* flow
     const pendingLogins = yield* PendingLogins
     const policies = yield* Effect.all(flow.policies, { concurrency: 1 })
     const methodNames = Array.map(flow.methods, ({ name }) => name)
 
-    const confirm = Effect.fnUntraced(function* (payload: AnyPayload) {
+    const confirm = Effect.fnUntraced(function* ({ payload }: WithPayload) {
       const login = yield* methodHandlers.confirm(payload)
 
       const isOfFlow = Array.every(login.confirmations, ({ method: by }) => Array.contains(methodNames, by))
@@ -210,7 +173,7 @@ const handlersOf = (flow: LoginParts & { readonly flowName: string }, method: An
       yield* onSuccess(login)
     })
 
-    return { start: (payload: AnyPayload) => methodHandlers.start(payload), confirm }
+    return { start: ({ payload }: WithPayload) => methodHandlers.start(payload), confirm }
   })
 
 export function layerHttpApi<
@@ -225,60 +188,20 @@ export function layerHttpApi<
   api: HttpApi.HttpApi<ApiId, Groups> & {
     readonly groups: { readonly [Id in Group<M, P>["identifier"]]: HttpApiGroup.Constraint }
   },
-): Layer.Layer<HttpApiGroup.ToService<ApiId, Group<M, P>>, never, HandlerServices<Name, M, P>>
+): Layer.Layer<HttpApiGroup.ToService<ApiId, Group<M, P>>, never, HandlerServices<Self, M, P>>
 export function layerHttpApi(
-  flow: LoginParts & { readonly flowName: string },
-  api: HttpApi.HttpApi<string, ReturnType<typeof groupsOf>[number]>,
+  flow: AnyFlow,
+  api: HttpApi.HttpApi<string, ReturnType<typeof groupOf>>,
 ): object {
   return Layer.mergeAll(
     ...Array.map(flow.methods, (method) =>
       HttpApiBuilder.group(api, `Login.${method.name}`, (group) =>
         Effect.map(handlersOf(flow, method), (handlers) =>
           group.handleAll(
-            Struct.pick(
-              {
-                start: ({ payload }: WithPayload) => handlers.start(payload),
-                confirm: ({ payload }: WithPayload) => handlers.confirm(payload),
-              },
-              Array.map(stepsOf(method, flow.policies), (step) => step.name),
-            ),
+            Struct.pick(handlers, method.start === undefined ? ["confirm"] : ["start", "confirm"]),
           ),
         ),
       ),
     ),
   ).pipe(Layer.provide(PendingLoginsLayer))
-}
-
-export function layerHttpApiClient<Self, Name extends string, M extends AnyMethod, P extends AnyPolicy>(
-  flow: AuthFlow<Self, Name, M, P>,
-): Layer.Layer<Self, never, HttpClient.HttpClient>
-export function layerHttpApiClient(flow: LoginParts & { readonly key: string }): object {
-  return Layer.effect(
-    Context.Service<never, Record.ReadonlyRecord<string, Record.ReadonlyRecord<string, Send>>>(flow.key),
-    Effect.gen(function* () {
-      const httpClient = yield* HttpClient.HttpClient
-      const httpApi = HttpApi.make("login").add(...groupsOf(flow))
-
-      const callOf = (step: Step): Send => {
-        const isDeclared = Schema.is(Schema.Union(step.error))
-
-        return (payload = {}) =>
-          HttpApiClient.endpoint(httpApi, {
-            group: `Login.${step.method.name}`,
-            endpoint: step.name,
-            httpClient,
-          }).pipe(
-            Effect.flatMap((call) => call({ payload })),
-            Effect.mapError((error) =>
-              isDeclared(error) ? error : LoginUnavailableError.make({ cause: error }),
-            ),
-          )
-      }
-
-      return Record.fromIterableWith(flow.methods, (method) => [
-        method.name,
-        Record.fromIterableWith(stepsOf(method, flow.policies), (step) => [step.name, callOf(step)]),
-      ])
-    }),
-  )
 }

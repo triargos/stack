@@ -1,7 +1,8 @@
 import { Array, Context, DateTime, Duration, Effect, Exit, Layer, Option, Result, Schema } from "effect"
 import { Aead, Digest, Kdf, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
-import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpServerRequest } from "effect/http"
+import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
 import { IpNetwork, NetAddress } from "effect/net"
 import { Persistable, Persistence, RateLimiter } from "effect/persistence"
 import { LOGIN_STARTS } from "./limits.ts"
@@ -12,9 +13,7 @@ type Tries = { readonly limit: number; readonly window: Duration.Input }
 
 const LOGIN_DURATION = Duration.minutes(15)
 
-const COOKIE_NAME = "__Host-login"
-
-const cookieOptions = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const
+const LoginCookie = HttpApiSecurity.apiKey({ in: "cookie", key: "__Host-login" })
 
 const encryption = Aead.aes256Gcm
 
@@ -32,15 +31,15 @@ const PendingLoginJson = PendingLogin.pipe(Schema.toCodecJson, Schema.fromJsonSt
 
 class EncryptedLogin extends Persistable.Class<{ payload: { readonly storageKey: string } }>()(
   "EncryptedLogin",
-  { primaryKey: ({ storageKey }) => storageKey, success: Schema.Uint8Array },
+  {
+    primaryKey: ({ storageKey }) => storageKey,
+    success: Schema.Struct({ nonce: Schema.Uint8Array, ciphertext: Schema.Uint8Array }),
+  },
 ) {}
 
 const isSameIdentity = Schema.toEquivalence(LoginIdentity)
 
 const IdentityJson = LoginIdentity.pipe(Schema.toCodecJson, Schema.fromJsonString)
-
-const loginOf = (identity: LoginIdentity, confirmations: Login["confirmations"]) =>
-  Login.make({ ...identity, confirmations })
 
 /** Ends the login as a whole: without its first confirmation, a second factor would be left alone. */
 const isRecent = ({ confirmations }: Login, now: DateTime.Utc) => {
@@ -56,25 +55,18 @@ const networkOf = (address: string) =>
     Result.match({ onSuccess: IpNetwork.format, onFailure: () => address }),
   )
 
-const setLoginCookie = (id: string) =>
-  HttpEffect.appendPreResponseHandler((_, response) =>
-    HttpServerResponse.setCookie(response, COOKIE_NAME, id, {
-      ...cookieOptions,
-      maxAge: LOGIN_DURATION,
-    }).pipe(Effect.orDie),
-  )
+const setLoginCookie = (id: string, maxAge: Duration.Input = LOGIN_DURATION) =>
+  HttpApiBuilder.securitySetCookie(LoginCookie, id, { sameSite: "lax", path: "/", maxAge })
 
 const loginExpired = () => LoginExpiredError.make({})
 
-const isRateLimiterError = Schema.is(RateLimiter.RateLimiterError)
-
-const isRateLimitExceeded = Schema.is(RateLimiter.RateLimitExceeded)
-
 export const tooManyTries = <A, E, R>(effect: Effect.Effect<A, E | RateLimiter.RateLimiterError, R>) =>
-  Effect.catchIf(effect, isRateLimiterError, (error) =>
-    isRateLimitExceeded(error.reason)
-      ? Effect.fail(TooManyTriesError.make({ retryAfter: error.reason.retryAfter }))
-      : Effect.die(error),
+  Effect.catchReason(
+    effect,
+    "RateLimiterError",
+    "RateLimitExceeded",
+    ({ retryAfter }) => Effect.fail(TooManyTriesError.make({ retryAfter })),
+    Effect.die,
   )
 
 /** A deploy may have changed the schema. Its own error would show the value, and so the code. */
@@ -123,28 +115,22 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
         const nonce = yield* secureRandom.randomBytes(encryption.nonceLength)
         const ciphertext = yield* aead.encrypt(encryptionKey, new TextEncoder().encode(text), { nonce })
 
-        yield* store.set(entry, Exit.succeed(Uint8Array.from([...nonce, ...ciphertext])))
+        yield* store.set(entry, Exit.succeed({ nonce, ciphertext }))
       }, Effect.orDie)
 
       const remove = ({ entry }: Keys) => Effect.orDie(store.remove(entry))
 
       const find = Effect.gen(function* () {
         const { cookies } = yield* HttpServerRequest.HttpServerRequest
-        const keys = yield* keysOf(cookies[COOKIE_NAME] ?? "")
+        const keys = yield* keysOf(cookies[LoginCookie.key] ?? "")
         const stored = yield* Effect.orDie(store.get(keys.entry))
 
         if (stored === undefined) {
           return yield* LoginExpiredError.make({})
         }
 
-        const bytes = yield* stored
-
-        const text = yield* Effect.orDie(
-          aead.decrypt(keys.encryptionKey, bytes.slice(encryption.nonceLength), {
-            nonce: bytes.slice(0, encryption.nonceLength),
-          }),
-        )
-
+        const { nonce, ciphertext } = yield* stored
+        const text = yield* Effect.orDie(aead.decrypt(keys.encryptionKey, ciphertext, { nonce }))
         const pending = yield* decodeSaved(PendingLoginJson, new TextDecoder().decode(text))
         const now = yield* DateTime.now
 
@@ -242,7 +228,7 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
           })
 
           const at = yield* DateTime.now
-          const login = loginOf(identity, [...kept, { method, at, details }])
+          const login = Login.make({ ...identity, confirmations: [...kept, { method, at, details }] })
 
           yield* save(keys, { challenge: Option.none(), login: Option.some(login) })
           yield* setLoginCookie(keys.id)
@@ -253,10 +239,7 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
         complete: Effect.fn("PendingLogins.complete")(function* () {
           const { keys } = yield* find
           yield* remove(keys)
-
-          yield* HttpEffect.appendPreResponseHandler((_, response) =>
-            HttpServerResponse.expireCookie(response, COOKIE_NAME, cookieOptions).pipe(Effect.orDie),
-          )
+          yield* setLoginCookie("", 0)
         }),
       }
     }),

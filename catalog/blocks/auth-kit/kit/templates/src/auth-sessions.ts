@@ -35,22 +35,14 @@ type Sessions<User> = {
   readonly endOthers: SessionEffect<void>
 }
 
-export interface RequireLogin<Name extends string, CurrentUser> {
-  readonly requireLogin: Name
-  readonly "~effect/http-api/HttpApiMiddleware": {
-    readonly provides: CurrentUser | CurrentLogin
-    readonly requires: never
-    readonly error: typeof NotLoggedInError
-    readonly clientError: never
-    readonly requiredForClient: false
-  }
-}
+const requireLogin = <Name extends string, CurrentUser>(name: Name) => {
+  class RequireLogin extends HttpApiMiddleware.Service<
+    RequireLogin,
+    { provides: CurrentUser | CurrentLogin }
+  >()(`${name}.RequireLogin`, { error: NotLoggedInError }) {}
 
-const requireLogin = <Name extends string, CurrentUser>(name: Name) =>
-  HttpApiMiddleware.Service<RequireLogin<Name, CurrentUser>, { provides: CurrentUser | CurrentLogin }>()(
-    `${name}.RequireLogin`,
-    { error: NotLoggedInError },
-  )
+  return RequireLogin
+}
 
 export interface AuthSessions<Self, Name extends string, CurrentUser, User> extends Context.ServiceClass<
   Self,

@@ -15,7 +15,7 @@ describe("a session", () => {
       yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
       yield* failsWith(account.me(), NotLoggedInError.make({}))
 
-      yield* login.Authenticator.confirm({ code: authenticatorCode })
+      yield* login.Authenticator.confirm({ payload: { code: authenticatorCode } })
 
       const me = yield* account.me()
       assert.deepStrictEqual(me, {
@@ -65,8 +65,9 @@ describe("a session", () => {
       yield* Effect.forEach([laptop, phone, tablet], ({ login }) => confirmEmail(login, bob), {
         concurrency: 1,
       })
+
       yield* failsWith(confirmEmail(stranger.login, anna), TwoFactorRequiredError.make({}))
-      yield* stranger.login.Authenticator.confirm({ code: authenticatorCode })
+      yield* stranger.login.Authenticator.confirm({ payload: { code: authenticatorCode } })
 
       yield* tablet.account.logOut()
       yield* failsWith(tablet.account.me(), NotLoggedInError.make({}))
