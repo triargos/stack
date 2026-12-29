@@ -117,7 +117,8 @@ export interface AuthFlow<
   readonly flowName: Name
   readonly methods: Array.NonEmptyReadonlyArray<M>
   readonly policies: ReadonlyArray<P>
-  readonly httpApi: HttpApi.HttpApi<"login", Group<M, P>>
+  /** For the app's own `HttpApi`: `.add(...LoginService.groups)`. */
+  readonly groups: Array.NonEmptyReadonlyArray<Group<M, P>>
   readonly rpcs: RpcGroup.RpcGroup<Rpcs<M, P>>
 }
 
@@ -199,7 +200,7 @@ export function Service() {
     Object.assign(Context.Service<never, never>()(name), {
       flowName: name,
       ...parts,
-      httpApi: httpApiOf(parts),
+      groups: groupsOf(parts),
       rpcs: rpcsOf(parts),
     })
 }

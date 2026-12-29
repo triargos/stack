@@ -1,8 +1,10 @@
 # 0014 AuthKit
-Status: adopted, beside the `login` block (0012)
+Status: adopted. The `login` block (0012) is built on it.
 
 ## What it is
 `server/:auth-kit` gives an app the parts of a login, as code it owns: `AuthMethod`, `AuthPolicy`, `AuthFlow` and `AuthSessions` in `packages/auth-kit`. It is a starting point, not a library. Its README says how to use it.
+
+The block also has what every login needs, whatever its methods: `SessionService`, which is the app's identity, `UserService`, and the policies `AllowedDomain`, `Registration` and `RecentLogin`.
 
 ## Declared, then implemented
 - Every part is declared with its schemas and errors, like an `HttpApiEndpoint`, and implemented in a layer. The browser imports the declaration only. A missing layer does not compile.
@@ -29,8 +31,7 @@ Expiry, one session per confirmed login, counting a try before the code is looke
 
 ## What it costs
 - Right codes count too: 20 second factors per person a day.
-- It has no part yet for what a logged-in person sets up, such as an authenticator app, a passkey or recovery codes. Until then the `login` block stays.
-- Both blocks have a `user` and a `session` table, so an app has one of them.
+- What a logged-in person sets up, such as an authenticator app or a passkey, is not its business: that is ordinary application code, as in the `two-factor` block.
 
 ## How it is checked
 `packages/auth-kit/test` over HTTP and RPC in memory; `packages/db/test/postgres-rate-limiter-store.test.ts`, whose window tests also run on Effect's own store; `packages/modules/test/auth-storage.test.ts` on PostgreSQL and Better Auth, with parallel confirms and guesses; `pnpm verify` in an app of its own.

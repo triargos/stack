@@ -25,20 +25,26 @@ import {
 import { HttpApiClient } from "effect/http-api"
 import { Persistence, RateLimiter } from "effect/persistence"
 import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc"
-import { Api, AppLogin, AuthLayer, RoutesLayer } from "../examples/app-login.ts"
-import { AppSessions, AppSessionsLayer, type User, Users } from "../examples/app-sessions.ts"
+import { Api, LoginService, AuthLayer, RoutesLayer } from "../examples/login-service.ts"
+import { SessionService, SessionServiceLayer, type User, UserService } from "../examples/session-service.ts"
 import { EmailLogin } from "../examples/email-login.ts"
-import { AuthenticatorCode, Authenticators } from "../examples/authenticator-login.ts"
+import { AuthenticatorCode, AuthenticatorService } from "../examples/authenticator-login.ts"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import { LoginEmails } from "../examples/email-login.ts"
+import { EmailService } from "../examples/email-login.ts"
 import { LoginCode } from "../examples/login-code.ts"
 import * as AuthFlow from "../src/AuthFlow.ts"
 import { HashedRateLimiterStoreLayer } from "../src/hashed-rate-limiter-store.ts"
 import { SessionStore } from "../src/AuthSessions.ts"
-import { Linear } from "../examples/linear-login.ts"
+import { LinearService } from "../examples/linear-login.ts"
 import { EmailAddress } from "../src/login.ts"
 import { MemorySessionStoreLayer } from "./memory-session-store.ts"
-import { LoginTexts, SmsLogin, SmsLoginLayer, SmsPolicy, SmsPolicyLayer } from "../examples/sms-login.ts"
+import {
+  TextMessageService,
+  SmsLogin,
+  SmsLoginLayer,
+  SmsPolicy,
+  SmsPolicyLayer,
+} from "../examples/sms-login.ts"
 
 const baseUrl = "https://app.test"
 
@@ -68,8 +74,8 @@ export class World extends Context.Service<World>()("@repo/auth-kit/test/app/Wor
   }),
 }) {}
 
-const LoginEmailsLayer = Layer.effect(
-  LoginEmails,
+const EmailServiceLayer = Layer.effect(
+  EmailService,
   Effect.gen(function* () {
     const { codes } = yield* World
 
@@ -79,8 +85,8 @@ const LoginEmailsLayer = Layer.effect(
   }),
 )
 
-const LoginTextsLayer = Layer.effect(
-  LoginTexts,
+const TextMessageServiceLayer = Layer.effect(
+  TextMessageService,
   Effect.gen(function* () {
     const { codes } = yield* World
 
@@ -90,8 +96,8 @@ const LoginTextsLayer = Layer.effect(
   }),
 )
 
-const LinearLayer = Layer.effect(
-  Linear,
+const LinearServiceLayer = Layer.effect(
+  LinearService,
   Effect.gen(function* () {
     const { linearCalls } = yield* World
 
@@ -115,13 +121,13 @@ const LinearLayer = Layer.effect(
   }),
 )
 
-const AuthenticatorsLayer = Layer.succeed(Authenticators, {
+const AuthenticatorServiceLayer = Layer.succeed(AuthenticatorService, {
   isEnabled: (email) => Effect.succeed(email === anna),
   acceptsCode: (_, code) => Effect.succeed(code === authenticatorCode),
 })
 
-const UsersLayer = Layer.effect(
-  Users,
+const UserServiceLayer = Layer.effect(
+  UserService,
   Effect.gen(function* () {
     const { users } = yield* World
     const find = (isWanted: (user: User) => boolean) => Effect.map(Ref.get(users), Array.findFirst(isWanted))
@@ -220,33 +226,33 @@ const CountedSessionStoreLayer = Layer.effect(
   }),
 ).pipe(Layer.provide(MemorySessionStoreLayer))
 
-export class AdminLogin extends AuthFlow.Service<AdminLogin>()("AdminLogin", {
+export class AdminLoginService extends AuthFlow.Service<AdminLoginService>()("AdminLoginService", {
   methods: [EmailLogin, SmsLogin],
   policies: [SmsPolicy],
 }) {}
 
-const AdminLoginLayer = AuthFlow.layer(AdminLogin, {
+const AdminLoginServiceLayer = AuthFlow.layer(AdminLoginService, {
   onSuccess: Effect.fnUntraced(function* (login) {
-    const users = yield* Users
-    const sessions = yield* AppSessions
+    const users = yield* UserService
+    const sessions = yield* SessionService
     const user = yield* users.findOrCreate(login.email)
     yield* sessions.create({ userId: user.id, login })
   }),
-}).pipe(Layer.provide(AppSessionsLayer))
+}).pipe(Layer.provide(SessionServiceLayer))
 
 const Routes = Layer.mergeAll(
   RoutesLayer,
-  RpcServer.layerHttp({ group: AdminLogin.rpcs, path: "/admin-rpc", protocol: "http" }).pipe(
-    Layer.provide(AuthFlow.layerRpc(AdminLogin)),
-    Layer.provide([AuthLayer, AdminLoginLayer, SmsLoginLayer, SmsPolicyLayer]),
-    Layer.provide(LoginTextsLayer),
+  RpcServer.layerHttp({ group: AdminLoginService.rpcs, path: "/admin-rpc", protocol: "http" }).pipe(
+    Layer.provide(AuthFlow.layerRpc(AdminLoginService)),
+    Layer.provide([AuthLayer, AdminLoginServiceLayer, SmsLoginLayer, SmsPolicyLayer]),
+    Layer.provide(TextMessageServiceLayer),
   ),
-  RpcServer.layerHttp({ group: AppLogin.rpcs, path: "/rpc", protocol: "http" }).pipe(
-    Layer.provide(AuthFlow.layerRpc(AppLogin)),
+  RpcServer.layerHttp({ group: LoginService.rpcs, path: "/rpc", protocol: "http" }).pipe(
+    Layer.provide(AuthFlow.layerRpc(LoginService)),
     Layer.provide(AuthLayer),
   ),
 ).pipe(
-  Layer.provide([LoginEmailsLayer, LinearLayer, AuthenticatorsLayer, UsersLayer]),
+  Layer.provide([EmailServiceLayer, LinearServiceLayer, AuthenticatorServiceLayer, UserServiceLayer]),
   Layer.provide([CountedSessionStoreLayer, PersistenceLayer, RateLimiterLayer]),
   Layer.provide([SecureRandom.layerWebCrypto, RpcSerialization.layerJson]),
 )
@@ -276,7 +282,7 @@ const AppLayer = Layer.mergeAll(AppFetchLayer, FetchHttpClient.layer).pipe(
   Layer.provideMerge(Layer.effect(World, World.make)),
 )
 
-const HttpApiLogin = AuthFlow.layerHttpApiClient(AppLogin).pipe(
+const HttpApiLogin = AuthFlow.layerHttpApiClient(LoginService).pipe(
   Layer.provide(
     Layer.effect(
       HttpClient.HttpClient,
@@ -285,12 +291,12 @@ const HttpApiLogin = AuthFlow.layerHttpApiClient(AppLogin).pipe(
   ),
 )
 
-const RpcLogin = AuthFlow.layerRpcClient(AppLogin).pipe(
+const RpcLogin = AuthFlow.layerRpcClient(LoginService).pipe(
   Layer.provide(RpcClient.layerProtocolHttp({ url: `${baseUrl}/rpc` })),
   Layer.provide(RpcSerialization.layerJson),
 )
 
-const AdminRpcLogin = AuthFlow.layerRpcClient(AdminLogin).pipe(
+const AdminRpcLogin = AuthFlow.layerRpcClient(AdminLoginService).pipe(
   Layer.provide(RpcClient.layerProtocolHttp({ url: `${baseUrl}/admin-rpc` })),
   Layer.provide(RpcSerialization.layerJson),
 )
@@ -315,8 +321,8 @@ export const openBrowser = Effect.fnUntraced(function* (transport: "HttpApi" | "
   const { account } = yield* HttpApiClient.makeWith(Api, { httpClient: client, baseUrl })
 
   return {
-    login: Context.get(context, AppLogin),
-    admin: Context.get(adminContext, AdminLogin),
+    login: Context.get(context, LoginService),
+    admin: Context.get(adminContext, AdminLoginService),
     account,
     client,
     cookies,
@@ -331,7 +337,10 @@ export const lastCode = Effect.gen(function* () {
   return yield* Effect.fromOption(Array.last(sent))
 })
 
-export const confirmEmail = Effect.fnUntraced(function* (login: AppLogin["Service"], email: EmailAddress) {
+export const confirmEmail = Effect.fnUntraced(function* (
+  login: LoginService["Service"],
+  email: EmailAddress,
+) {
   yield* login.Email.start({ email })
   const code = yield* lastCode
   yield* login.Email.confirm({ code })

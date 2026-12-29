@@ -9,7 +9,7 @@ Parts to build this app's login from. It is a starting point: change the code as
 | `AuthFlow`     | the app's login: methods and policies | `.Service`                    | `.layer`                       |
 | `AuthSessions` | who is logged in now                  | `.Service`                    | `.layer`                       |
 
-`examples/` has each of them, compiled and tested: email code, Linear, authenticator app, text message, policies, sessions, and how they connect (`app-login.ts`). Copy from there.
+`examples/` has each of them, compiled and tested: email code, Linear, authenticator app, text message, policies, sessions, and how they connect (`login-service.ts`). Copy from there.
 
 ```text
 start    -> your start       sends the code, returns the challenge
@@ -22,32 +22,48 @@ confirm  -> AuthKit          finds the challenge, counts the try
          -> your onSuccess   once: creates the user and the session
 ```
 
+## What the app has already
+
+| In               |                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `@repo/contract` | `identity`: `CurrentUser` and `SessionService`. `login-policies`: the three policies below.          |
+| `@repo/modules`  | `user-service`: `UserService`. `session-service-layer`. `login-policy-layers`.                       |
+| `auth-storage`   | `AuthStorageLayer`: sessions on Better Auth; started logins and counted tries on Postgres, or Redis. |
+
+| Policy                | Lets in                                                    |
+| --------------------- | ---------------------------------------------------------- |
+| `AllowedDomainPolicy` | the email domains in `LOGIN_EMAIL_DOMAINS`                 |
+| `RegistrationPolicy`  | users, and with `REGISTRATION=open` everyone else          |
+| `RecentLoginPolicy`   | who logged in within ten minutes, for a sensitive endpoint |
+
+The `two-factor` block adds `TwoFactorLogin` and `TwoFactorPolicy`. The `login` block is a login made of all this: read it first if you have it.
+
 ## Build a login
 
-1. Declare the methods, policies, sessions and flow in `packages/contract/src/login/`, and export the files in its `package.json`.
-2. Add the flow to `Api`: `HttpApi.make("api").add(…).addHttpApi(AppLogin.httpApi).prefix("/api")`. `prefix` stays last.
-3. Write their layers in `packages/modules/src/login/`.
-4. Connect them in the server. Put this in a `routes.ts` beside `main.ts`, so that a test can import it without starting the server:
+1. Declare it in `packages/contract/src/login/login-service.ts`, and export the file in `package.json`:
 
 ```ts
-const LoginLayer = Layer.mergeAll(AppLoginLayer, EmailLoginLayer, AllowedDomainsPolicyLayer).pipe(
-  Layer.provideMerge(AppSessionsLayer),
-  Layer.provide([AuthStorageLayer, DrizzleUsersLayer]),
-)
-
-const Controllers = Layer.mergeAll(HealthControllerLayer, AuthFlow.layerHttpApi(AppLogin, Api)).pipe(
-  Layer.provide(LoginLayer),
-)
+export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
+  methods: [LinearLogin],
+  policies: [AllowedDomainPolicy, RegistrationPolicy],
+}) {}
 ```
 
-A layer that is missing is a type error with its name, such as `PolicyLayer<"TwoFactor">`.
+2. Add its endpoints to `Api`: `.add(…, ...LoginService.groups)`. `prefix` stays last.
+3. Say in `packages/modules/src/login/` what a login leads to:
 
-| From `@repo/modules`     |                                                                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `auth-storage`           | `AuthStorageLayer`: sessions on Better Auth; started logins and counted tries on Postgres. Redis is a swap there. |
-| `users`, `drizzle-users` | `Users`, on the `user` table. Add your own columns to it.                                                         |
+```ts
+export const LoginServiceLayer = AuthFlow.layer(LoginService, {
+  onSuccess: Effect.fnUntraced(function* (login) {
+    const { id: userId } = yield* UserService.use((users) => users.findOrCreate(login.email))
+    yield* SessionService.use((sessions) => sessions.create({ userId, login }))
+  }),
+})
+```
 
-The server needs `BASE_URL`, `SESSION_SECRET` and `DATABASE_URL`; `pnpm dev` sets them. The first one that starts also needs the right to create tables: Effect checks for `effect_persistence`, although a migration has made it.
+4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, and `AuthStorageLayer`. One that is missing is a type error with its name, such as `PolicyLayer<"Registration">`.
+
+The server needs `BASE_URL`, `DATABASE_URL`, `SESSION_SECRET`, `LOGIN_EMAIL_DOMAINS` and `REGISTRATION`; `pnpm dev` sets them. The first server that starts also needs the right to create tables: Effect checks for `effect_persistence`, although a migration has made it.
 
 ## A method
 
@@ -61,11 +77,27 @@ export const EmailLogin = AuthMethod.make("Email", {
 - **The challenge** is what the server remembers between the two steps: the right code, or an OAuth `state` and PKCE verifier. The browser only has a cookie that points to it. So `confirm` works only in the browser that called `start`, for a link in an email too.
 - `confirm` returns `{ email }`. Return only an address that the method or the provider has verified: whoever has it is that user.
 - What else it found out goes in a `confirmation` schema. A policy reads it with `login.get(EmailLogin)`.
-- **Policies run at `confirm`, not at `start`.** So a stranger can make the app send an email to any address, within the limits. If only some addresses may get one, check that in your `start`.
+- **Policies run at `confirm`, not at `start`.** So a stranger can make the app send an email to any address, within the limits. If only some addresses may get one, call `UserService.requireAllowedDomain` in your `start`.
 - **A method that sends something needs its own limit**, per address, with `RateLimiter.makeWithRateLimiter`. A stranger can use that limit up.
 - **A second factor** has `secondFactor: true`. Its handlers read `CurrentLogin` and return nothing: it never logs anyone in alone. It needs a policy that asks for it (`TwoFactorPolicy`), and the page goes on with it when it gets that policy's error. Its `start` is optional: `sms-login.ts` has one, `authenticator-login.ts` has none.
 - `EmailAddress` trims and lowercases what it decodes, so a policy can compare it.
 - What a layer reads from `Config` it reads in `Layer.unwrap`, so that a missing setting stops the server when it starts.
+
+## A policy
+
+```ts
+export const TwoFactorPolicyLayer = AuthPolicy.layer(
+  TwoFactorPolicy,
+  Effect.fnUntraced(function* (login) {
+    const twoFactor = yield* TwoFactorService
+    const isMissing = !login.has(TwoFactorLogin) && (yield* twoFactor.isEnabled(login.email))
+
+    return yield* isMissing ? TwoFactorRequiredError.make({}) : Effect.void
+  }),
+)
+```
+
+It gets the login so far. When it refuses, its error goes to the browser and the login stays open for another method.
 
 ## Protect an endpoint
 
@@ -75,45 +107,22 @@ export class AccountApi extends HttpApiGroup.make("account")
     HttpApiEndpoint.get("me", "/me", { success: Me }),
     HttpApiEndpoint.post("deleteAccount", "/me/delete").middleware(RecentLoginPolicy.Require),
   )
-  .middleware(AppSessions.RequireLogin) {}
+  .middleware(IdentityMiddleware) {}
 ```
 
-`RequireLogin` gives the handler `CurrentUser`, which is your type, and `CurrentLogin`. `Require` checks any policy against the login of the session.
-
-Other blocks, such as `example`, use `IdentityMiddleware` from `@repo/contract/identity`, which has a `CurrentUser` of its own. Until `apps/server/src/identity.ts` looks like this, they know nothing of your login:
-
-```ts
-const unauthenticated = () => UnauthenticatedHttpError.make({})
-
-export const Identity = Layer.effect(
-  IdentityMiddleware,
-  Effect.gen(function* () {
-    const sessions = yield* AppSessions
-
-    const currentUser = Effect.gen(function* () {
-      const session = yield* sessions.current
-      const { user, login } = yield* Effect.fromOption(session, unauthenticated)
-      const { at } = yield* Effect.fromOption(Array.last(login.confirmations), unauthenticated)
-
-      return CurrentUser.of({ userId: user.id, email: user.email, name: user.name, loggedInAt: at })
-    })
-
-    return IdentityMiddleware.of((endpoint) =>
-      Effect.provideServiceEffect(endpoint, CurrentUser, currentUser),
-    )
-  }),
-)
-```
+`IdentityMiddleware` is `SessionService.RequireLogin`. It gives the handler `CurrentUser`, which is your type, and `CurrentLogin`. `Require` checks any policy against the login of the session.
 
 ## In the browser
 
-`AuthFlow.layerHttpApiClient(AppLogin)` gives `login.Email.start({ email })` and `login.Email.confirm({ code })`, with every error typed. In `effect/ui`, use the endpoints as any other: `group: "Login.Email", endpoint: "confirm"`. For RPC there are `layerRpc` and `layerRpcClient`.
+`AuthFlow.layerHttpApiClient(LoginService)` gives `login.Email.start({ email })` and `login.Email.confirm({ code })`, with every error typed. In `effect/ui`, use the endpoints as any other: `group: "Login.Email", endpoint: "confirm"`. For RPC there are `layerRpc` and `layerRpcClient`.
 
 | Error               | Status | Show                                   |
 | ------------------- | ------ | -------------------------------------- |
 | `NotLoggedInError`  | 401    | the login, then send the request again |
 | `LoginExpiredError` | 410    | start again                            |
 | `TooManyTriesError` | 429    | `retryAfter`                           |
+
+Every error has a `message` that a page can show.
 
 A 401 always means "log in, then ask again". So no error within a login may be one: give yours a 403 or 422.
 
@@ -129,7 +138,7 @@ They are in `src/limits.ts`, always on: 30 starts per network and 5 confirms per
 - A network of its own for each run: the limit per network is in the database, and outlives the run.
 - `excludeTestServices: true`: the database does not follow the test clock.
 
-## What it does not do
+## What it leaves to the app
 
-- Turn on an authenticator app, register a passkey, or make recovery codes: that happens while logged in, and AuthKit has no part for it yet.
-- Refuse requests from other sites: the server's `security.ts` does.
+- Turning on an authenticator app or registering a passkey: ordinary endpoints for someone who is logged in, behind `RecentLoginPolicy.Require`. The `two-factor` block has them for an authenticator app.
+- Refusing requests from other sites: the server's `security.ts` does.

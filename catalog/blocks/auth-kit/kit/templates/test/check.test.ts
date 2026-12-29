@@ -1,7 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { ConfigProvider, DateTime, Effect, Layer, Option } from "effect"
-import { type User, Users } from "../examples/app-sessions.ts"
-import { Authenticators } from "../examples/authenticator-login.ts"
+import { type User, UserService } from "../examples/session-service.ts"
+import { AuthenticatorService } from "../examples/authenticator-login.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
 import {
   AllowedDomainsPolicyLayer,
@@ -31,11 +31,11 @@ const PoliciesLayer = Layer.mergeAll(
   ExistingUsersPolicyLayer,
 ).pipe(
   Layer.provide([
-    Layer.succeed(Authenticators, {
+    Layer.succeed(AuthenticatorService, {
       isEnabled: (email) => Effect.succeed(email === anna),
       acceptsCode: () => Effect.succeed(false),
     }),
-    Layer.succeed(Users, {
+    Layer.succeed(UserService, {
       findById: () => Effect.succeedNone,
       findByEmail: findAnna,
       findOrCreate: () => Effect.succeed(annaUser),

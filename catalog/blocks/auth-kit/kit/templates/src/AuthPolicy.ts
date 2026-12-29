@@ -2,7 +2,7 @@ import { Context, Effect, Layer } from "effect"
 import { HttpApiMiddleware } from "effect/http-api"
 import type { AnyError } from "./AuthMethod.ts"
 import { capture } from "./handler.ts"
-import { CurrentLogin } from "./login.ts"
+import { CurrentLogin, type Login } from "./login.ts"
 
 /** Comes from the layer of the policy called `Name`. */
 export interface PolicyLayer<Name extends string> {
@@ -55,7 +55,7 @@ export const make = <const Name extends string, E extends AnyError>(
 
 export const layer = <Name extends string, E extends AnyError, R>(
   policy: AuthPolicy<Name, E>,
-  check: Effect.Effect<void, NoInfer<E>["Type"], R>,
+  check: (login: Login) => Effect.Effect<void, NoInfer<E>["Type"], R>,
 ): Layer.Layer<PolicyLayer<Name> | Require<Name, E>, never, Exclude<R, CurrentLogin>> => {
   const RequireLayer = Layer.effect(
     policy.Require,
@@ -64,7 +64,9 @@ export const layer = <Name extends string, E extends AnyError, R>(
 
   const PolicyLayer = Layer.effect(
     policy,
-    capture<CurrentLogin, R>().pipe(Effect.map((run) => ({ check: run(check) }))),
+    capture<CurrentLogin, R | CurrentLogin>().pipe(
+      Effect.map((run) => ({ check: run(CurrentLogin.use(check)) })),
+    ),
   )
 
   return RequireLayer.pipe(Layer.provideMerge(PolicyLayer))

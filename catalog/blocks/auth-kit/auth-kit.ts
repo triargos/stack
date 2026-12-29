@@ -4,7 +4,7 @@ import { DbLayer, DbPackage } from "../../targets/db/db.ts"
 import { ModulesPackage } from "../../targets/modules/modules.ts"
 import { Package } from "../../targets/package/package.ts"
 import { Server } from "../../targets/server/server.ts"
-import { copyTemplate, copyTemplates } from "../../templates.ts"
+import { copyTemplates, replaceTemplate } from "../../templates.ts"
 
 const AuthKitPackage = Package.named("auth-kit")
 
@@ -48,7 +48,6 @@ const AuthKitDb = Catalog.module("auth-kit-db", {
   dependencies: [Catalog.requiresModule(DbLayer, { on: DbPackage })],
   contributions: [
     copyTemplates("blocks/auth-kit/db"),
-    copyTemplate("blocks/login/db/templates/src/user-table.ts", Catalog.targetPath("src/user-table.ts")),
     exportFile("./user-table", "./src/user-table.ts"),
     exportFile("./postgres-rate-limiter-store", "./src/postgres-rate-limiter-store.ts"),
     table("user", "./user-table.ts", "userTable"),
@@ -60,23 +59,38 @@ const AuthKitDb = Catalog.module("auth-kit-db", {
 
 const AuthKitContract = Catalog.module("auth-kit-contract", {
   title: "AuthKit: contract",
-  description: "Lets the contract declare the app's login",
+  description:
+    "SessionService as the app's identity, the session's endpoints, and the policies every login needs",
   visibility: "internal",
   on: [ContractPackage],
   supportedRuntimes: ["node"],
-  contributions: [Catalog.packageJson().workspace("@repo/auth-kit")],
+  contributions: [
+    copyTemplates("blocks/auth-kit/contract"),
+    replaceTemplate("src/identity.ts", {
+      from: "blocks/auth-kit/replacements/contract",
+      over: "targets/contract",
+    }),
+    exportFile("./login-policies", "./src/login/login-policies.ts"),
+    exportFile("./session", "./src/session/session-api.ts"),
+    Catalog.typescript(Catalog.targetPath("src/api.ts"), {
+      from: "./session/session-api.ts",
+      named: ["SessionApi"],
+    }).callArgument({ target: "Api", call: 'HttpApi.make("api").add', argument: "SessionApi" }),
+    Catalog.packageJson().workspace("@repo/auth-kit"),
+  ],
 })
 
 const AuthKitModules = Catalog.module("auth-kit-modules", {
   title: "AuthKit: modules",
-  description: "AuthStorageLayer: sessions on Better Auth, logins and limits on Postgres; and Users",
+  description: "AuthStorageLayer: sessions on Better Auth, logins and limits on Postgres; and UserService",
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
   contributions: [
     copyTemplates("blocks/auth-kit/modules"),
-    exportFile("./users", "./src/auth/application/users.ts"),
-    exportFile("./drizzle-users", "./src/auth/infrastructure/drizzle-users.ts"),
+    exportFile("./user-service", "./src/user/application/user-service.ts"),
+    exportFile("./session-service-layer", "./src/session/session-service-layer.ts"),
+    exportFile("./login-policy-layers", "./src/login/login-policy-layers.ts"),
     exportFile("./auth-storage", "./src/auth/infrastructure/auth-storage.ts"),
     Catalog.packageJson().workspace("@repo/auth-kit"),
     Catalog.packageJson().dependency("better-auth", "1.7.32"),
@@ -87,11 +101,9 @@ const AuthKitModules = Catalog.module("auth-kit-modules", {
 
 export const AuthKit = Catalog.module("auth-kit", {
   title: "AuthKit",
-  description: "Parts to build your own login from: methods, policies, a flow and sessions",
+  description: "Sessions, users, and the parts to build a login from: methods, policies and a flow",
   on: [Server],
   supportedRuntimes: ["node"],
-  // Both bring a `user` and a `session` table.
-  conflictsWith: ["login"],
   dependencies: [
     Catalog.requiresModule(AuthKitCore, { on: AuthKitPackage }),
     Catalog.requiresModule(AuthKitContract, { on: ContractPackage }),
@@ -99,7 +111,27 @@ export const AuthKit = Catalog.module("auth-kit", {
     Catalog.requiresModule(AuthKitModules, { on: ModulesPackage }),
   ],
   contributions: [
+    copyTemplates("blocks/auth-kit/server"),
+    replaceTemplate("src/identity.ts", {
+      from: "blocks/auth-kit/replacements/server",
+      over: "targets/server",
+    }),
+    Catalog.mergeLayer(Catalog.targetPath("src/main.ts"), {
+      into: "Controllers",
+      from: "./session/session-controller.ts",
+      name: "SessionControllerLayer",
+    }),
     Catalog.packageJson().workspace("@repo/auth-kit"),
+    Catalog.envExample("LOGIN_EMAIL_DOMAINS", {
+      group: "Login",
+      comment: "Whose addresses may log in, as example.com,example.org. `*` is everyone.",
+      value: "*",
+    }),
+    Catalog.envExample("REGISTRATION", {
+      group: "Login",
+      comment: "`open`: a first login makes a user. `closed`: only who is a user already can log in.",
+      value: "open",
+    }),
     Catalog.envExample("SESSION_SECRET", {
       group: "Login",
       comment: "Signs the session cookies: openssl rand -base64 32",

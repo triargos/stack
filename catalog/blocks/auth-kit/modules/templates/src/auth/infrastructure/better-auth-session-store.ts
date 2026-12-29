@@ -2,7 +2,7 @@ import { SessionStore } from "@repo/auth-kit/AuthSessions"
 import { DbLayer } from "@repo/db/db"
 import { betterAuth, type BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
-import { setSessionCookie } from "better-auth/cookies"
+import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Config, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -12,9 +12,9 @@ const Session = Schema.Struct({ userId: Schema.String, login: Schema.Json })
 
 const FoundSession = Schema.OptionFromNullOr(Schema.Struct({ session: Session }))
 
-/** `SERVER_ONLY`: no URL reaches it. */
-const createSessionPlugin = {
-  id: "create-session",
+/** `SERVER_ONLY`: no URL reaches these. */
+const sessionPlugin = {
+  id: "session",
   endpoints: {
     createSession: createAuthEndpoint(
       { method: "POST", metadata: { SERVER_ONLY: true }, body: Schema.toStandardSchemaV1(Session) },
@@ -30,6 +30,23 @@ const createSessionPlugin = {
 
         const session = await internalAdapter.createSession(userId, false, { login })
         await setSessionCookie(endpoint, { session, user })
+
+        return endpoint.json(null)
+      },
+    ),
+    // Better Auth's `signOut` answers that it worked even when the session could not be deleted.
+    deleteSession: createAuthEndpoint(
+      { method: "POST", metadata: { SERVER_ONLY: true }, requireHeaders: true },
+      // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's endpoints are async functions.
+      async (endpoint) => {
+        const { authCookies, internalAdapter, secret } = endpoint.context
+        const token = await endpoint.getSignedCookie(authCookies.sessionToken.name, secret)
+
+        if (token !== null && token !== false) {
+          await internalAdapter.deleteSession(token)
+        }
+
+        deleteSessionCookie(endpoint)
 
         return endpoint.json(null)
       },
@@ -61,7 +78,7 @@ const make = Effect.gen(function* () {
       defaultCookieAttributes: { secure: true },
       ipAddress: { disableIpTracking: true },
     },
-    plugins: [createSessionPlugin],
+    plugins: [sessionPlugin],
   })
 
   const { use } = EffectSqlAdapter.bind(auth)
@@ -99,7 +116,7 @@ const make = Effect.gen(function* () {
       Effect.orDie,
       Effect.withSpan("BetterAuthSessionStore.find"),
     ),
-    delete: changeSession((api, headers) => api.signOut({ headers, returnHeaders: true })).pipe(
+    delete: changeSession((api, headers) => api.deleteSession({ headers, returnHeaders: true })).pipe(
       Effect.withSpan("BetterAuthSessionStore.delete"),
     ),
     deleteOthers: changeSession((api, headers) =>

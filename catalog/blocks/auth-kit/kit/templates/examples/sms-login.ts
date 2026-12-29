@@ -13,20 +13,20 @@ export const SmsLogin = AuthMethod.make("Sms", {
   confirm: { payload: Schema.Struct({ code: LoginCode }), error: [CodeInvalidError] },
 })
 
-export class LoginTexts extends Context.Service<
-  LoginTexts,
+export class TextMessageService extends Context.Service<
+  TextMessageService,
   {
     /** To the number that this person has registered. */
     sendCode(user: EmailAddress, code: LoginCode): Effect.Effect<void>
   }
->()("@repo/auth-kit/examples/sms-login/LoginTexts") {}
+>()("@repo/auth-kit/examples/sms-login/TextMessageService") {}
 
 export const SmsLoginLayer = AuthMethod.layer(SmsLogin, {
   challenge: Schema.Struct({ email: EmailAddress, code: LoginCode }),
 
   start: Effect.fnUntraced(function* () {
     const { email } = yield* CurrentLogin
-    const texts = yield* LoginTexts
+    const texts = yield* TextMessageService
     const withRateLimit = yield* RateLimiter.makeWithRateLimiter
     const code = yield* freshLoginCode
 
@@ -50,7 +50,6 @@ export class SmsRequiredError extends Schema.TaggedError<
 
 export const SmsPolicy = AuthPolicy.make("Sms", { error: [SmsRequiredError] })
 
-export const SmsPolicyLayer = AuthPolicy.layer(
-  SmsPolicy,
-  CurrentLogin.use((login) => (login.has(SmsLogin) ? Effect.void : SmsRequiredError.make({}))),
+export const SmsPolicyLayer = AuthPolicy.layer(SmsPolicy, (login) =>
+  login.has(SmsLogin) ? Effect.void : SmsRequiredError.make({}),
 )

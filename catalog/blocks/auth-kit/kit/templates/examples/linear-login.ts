@@ -18,8 +18,8 @@ export const LinearLogin = AuthMethod.make("Linear", {
   },
 })
 
-export class Linear extends Context.Service<
-  Linear,
+export class LinearService extends Context.Service<
+  LinearService,
   {
     loginUrl(state: string): string
     /** Takes the code that Linear added to the redirect. Linear accepts it once. */
@@ -27,7 +27,7 @@ export class Linear extends Context.Service<
       code: string,
     ): Effect.Effect<{ readonly email: EmailAddress; readonly workspaceId: string }, CodeInvalidError>
   }
->()("@repo/auth-kit/examples/linear-login/Linear") {}
+>()("@repo/auth-kit/examples/linear-login/LinearService") {}
 
 export const LinearLoginLayer = Layer.unwrap(
   Effect.gen(function* () {
@@ -37,7 +37,7 @@ export const LinearLoginLayer = Layer.unwrap(
       challenge: Schema.Struct({ state: Schema.String }),
 
       start: Effect.fnUntraced(function* () {
-        const linear = yield* Linear
+        const linear = yield* LinearService
         const secureRandom = yield* SecureRandom.SecureRandom
         const state = yield* secureRandom.uuidV4()
 
@@ -45,7 +45,7 @@ export const LinearLoginLayer = Layer.unwrap(
       }),
 
       confirm: Effect.fnUntraced(function* ({ state, code }, challenge) {
-        const linear = yield* Linear
+        const linear = yield* LinearService
         const user = yield* state === challenge.state ? linear.findUser(code) : CodeInvalidError.make({})
 
         return user.workspaceId === allowedWorkspaceId ? user : yield* WorkspaceNotAllowedError.make({})

@@ -2,10 +2,10 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import * as AuthFlow from "@repo/auth-kit/AuthFlow"
 import * as AuthMethod from "@repo/auth-kit/AuthMethod"
-import * as AuthSessions from "@repo/auth-kit/AuthSessions"
 import { CurrentLogin, EmailAddress } from "@repo/auth-kit/login"
 import { NotLoggedInError } from "@repo/auth-kit/login-error"
-import { Array, ConfigProvider, Context, Effect, Exit, Layer, Option, Ref, Result, Schema } from "effect"
+import { CurrentUser, SessionService } from "@repo/contract/identity"
+import { Array, ConfigProvider, Effect, Exit, Layer, Option, Ref, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import {
   type Cookies,
@@ -16,9 +16,9 @@ import {
   HttpServerRequest,
 } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import { type User, Users } from "../src/auth/application/users.ts"
 import { AuthStorageLayer } from "../src/auth/infrastructure/auth-storage.ts"
-import { DrizzleUsersLayer } from "../src/auth/infrastructure/drizzle-users.ts"
+import { SessionServiceLayer } from "../src/session/session-service-layer.ts"
+import { UserService, UserServiceLayer } from "../src/user/application/user-service.ts"
 
 const Code = Schema.Literals(["right", "wrong"])
 
@@ -40,23 +40,15 @@ const TestLoginLayer = AuthMethod.layer(TestLogin, {
     code === "right" ? Effect.succeed({ email }) : Effect.fail(CodeInvalidError.make({})),
 })
 
-class CurrentUser extends Context.Service<CurrentUser, User>()(
-  "@repo/modules/test/auth-storage.test/CurrentUser",
-) {}
+class TestLoginService extends AuthFlow.Service<TestLoginService>()("TestLoginService", {
+  methods: [TestLogin],
+  policies: [],
+}) {}
 
-/** @effect-expect-leaking HttpServerRequest */
-class AppSessions extends AuthSessions.Service<AppSessions>()("AppSessions", { user: CurrentUser }) {}
-
-const AppSessionsLayer = AuthSessions.layer(AppSessions, {
-  findUser: (userId) => Users.use((users) => users.findById(userId)),
-})
-
-class AppLogin extends AuthFlow.Service<AppLogin>()("AppLogin", { methods: [TestLogin], policies: [] }) {}
-
-const AppLoginLayer = AuthFlow.layer(AppLogin, {
+const TestLoginServiceLayer = AuthFlow.layer(TestLoginService, {
   onSuccess: Effect.fnUntraced(function* (login) {
-    const users = yield* Users
-    const sessions = yield* AppSessions
+    const users = yield* UserService
+    const sessions = yield* SessionService
     const user = yield* users.findOrCreate(login.email)
     yield* sessions.create({ userId: user.id, login })
   }),
@@ -70,15 +62,17 @@ class AccountApi extends HttpApiGroup.make("account")
     HttpApiEndpoint.post("logOut", "/log-out"),
     HttpApiEndpoint.post("logOutOthers", "/log-out-others"),
   )
-  .middleware(AppSessions.RequireLogin) {}
+  .middleware(SessionService.RequireLogin) {}
 
-const Api = HttpApi.make("api").add(AccountApi).addHttpApi(AppLogin.httpApi)
+const Api = HttpApi.make("api")
+  .add(AccountApi)
+  .add(...TestLoginService.groups)
 
 const AccountHandlersLayer = HttpApiBuilder.group(
   Api,
   "account",
   Effect.fnUntraced(function* (handlers) {
-    const sessions = yield* AppSessions
+    const sessions = yield* SessionService
 
     return handlers.handleAll({
       me: Effect.fnUntraced(function* () {
@@ -94,15 +88,20 @@ const AccountHandlersLayer = HttpApiBuilder.group(
 )
 
 const Routes = HttpApiBuilder.layer(Api).pipe(
-  Layer.provide([AuthFlow.layerHttpApi(AppLogin, Api), AccountHandlersLayer]),
-  Layer.provide([AppLoginLayer, TestLoginLayer]),
-  Layer.provide(AppSessionsLayer),
-  Layer.provide([AuthStorageLayer, DrizzleUsersLayer]),
+  Layer.provide([AuthFlow.layerHttpApi(TestLoginService, Api), AccountHandlersLayer]),
+  Layer.provide([TestLoginServiceLayer, TestLoginLayer]),
+  Layer.provide(SessionServiceLayer),
+  Layer.provide([AuthStorageLayer, UserServiceLayer]),
 )
 
 const baseUrl = "https://app.test"
 
-const settings = { BASE_URL: baseUrl, SESSION_SECRET: "only-for-tests-0123456789abcdefghij" }
+const settings = {
+  BASE_URL: baseUrl,
+  LOGIN_EMAIL_DOMAINS: "*",
+  REGISTRATION: "open",
+  SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
+}
 
 const AppFetchLayer = Layer.effect(
   FetchHttpClient.Fetch,

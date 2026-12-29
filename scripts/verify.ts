@@ -15,10 +15,10 @@ const stackEffectBinary = fileURLToPath(new URL("../node_modules/.bin/stack-effe
 /** The state of the machine's HTTPS proxy, which `pnpm dev` shares between every app. */
 const proxyHome = `${homedir()}/.local/state/dev-proxy`
 
-/** Compares two apps' files, whatever the order of the lines: a structured edit adds an import or a key at the end. `pnpm install` writes `pnpm-*.yaml`. */
+/** Compares two apps' files, whatever the order of the lines, and of the words in one: a structured edit adds an import, a key or an argument at the end. `pnpm install` writes `pnpm-*.yaml`. */
 const sameLines = `
   lines() {
-    cd "$1" && grep -r . . --exclude-dir={.git,node_modules} --exclude={pnpm-*.yaml,*.tsbuildinfo} | tr -d , | sort
+    cd "$1" && grep -r . . --exclude-dir={.git,node_modules} --exclude={pnpm-*.yaml,*.tsbuildinfo} | perl -lpe '$_ = join " ", sort split /[\\s,()]+/' | sort
   }
   diff <(lines "$0") <(lines "$1")`
 
@@ -153,7 +153,7 @@ const verify = Effect.gen(function* () {
   yield* pnpm("db:generate")
   yield* expect("the blocks' migrations make their tables", migrations, migrationsBefore)
 
-  // AuthKit is instead of the login block, so it gets an app of its own.
+  // AuthKit without the login block, for a login of one's own.
   const authKitName = `${name}-auth-kit`
   const pnpmInAuthKit = pnpmIn(`${folder}/${authKitName}`)
   yield* create(folder, authKitName, "server/:auth-kit", "server/:example")

@@ -5,20 +5,20 @@ import type { HttpClient, HttpServerRequest } from "effect/http"
 import { HttpApi } from "effect/http-api"
 import { expectTypeOf } from "vitest"
 import type { Persistence, RateLimiter } from "effect/persistence"
-import { Api, AppLogin, AppLoginLayer } from "../examples/app-login.ts"
+import { Api, LoginService, LoginServiceLayer } from "../examples/login-service.ts"
 import {
-  AppSessions,
-  AppSessionsLayer,
+  SessionService,
+  SessionServiceLayer,
   CurrentUser,
   type User,
-  type Users,
-} from "../examples/app-sessions.ts"
+  type UserService,
+} from "../examples/session-service.ts"
 import {
   AuthenticatorLogin,
   AuthenticatorLoginLayer,
-  type Authenticators,
+  type AuthenticatorService,
 } from "../examples/authenticator-login.ts"
-import { EmailLoginLayer, type EmailNotSentError, type LoginEmails } from "../examples/email-login.ts"
+import { EmailLoginLayer, type EmailNotSentError, type EmailService } from "../examples/email-login.ts"
 import type { LoginCode } from "../examples/login-code.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
 import {
@@ -46,7 +46,7 @@ import type { MethodLayer } from "../src/AuthMethod.ts"
 import type { PolicyLayer } from "../src/AuthPolicy.ts"
 import type { SessionStore } from "../src/AuthSessions.ts"
 
-declare const login: AppLogin["Service"]
+declare const login: LoginService["Service"]
 
 declare const email: EmailAddress
 
@@ -137,20 +137,20 @@ AuthMethod.layer(AuthenticatorLogin, { start: () => Effect.void, confirm: () => 
 
 // @ts-expect-error -- a policy reads its config when the app starts, not at a login
 // oxlint-disable-next-line effecttsgo/missing-effect-error, typescript/no-unsafe-class-instance-assignment -- the same mistake, reported three times.
-AuthPolicy.layer(TwoFactorPolicy, Effect.asVoid(Config.String("DOMAIN")))
+AuthPolicy.layer(TwoFactorPolicy, () => Effect.asVoid(Config.String("DOMAIN")))
 
 // What a handler asks for is what its layer needs.
 type Storage = Persistence.Persistence | RateLimiter.RateLimiter
 
 expectTypeOf<Needs<typeof EmailLoginLayer>>().toEqualTypeOf<
-  LoginEmails | SecureRandom.SecureRandom | Storage
+  EmailService | SecureRandom.SecureRandom | Storage
 >()
 
-expectTypeOf<Needs<typeof AuthenticatorLoginLayer>>().toEqualTypeOf<Authenticators | Storage>()
+expectTypeOf<Needs<typeof AuthenticatorLoginLayer>>().toEqualTypeOf<AuthenticatorService | Storage>()
 
-expectTypeOf<Needs<typeof TwoFactorPolicyLayer>>().toEqualTypeOf<Authenticators>()
+expectTypeOf<Needs<typeof TwoFactorPolicyLayer>>().toEqualTypeOf<AuthenticatorService>()
 
-expectTypeOf<Needs<typeof AppLoginLayer>>().toEqualTypeOf<Users | AppSessions>()
+expectTypeOf<Needs<typeof LoginServiceLayer>>().toEqualTypeOf<UserService | SessionService>()
 
 // Only a method that starts a login can go without knowing who it is.
 const StartsWithCurrentLogin = AuthMethod.layer(LinearLogin, {
@@ -184,7 +184,7 @@ expectTypeOf<Option.Option.Value<typeof linear>["workspaceId"]>().toEqualTypeOf<
 type Needs<L> = L extends Layer.Layer<infer _A, infer _E, infer R> ? R : never
 
 type Everything =
-  | FlowLayer<"AppLogin">
+  | FlowLayer<"LoginService">
   | MethodLayer<"Email">
   | MethodLayer<"Linear">
   | MethodLayer<"Authenticator">
@@ -193,11 +193,11 @@ type Everything =
   | Persistence.Persistence
   | RateLimiter.RateLimiter
 
-const RpcHandlers = AuthFlow.layerRpc(AppLogin)
+const RpcHandlers = AuthFlow.layerRpc(LoginService)
 
-const HttpApiClientLayer = AuthFlow.layerHttpApiClient(AppLogin)
+const HttpApiClientLayer = AuthFlow.layerHttpApiClient(LoginService)
 
-const HttpApiHandlers = AuthFlow.layerHttpApi(AppLogin, Api)
+const HttpApiHandlers = AuthFlow.layerHttpApi(LoginService, Api)
 
 expectTypeOf<Needs<typeof HttpApiHandlers>>().toEqualTypeOf<Everything>()
 
@@ -212,7 +212,7 @@ expectTypeOf<Extract<Needs<typeof WithoutTwoFactor>, PolicyLayer<string>>>().toE
 >()
 
 // @ts-expect-error -- an Api without the login's endpoints
-AuthFlow.layerHttpApi(AppLogin, HttpApi.make("api"))
+AuthFlow.layerHttpApi(LoginService, HttpApi.make("api"))
 
 // A policy's errors, and nothing else.
 const twoFactorCheck = Effect.flatMap(TwoFactorPolicy, ({ check }) => check)
@@ -224,7 +224,7 @@ expectTypeOf<Effect.Services<typeof twoFactorCheck>>().toEqualTypeOf<
 >()
 
 // Sessions: the app's user comes through as it is.
-const currentSession = Effect.flatMap(AppSessions, ({ current }) =>
+const currentSession = Effect.flatMap(SessionService, ({ current }) =>
   Effect.flatMap(current, Effect.fromOption),
 )
 
@@ -237,7 +237,7 @@ expectTypeOf<
   Extract<Effect.Services<typeof currentSession>, HttpServerRequest.HttpServerRequest>
 >().toEqualTypeOf<HttpServerRequest.HttpServerRequest>()
 
-expectTypeOf<Needs<typeof AppSessionsLayer>>().toEqualTypeOf<Users | SessionStore>()
+expectTypeOf<Needs<typeof SessionServiceLayer>>().toEqualTypeOf<UserService | SessionStore>()
 
 type AccountError = (typeof Api)["groups"]["account"]["endpoints"]["me"]["~Middleware"]
 
@@ -250,9 +250,9 @@ expectTypeOf<
 >().toEqualTypeOf<NotLoggedInError>()
 
 // @ts-expect-error -- another user than CurrentUser holds
-AuthSessions.layer(AppSessions, { findUser: (id: string) => Effect.succeedSome({ id }) })
+AuthSessions.layer(SessionService, { findUser: (id: string) => Effect.succeedSome({ id }) })
 
 // @ts-expect-error -- `user` takes a service
-export const WrongSessions = AuthSessions.Service<AppSessions>()("Wrong", { user: Schema.String })
+export const WrongSessions = AuthSessions.Service<SessionService>()("Wrong", { user: Schema.String })
 
 expectTypeOf<(typeof CurrentUser)["Service"]>().toEqualTypeOf<User>()

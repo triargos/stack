@@ -15,16 +15,16 @@ export const EmailLogin = AuthMethod.make("Email", {
   confirm: { payload: Schema.Struct({ code: LoginCode }), error: [CodeInvalidError] },
 })
 
-export class LoginEmails extends Context.Service<
-  LoginEmails,
+export class EmailService extends Context.Service<
+  EmailService,
   { sendCode(to: EmailAddress, code: LoginCode): Effect.Effect<void, EmailNotSentError> }
->()("@repo/auth-kit/examples/email-login/LoginEmails") {}
+>()("@repo/auth-kit/examples/email-login/EmailService") {}
 
 export const EmailLoginLayer = AuthMethod.layer(EmailLogin, {
   challenge: Schema.Struct({ email: EmailAddress, code: LoginCode }),
 
   start: Effect.fnUntraced(function* ({ email }) {
-    const emails = yield* LoginEmails
+    const emails = yield* EmailService
     const withRateLimit = yield* RateLimiter.makeWithRateLimiter
     const code = yield* freshLoginCode
 

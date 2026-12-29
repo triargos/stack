@@ -11,6 +11,7 @@ services:
       - ${PROXY_HOME}/config:/config
       - ${PROXY_HOME}/Caddyfile:/etc/caddy/Caddyfile:ro
     healthcheck:
-      test: [CMD, test, -f, /data/caddy/pki/authorities/local/root.crt]
+      # The certificate outlives the container, so it alone does not say that Caddy answers.
+      test: [CMD, test, -S, /tmp/caddy-admin.sock, -a, -f, /data/caddy/pki/authorities/local/root.crt]
       interval: 1s
       retries: 30

@@ -27,8 +27,7 @@ class Domains extends Context.Service<Domains, string>()("@repo/auth-kit/test/se
 
 const DomainsPolicy = AuthPolicy.make("Domains", { error: [] })
 
-const DomainsPolicyLayer = AuthPolicy.layer(
-  DomainsPolicy,
+const DomainsPolicyLayer = AuthPolicy.layer(DomainsPolicy, () =>
   Effect.map(Domains, (domains) => {
     assert.strictEqual(domains, "given to the layer")
   }),

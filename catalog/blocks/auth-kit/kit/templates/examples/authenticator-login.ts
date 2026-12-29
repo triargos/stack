@@ -17,19 +17,19 @@ export const AuthenticatorLogin = AuthMethod.make("Authenticator", {
   },
 })
 
-export class Authenticators extends Context.Service<
-  Authenticators,
+export class AuthenticatorService extends Context.Service<
+  AuthenticatorService,
   {
     isEnabled(email: EmailAddress): Effect.Effect<boolean>
     /** Accepts a code once: someone may have looked over the shoulder. */
     acceptsCode(email: EmailAddress, code: AuthenticatorCode): Effect.Effect<boolean>
   }
->()("@repo/auth-kit/examples/authenticator-login/Authenticators") {}
+>()("@repo/auth-kit/examples/authenticator-login/AuthenticatorService") {}
 
 export const AuthenticatorLoginLayer = AuthMethod.layer(AuthenticatorLogin, {
   confirm: Effect.fnUntraced(function* ({ code }) {
     const { email } = yield* CurrentLogin
-    const authenticators = yield* Authenticators
+    const authenticators = yield* AuthenticatorService
     const isValid = yield* authenticators.acceptsCode(email, code)
 
     return yield* isValid ? Effect.void : CodeInvalidError.make({})

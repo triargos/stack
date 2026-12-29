@@ -1,8 +1,8 @@
 import { Array, Config, DateTime, Effect, Layer, Option, Schema, SchemaTransformation, String } from "effect"
 import * as AuthPolicy from "../src/AuthPolicy.ts"
-import { CurrentLogin, EmailAddress } from "../src/login.ts"
-import { Users } from "./app-sessions.ts"
-import { Authenticators, AuthenticatorLogin } from "./authenticator-login.ts"
+import { EmailAddress } from "../src/login.ts"
+import { UserService } from "./session-service.ts"
+import { AuthenticatorService, AuthenticatorLogin } from "./authenticator-login.ts"
 
 export class DomainNotAllowedError extends Schema.TaggedError<
   DomainNotAllowedError,
@@ -19,8 +19,7 @@ export const AllowedDomainsPolicyLayer = Layer.unwrap(
 
     return AuthPolicy.layer(
       AllowedDomainsPolicy,
-      Effect.gen(function* () {
-        const { email } = yield* CurrentLogin
+      Effect.fnUntraced(function* ({ email }) {
         const isAllowed = Array.some(domains, (domain) => String.endsWith(`@${domain}`)(email))
 
         return yield* isAllowed ? Effect.void : DomainNotAllowedError.make({})
@@ -39,9 +38,8 @@ export const ExistingUsersPolicy = AuthPolicy.make("ExistingUsers", { error: [No
 
 export const ExistingUsersPolicyLayer = AuthPolicy.layer(
   ExistingUsersPolicy,
-  Effect.gen(function* () {
-    const users = yield* Users
-    const { email } = yield* CurrentLogin
+  Effect.fnUntraced(function* ({ email }) {
+    const users = yield* UserService
     const user = yield* users.findByEmail(email)
 
     return yield* Option.isSome(user) ? Effect.void : NoAccountError.make({})
@@ -57,9 +55,8 @@ export const TwoFactorPolicy = AuthPolicy.make("TwoFactor", { error: [TwoFactorR
 
 export const TwoFactorPolicyLayer = AuthPolicy.layer(
   TwoFactorPolicy,
-  Effect.gen(function* () {
-    const login = yield* CurrentLogin
-    const authenticators = yield* Authenticators
+  Effect.fnUntraced(function* (login) {
+    const authenticators = yield* AuthenticatorService
     const isEnabled = yield* authenticators.isEnabled(login.email)
 
     const isMissing = isEnabled && !login.has(AuthenticatorLogin)
@@ -78,8 +75,7 @@ export const RecentLoginPolicy = AuthPolicy.make("RecentLogin", { error: [LoginN
 
 export const RecentLoginPolicyLayer = AuthPolicy.layer(
   RecentLoginPolicy,
-  Effect.gen(function* () {
-    const { confirmations, email } = yield* CurrentLogin
+  Effect.fnUntraced(function* ({ confirmations, email }) {
     const now = yield* DateTime.now
     const oldest = DateTime.subtractDuration(now, "10 minutes")
     const isRecent = Array.some(confirmations, ({ at }) => DateTime.isGreaterThan(at, oldest))
