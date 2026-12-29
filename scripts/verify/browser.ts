@@ -35,13 +35,15 @@ export const inChromium = (name: string, use: (page: Page) => Promise<void>) =>
 
 /** The code of the last email to `email`, which the app prints. */
 const readLoginCode = async (email: string, except?: string): Promise<string> => {
-  const log = await readFile(logPath, "utf8")
-  const code = [...log.matchAll(/^.*Email to (\S+): (\d{8}) is your login code/gm)]
-    .filter(([, recipient]) => recipient === email)
-    .at(-1)?.[2]
-  if (code !== undefined && code !== except) return code
-  await setTimeout(100)
-  return readLoginCode(email, except)
+  for (let tries = 0; tries < 100; tries++) {
+    const log = await readFile(logPath, "utf8")
+    const code = [...log.matchAll(/^.*Email to (\S+): (\d{8}) is your login code/gm)]
+      .filter(([, recipient]) => recipient === email)
+      .at(-1)?.[2]
+    if (code !== undefined && code !== except) return code
+    await setTimeout(100)
+  }
+  throw new Error(`The app printed no login code for ${email}`)
 }
 
 /** Does what the open login dialog asks, up to the code from the email. Returns that code. */

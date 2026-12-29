@@ -9,19 +9,19 @@ const devUser = CurrentUser.of({
   name: "Dev User",
 })
 
-const DevelopmentIdentity = Layer.succeed(
+const DevelopmentIdentityLayer = Layer.succeed(
   IdentityMiddleware,
   IdentityMiddleware.of((httpEffect) => Effect.provideService(httpEffect, CurrentUser, devUser)),
 )
 
-const NobodyIdentity = Layer.succeed(
+const NobodyIdentityLayer = Layer.succeed(
   IdentityMiddleware,
   IdentityMiddleware.of(() => Effect.fail(UnauthenticatedHttpError.make({}))),
 )
 
-const layers = { development: DevelopmentIdentity, production: NobodyIdentity }
+const layers = { development: DevelopmentIdentityLayer, production: NobodyIdentityLayer }
 
-export const Identity = AppEnvironment.pipe(
+export const IdentityLayer = AppEnvironment.pipe(
   Effect.map((environment) => layers[environment]),
   Layer.unwrap,
 )

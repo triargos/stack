@@ -198,7 +198,7 @@ export default defineConfig({
         rules: { "no-restricted-imports": "off" },
       },
       {
-        // This file runs in Vite+'s config loader, outside Effect; the root package does not depend on effect.
+        // This file runs in Vite+'s config loader, outside Effect.
         files: ["vite.config.ts"],
         rules: { "effecttsgo/prefer-effect-array": "off", "effecttsgo/prefer-effect-record": "off" },
       },

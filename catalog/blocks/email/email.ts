@@ -9,14 +9,7 @@ const EmailModules = Catalog.module("email-modules", {
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
-  contributions: [
-    copyTemplates("blocks/email/modules"),
-    Catalog.packageJson().export("./email-service", "./src/email/application/email-service.ts"),
-    Catalog.packageJson().export(
-      "./email-service-layer",
-      "./src/email/infrastructure/email-service-layer.ts",
-    ),
-  ],
+  contributions: [copyTemplates("blocks/email/modules")],
 })
 
 export const Email = Catalog.module("email", {

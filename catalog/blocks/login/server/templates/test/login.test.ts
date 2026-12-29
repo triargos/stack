@@ -40,7 +40,7 @@ import {
 } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { TestClock, TestConsole } from "effect/testing"
-import { Identity } from "../src/identity.ts"
+import { IdentityLayer } from "../src/identity.ts"
 import { LoginControllerLayer } from "../src/login/login-controller.ts"
 import { SessionControllerLayer } from "../src/session/session-controller.ts"
 import { AuthenticatorControllerLayer } from "../src/two-factor/authenticator-controller.ts"
@@ -52,7 +52,7 @@ const LoginBlockApi = HttpApi.make("api")
 
 const Routes = HttpApiBuilder.layer(LoginBlockApi).pipe(
   Layer.provide([LoginControllerLayer, SessionControllerLayer, AuthenticatorControllerLayer]),
-  Layer.provide(Identity),
+  Layer.provide(IdentityLayer),
   Layer.provide(Layer.succeed(AppEnvironment, "development")),
 )
 

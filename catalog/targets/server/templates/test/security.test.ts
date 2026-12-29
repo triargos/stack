@@ -9,7 +9,7 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http"
-import { Security } from "../src/security.ts"
+import { SecurityLayer } from "../src/security.ts"
 
 const clientAddress = HttpServerRequest.HttpServerRequest.use(({ remoteAddress }) =>
   Effect.succeed(
@@ -26,7 +26,7 @@ const readBody = HttpServerRequest.HttpServerRequest.use(({ text }) => text).pip
 )
 
 const Routes = Layer.mergeAll(
-  Security,
+  SecurityLayer,
   HttpRouter.add("GET", "/address", clientAddress),
   HttpRouter.add("POST", "/body", readBody),
 )

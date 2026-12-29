@@ -22,7 +22,7 @@ import { EmailLoginLayer, type EmailNotSentError, type EmailService } from "../e
 import type { LoginCode } from "../examples/login-code.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
 import {
-  AllowedDomainsPolicyLayer,
+  AllowedDomainPolicyLayer,
   type DomainNotAllowedError,
   NoAccountError,
   TwoFactorPolicy,
@@ -188,7 +188,7 @@ type Everything =
   | MethodLayer<"Email">
   | MethodLayer<"Linear">
   | MethodLayer<"Authenticator">
-  | PolicyLayer<"AllowedDomains">
+  | PolicyLayer<"AllowedDomain">
   | PolicyLayer<"TwoFactor">
   | Persistence.Persistence
   | RateLimiter.RateLimiter
@@ -205,7 +205,7 @@ expectTypeOf<Needs<typeof RpcHandlers>>().toEqualTypeOf<Everything>()
 
 expectTypeOf<Needs<typeof HttpApiClientLayer>>().toEqualTypeOf<HttpClient.HttpClient>()
 
-const WithoutTwoFactor = Layer.provide(HttpApiHandlers, [AllowedDomainsPolicyLayer])
+const WithoutTwoFactor = Layer.provide(HttpApiHandlers, [AllowedDomainPolicyLayer])
 
 expectTypeOf<Extract<Needs<typeof WithoutTwoFactor>, PolicyLayer<string>>>().toEqualTypeOf<
   PolicyLayer<"TwoFactor">

@@ -10,6 +10,7 @@ The catalog is served from GitHub Pages at `https://triargos.github.io/stack/cat
 pnpm dlx stack-effect@0.30.0 create my-app --yes --package-manager pnpm --typescript 7 \
   --catalog stack=https://triargos.github.io/stack/catalog.json --target web/
 cd my-app && pnpm install && pnpm check
+export APP_ENVIRONMENT=production
 export DATABASE_URL=postgres://user:password@127.0.0.1:5432/my_app   # any Postgres 18
 pnpm db:migrate && pnpm test
 pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/health -> {"status":"ok"}
@@ -19,14 +20,15 @@ pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/he
 
 The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
 
-| Package             | Holds                                                                                                                                                      | Imports              |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing              |
-| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing              |
-| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain               |
-| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db |
-| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | all                  |
-| `apps/web` (block)  | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract             |
+| Package                     | Holds                                                                                                                                                      | Imports                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `packages/domain`           | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing                   |
+| `packages/db`               | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing                   |
+| `packages/contract`         | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain                    |
+| `packages/modules`          | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db      |
+| `packages/auth-kit` (block) | AuthKit: the parts to build a login from                                                                                                                   | nothing                   |
+| `apps/server`               | controllers, error mapping, the identity adapter, wiring                                                                                                   | domain, contract, modules |
+| `apps/web` (block)          | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract                  |
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 
@@ -140,11 +142,14 @@ catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
 catalog/blocks/<block>/<block>.ts  a block: modules that add files and structured edits to targets
 catalog/blocks/<block>/<layer>/templates/  the files a block copies into one layer package
+catalog/blocks/<block>/replacements/  the files a block puts in the place of a target's
 catalog/targets/workspace/gitignore  copied as .gitignore; outside templates/ so it does not act on this repo
 catalog/targets/workspace/templates/.agents/skills/effect-ddd/  the vendored skill, byte-for-byte (the formatters ignore it)
 scripts/build.ts                pnpm build
+scripts/catalog-document.ts     builds dist/catalog.json
 scripts/verify.ts               pnpm verify
 scripts/verify/command.ts       a step's line, and running a command as a step
+scripts/verify/catalog-server.ts  serves the catalog to verify
 scripts/verify/browser.ts       what Chromium does with the web app
 ```
 
