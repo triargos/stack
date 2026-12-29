@@ -30,7 +30,7 @@ const ServerFake = Layer.effect(
         return Response.json(twoFactorRequired, { status: 403 })
       }
 
-      if (path === "/api/login/twofactor/confirm") {
+      if (path === "/api/login/two-factor/confirm") {
         yield* Ref.set(loggedIn, true)
 
         return noContent()

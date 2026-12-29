@@ -1,5 +1,5 @@
-import * as AuthMethod from "@repo/auth-kit/AuthMethod"
-import * as AuthPolicy from "@repo/auth-kit/AuthPolicy"
+import * as AuthMethod from "@repo/auth-kit/auth-method"
+import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import { CurrentLogin } from "@repo/auth-kit/login"
 import { TwoFactorLogin, TwoFactorPolicy, TwoFactorRequiredError } from "@repo/contract/two-factor-login"
 import { Effect, Layer } from "effect"

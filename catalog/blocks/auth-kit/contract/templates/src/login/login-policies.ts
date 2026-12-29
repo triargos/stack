@@ -1,4 +1,4 @@
-import * as AuthPolicy from "@repo/auth-kit/AuthPolicy"
+import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import { Schema } from "effect"
 import { errorMessage } from "../error-message.ts"
 

@@ -1,4 +1,4 @@
-import * as AuthMethod from "@repo/auth-kit/AuthMethod"
+import * as AuthMethod from "@repo/auth-kit/auth-method"
 import { EmailAddress } from "@repo/auth-kit/login"
 import {
   EmailLogin,

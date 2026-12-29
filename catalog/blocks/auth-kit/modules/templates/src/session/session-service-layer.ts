@@ -1,4 +1,4 @@
-import * as AuthSessions from "@repo/auth-kit/AuthSessions"
+import * as AuthSessions from "@repo/auth-kit/auth-sessions"
 import { SessionService } from "@repo/contract/identity"
 import { Layer } from "effect"
 import { BetterAuthSessionStoreLayer } from "../auth/infrastructure/better-auth-session-store.ts"

@@ -1,5 +1,5 @@
-import * as AuthMethod from "@repo/auth-kit/AuthMethod"
-import * as AuthPolicy from "@repo/auth-kit/AuthPolicy"
+import * as AuthMethod from "@repo/auth-kit/auth-method"
+import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import { TwoFactorCode } from "@repo/domain/two-factor"
 import { Schema } from "effect"
 import { errorMessage } from "../error-message.ts"

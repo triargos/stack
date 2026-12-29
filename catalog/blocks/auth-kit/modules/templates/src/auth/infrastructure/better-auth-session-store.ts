@@ -1,4 +1,4 @@
-import { SessionStore } from "@repo/auth-kit/AuthSessions"
+import { SessionStore } from "@repo/auth-kit/auth-sessions"
 import { DbLayer } from "@repo/db/db"
 import { betterAuth, type BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"

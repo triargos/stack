@@ -1,4 +1,4 @@
-import * as AuthFlow from "@repo/auth-kit/AuthFlow"
+import * as AuthFlow from "@repo/auth-kit/auth-flow"
 import { SessionService } from "@repo/contract/identity"
 import { LoginService } from "@repo/contract/login-service"
 import { Effect, Layer } from "effect"

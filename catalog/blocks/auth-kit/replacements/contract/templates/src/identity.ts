@@ -1,4 +1,4 @@
-import * as AuthSessions from "@repo/auth-kit/AuthSessions"
+import * as AuthSessions from "@repo/auth-kit/auth-sessions"
 import type { UserId } from "@repo/domain/user"
 import { Context } from "effect"
 
