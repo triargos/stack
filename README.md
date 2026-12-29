@@ -126,10 +126,10 @@ pnpm lint && pnpm format:check && pnpm typecheck
 
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
-3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
-4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
-5. Creates a second app with `auth-kit` alone, for a login of its own, which passes `pnpm check` and, on a database, `pnpm test`.
-6. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
+3. Creates a second app with `auth-kit` and `example`, for a login of its own: `pnpm check` passes, and `pnpm db:generate` finds nothing to migrate.
+4. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
+5. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
+6. Runs `pnpm dev down`, which must remove the app's database and route. Then the second app's tests pass on a database of its own. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
@@ -137,7 +137,7 @@ The app is in a fresh temp folder. A run that passes removes it; a failed one ke
 
 ```text
 catalog/catalog.ts              the entry: registers every definition
-catalog/templates.ts            copyTemplates / copyTemplate, always createOnly; replaceTemplate for a file a block replaces
+catalog/templates.ts            copyTemplates / copyTemplate, always createOnly; replaceTemplate for a file a block replaces; the edits blocks share
 catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
 catalog/blocks/<block>/<block>.ts  a block: modules that add files and structured edits to targets

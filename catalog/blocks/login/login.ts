@@ -2,10 +2,8 @@ import * as Catalog from "@stack-effect/author"
 import { ContractPackage } from "../../targets/contract/contract.ts"
 import { ModulesPackage } from "../../targets/modules/modules.ts"
 import { Server } from "../../targets/server/server.ts"
-import { copyTemplates } from "../../templates.ts"
+import { addToApi, copyTemplates, exportFile } from "../../templates.ts"
 import { TwoFactor } from "../two-factor/two-factor.ts"
-
-const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
 
 const LoginContract = Catalog.module("login-contract", {
   title: "Login: contract",
@@ -17,14 +15,7 @@ const LoginContract = Catalog.module("login-contract", {
     copyTemplates("blocks/login/contract"),
     exportFile("./login-service", "./src/login/login-service.ts"),
     exportFile("./email-login", "./src/login/email-login.ts"),
-    Catalog.typescript(Catalog.targetPath("src/api.ts"), {
-      from: "./login/login-service.ts",
-      named: ["LoginService"],
-    }).callArgument({
-      target: "Api",
-      call: 'HttpApi.make("api").add',
-      argument: "...LoginService.groups",
-    }),
+    addToApi("LoginService", "./login/login-service.ts", "...LoginService.groups"),
   ],
 })
 

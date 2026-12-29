@@ -81,7 +81,12 @@ const make = Effect.gen(function* () {
       Effect.catchTag("NoSuchElementError", () => Effect.succeed(false)),
     ),
     delete: Effect.fn("DrizzleAuthenticatorRepository.delete")(function* (userId) {
-      yield* db.delete(authenticatorTable).where(eq(authenticatorTable.userId, userId))
+      const deleted = yield* db
+        .delete(authenticatorTable)
+        .where(eq(authenticatorTable.userId, userId))
+        .returning({ enabledAt: authenticatorTable.enabledAt })
+
+      return Array.some(deleted, ({ enabledAt }) => enabledAt !== null)
     }, Effect.orDie),
     useTimeStep: Effect.fn("DrizzleAuthenticatorRepository.useTimeStep")(function* ({ userId, timeStep }) {
       const used = yield* db

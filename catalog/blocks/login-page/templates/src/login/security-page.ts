@@ -6,6 +6,7 @@ import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { renderSVG } from "uqr"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
+import { cleanCode } from "./login-form.ts"
 
 export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
   api: Api,
@@ -126,7 +127,7 @@ export const SecurityPageNoDeps = Html.component({
         ),
       ),
     SucceededSetUpAuthenticator: ($, { uri }) => $.evolve({ setupUri: uri }),
-    UpdatedCode: ($, { code }) => $.evolve({ code }),
+    UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
     SubmittedCode: ($) =>
       Option.match(Schema.decodeOption(AuthenticatorCode)($.model.code), {
         onNone: () => $.evolve({ error: "Enter the 6 digits from your authenticator app." }),

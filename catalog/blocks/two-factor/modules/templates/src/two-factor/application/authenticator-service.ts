@@ -17,7 +17,6 @@ import {
 import type { UserId } from "@repo/domain/user"
 import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
-import { Hex } from "effect/encoding"
 import { EmailService } from "../../email/application/email-service.ts"
 import { EmailServiceLayer } from "../../email/infrastructure/email-service-layer.ts"
 import { SessionServiceLayer } from "../../session/session-service-layer.ts"
@@ -63,9 +62,7 @@ export class AuthenticatorService extends Context.Service<AuthenticatorService>(
       })
 
       const hashRecoveryCode = (code: RecoveryCode) =>
-        digest
-          .digest(Digest.sha256, new TextEncoder().encode(code))
-          .pipe(Effect.map(Hex.encode), Effect.orDie)
+        Effect.orDie(digest.digestHex(Digest.sha256, new TextEncoder().encode(code)))
 
       const notify = (to: string, change: string) =>
         emails
@@ -125,8 +122,8 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
 
         disable: Effect.gen(function* () {
           const { id: userId, email } = yield* CurrentUser
-          yield* repository.delete(userId)
-          yield* notify(email, "off")
+          const wasEnabled = yield* repository.delete(userId)
+          yield* wasEnabled ? notify(email, "off") : Effect.void
         }).pipe(Effect.withSpan("AuthenticatorService.disable")),
 
         useCode: Effect.fn("AuthenticatorService.useCode")(function* (userId: UserId, code: TwoFactorCode) {

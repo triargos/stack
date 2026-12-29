@@ -311,7 +311,12 @@ layer(testLayer())("Login", (it) => {
       yield* Effect.flatMap(readAuthenticatorCode, confirm)
 
       yield* browser.authenticator.disableAuthenticator()
+      const turnedOff = yield* readLastEmail(email)
+      assert.include(turnedOff, "was turned off")
       yield* logIn(otherBrowser, email)
+      yield* browser.authenticator.disableAuthenticator()
+      const afterSecondTurnOff = yield* readLastEmail(email)
+      assert.include(afterSecondTurnOff, "is your login code")
     }),
   )
 })

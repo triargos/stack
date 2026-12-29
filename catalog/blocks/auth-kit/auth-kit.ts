@@ -1,22 +1,12 @@
 import * as Catalog from "@stack-effect/author"
 import { ContractPackage } from "../../targets/contract/contract.ts"
-import { DbLayer, DbPackage } from "../../targets/db/db.ts"
+import { DbPackage } from "../../targets/db/db.ts"
 import { ModulesPackage } from "../../targets/modules/modules.ts"
 import { Package } from "../../targets/package/package.ts"
 import { Server } from "../../targets/server/server.ts"
-import { copyTemplates, replaceTemplate } from "../../templates.ts"
+import { addTable, addToApi, copyTemplates, exportFile, replaceTemplate } from "../../templates.ts"
 
 const AuthKitPackage = Package.named("auth-kit")
-
-const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
-
-const table = (field: string, from: string, name: string) =>
-  Catalog.typescript(Catalog.targetPath("src/schema.ts"), { from, named: [name] }).objectField({
-    target: "relations",
-    call: "defineRelations",
-    field,
-    value: name,
-  })
 
 const AuthKitCore = Catalog.module("auth-kit-core", {
   title: "AuthKit: core",
@@ -45,15 +35,14 @@ const AuthKitDb = Catalog.module("auth-kit-db", {
   visibility: "internal",
   on: [DbPackage],
   supportedRuntimes: ["node"],
-  dependencies: [Catalog.requiresModule(DbLayer, { on: DbPackage })],
   contributions: [
     copyTemplates("blocks/auth-kit/db"),
     exportFile("./user-table", "./src/user-table.ts"),
     exportFile("./postgres-rate-limiter-store", "./src/postgres-rate-limiter-store.ts"),
-    table("user", "./user-table.ts", "userTable"),
-    table("session", "./session-table.ts", "sessionTable"),
-    table("effectPersistence", "./effect-persistence-table.ts", "effectPersistenceTable"),
-    table("rateLimit", "./rate-limit-table.ts", "rateLimitTable"),
+    addTable("user", "userTable", "./user-table.ts"),
+    addTable("session", "sessionTable", "./session-table.ts"),
+    addTable("effectPersistence", "effectPersistenceTable", "./effect-persistence-table.ts"),
+    addTable("rateLimit", "rateLimitTable", "./rate-limit-table.ts"),
   ],
 })
 
@@ -72,10 +61,7 @@ const AuthKitContract = Catalog.module("auth-kit-contract", {
     }),
     exportFile("./login-policies", "./src/login/login-policies.ts"),
     exportFile("./session", "./src/session/session-api.ts"),
-    Catalog.typescript(Catalog.targetPath("src/api.ts"), {
-      from: "./session/session-api.ts",
-      named: ["SessionApi"],
-    }).callArgument({ target: "Api", call: 'HttpApi.make("api").add', argument: "SessionApi" }),
+    addToApi("SessionApi", "./session/session-api.ts"),
     Catalog.packageJson().workspace("@repo/auth-kit"),
   ],
 })

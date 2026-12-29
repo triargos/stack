@@ -1,4 +1,5 @@
-import { Effect, Schema } from "effect"
+import { Schema } from "effect"
+import { errorMessage } from "../error-message.ts"
 
 export class NoteTextInvalidHttpError extends Schema.TaggedError<
   NoteTextInvalidHttpError,
@@ -6,9 +7,7 @@ export class NoteTextInvalidHttpError extends Schema.TaggedError<
 >()(
   "NoteTextInvalidHttpError",
   {
-    message: Schema.String.pipe(
-      Schema.withConstructorDefault(Effect.succeed("Write some text for the note.")),
-    ),
+    message: errorMessage("Write some text for the note."),
   },
   { httpApiStatus: 422 },
 ) {}
@@ -16,8 +15,4 @@ export class NoteTextInvalidHttpError extends Schema.TaggedError<
 export class NoteNotFoundHttpError extends Schema.TaggedError<
   NoteNotFoundHttpError,
   { readonly brand: unique symbol }
->()(
-  "NoteNotFoundHttpError",
-  { message: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("This note doesn't exist."))) },
-  { httpApiStatus: 404 },
-) {}
+>()("NoteNotFoundHttpError", { message: errorMessage("This note doesn't exist.") }, { httpApiStatus: 404 }) {}

@@ -14,7 +14,8 @@ export class AuthenticatorRepository extends Context.Service<
       readonly timeStep: number
       readonly recoveryCodeHashes: ReadonlyArray<string>
     }): Effect.Effect<boolean>
-    delete(userId: UserId): Effect.Effect<void>
+    /** `false` when none was enabled. One whose setup is not finished goes too. */
+    delete(userId: UserId): Effect.Effect<boolean>
     useTimeStep(input: { readonly userId: UserId; readonly timeStep: number }): Effect.Effect<boolean>
     useRecoveryCode(input: {
       readonly userId: UserId

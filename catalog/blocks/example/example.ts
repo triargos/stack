@@ -4,9 +4,7 @@ import { ContractPackage } from "../../targets/contract/contract.ts"
 import { DbPackage } from "../../targets/db/db.ts"
 import { DomainPackage } from "../../targets/domain/domain.ts"
 import { Server } from "../../targets/server/server.ts"
-import { copyTemplates } from "../../templates.ts"
-
-const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
+import { addTable, addToApi, copyTemplates, exportFile } from "../../templates.ts"
 
 const ExampleDomain = Catalog.module("example-domain", {
   title: "Example: domain",
@@ -41,10 +39,7 @@ const ExampleContract = Catalog.module("example-contract", {
     copyTemplates("blocks/example/contract"),
     exportFile("./note-http-errors", "./src/note/note-http-errors.ts"),
     exportFile("./note-view", "./src/note/note-view.ts"),
-    Catalog.typescript(Catalog.targetPath("src/api.ts"), {
-      from: "./note/note-api.ts",
-      named: ["NoteApi"],
-    }).callArgument({ target: "Api", call: 'HttpApi.make("api").add', argument: "NoteApi" }),
+    addToApi("NoteApi", "./note/note-api.ts"),
   ],
 })
 
@@ -58,10 +53,7 @@ const ExampleDb = Catalog.module("example-db", {
   contributions: [
     copyTemplates("blocks/example/db"),
     exportFile("./note-table", "./src/note-table.ts"),
-    Catalog.typescript(Catalog.targetPath("src/schema.ts"), {
-      from: "./note-table.ts",
-      named: ["noteTable"],
-    }).objectField({ target: "relations", call: "defineRelations", field: "note", value: "noteTable" }),
+    addTable("note", "noteTable", "./note-table.ts"),
   ],
 })
 

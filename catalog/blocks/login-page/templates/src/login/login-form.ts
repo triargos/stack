@@ -75,7 +75,7 @@ const confirmTwoFactor = (code: TwoFactorCode) =>
     }),
   )
 
-const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
+export const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
 
 export const LoginFormNoDeps = Html.component({
   name: "LoginForm",
