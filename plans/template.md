@@ -45,7 +45,7 @@ Adapters live in `packages/modules` because a use case's `layer` names its defau
 | `identity-authentik` | verifies the forwarded or bearer token; register script | Authentik deploy | 0005 |
 | `example` | one aggregate through every layer: `Note { id, text, createdBy, createdAt }`, one command (create; rule: text not empty), one list query, tests | | |
 | `email` | `EmailService` port (`sendEmail`); Resend in production, file outbox in development | | 0007 |
-| `web` | `apps/web` on `effect/ui`, served by the server; the demo is `notes-page` | | 0002, 06-web |
+| `web` | `apps/web` on `effect/ui`, served by the server; the demo is `notes-page` | | 0002 |
 | `live` | rowcast in its own `rowcast` schema, HttpApi + SSE, `effect-ui` adapter | `web` | 0001, 0003 |
 | `mcp` | `/mcp` with `effect/ai` `McpServer`, same `CurrentUser` | an identity block | 0006, 0007 |
 | `workflows` | `apps/runner`, `Workflow`/`Activity` in `modules` | deferred | none |
@@ -91,7 +91,7 @@ Each step ends with the catalog's verify script green: from an empty directory i
 - [ ] 3b Vite+ for lint and format, with the Effect diagnostics as lint rules; format-on-edit and lint-before-stop hooks for Claude Code and Pi.
 - [x] 4 Dev stack: `pnpm dev` and its commands, on Docker Compose and an Effect CLI (0010; it began on Alchemy).
 - [ ] 5 `identity-dev`, `email`, `identity-better-auth`.
-- [x] 6 `web`, and its demo `notes-page`; the API moved under `/api` (plans/results/06-web.md).
+- [x] 6 `web`, and its demo `notes-page`; the API moved under `/api`.
 - [ ] 7 `live`, after the rowcast `table-schema` build is verified and spikes 1 and 3 rerun against it.
 - [ ] 8 `mcp`.
 - [ ] 9 `identity-authentik` and `deploy`.
