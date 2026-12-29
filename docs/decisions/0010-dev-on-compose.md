@@ -5,7 +5,7 @@ Status: adopted. It reverses step 4's "Alchemy in the base, no Compose": `pnpm d
 - The generated app's `pnpm dev` is `node dev/cli.ts`, built on `effect/cli` and `effect/process`. It has the commands `stop`, `down`, `describe`, `migrate`, `reset`, `psql`, `run`, `proxy trust|down` and `services down`.
 - `services.yaml` (Compose project `dev-postgres`) runs one PostgreSQL 18 per machine. Each checkout gets its own database, which a start creates when it is missing before it runs `pnpm db:migrate`.
 - `proxy.yaml`, `proxy.linux.yaml` and `Caddyfile` (project `dev-proxy`) run the machine's Caddy on port 443. Its state lives in `~/.local/state/dev-proxy` and its routes in `compose-routes/`. A running proxy that mounts that routes folder gets used instead, whichever project started it.
-- The server runs on the host with `node --watch` on a loopback port drawn at every start. `pnpm dev` prints `<app> answers at https://<branch>.<app>.localhost` once `/health` answers over HTTPS.
+- The server runs on the host with `node --watch` on a loopback port drawn at every start. `pnpm dev` prints `<app> answers at https://<branch>.<app>.localhost` once `/api/health` answers over HTTPS.
 - Removed: the vendored `dev/platform/` (1,253 lines), `dev/stack.ts` (139 lines) and `UPSTREAM.md`, the lint and format exemptions and the relaxed `dev/tsconfig.json`, and the `alchemy`, `@alchemy.run/docker`, `pg` and `@types/pg` dependencies.
 
 ## Why

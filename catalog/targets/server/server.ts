@@ -1,7 +1,6 @@
 import * as Catalog from "@stack-effect/author"
 import { ModulesLayer, ModulesPackage } from "../modules/modules.ts"
 import { ContractLayer, ContractPackage } from "../contract/contract.ts"
-import { DbLayer, DbPackage } from "../db/db.ts"
 import { DomainLayer, DomainPackage } from "../domain/domain.ts"
 import { copyTemplates } from "../../templates.ts"
 
@@ -27,12 +26,10 @@ export const ServerCore = Catalog.module("server-core", {
     Catalog.requiresModule(DomainLayer, { on: DomainPackage }),
     Catalog.requiresModule(ModulesLayer, { on: ModulesPackage }),
     Catalog.requiresModule(ContractLayer, { on: ContractPackage }),
-    Catalog.requiresModule(DbLayer, { on: DbPackage }),
   ],
   contributions: [
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().workspace("@repo/modules"),
     Catalog.packageJson().workspace("@repo/contract"),
-    Catalog.packageJson().workspace("@repo/db"),
   ],
 })

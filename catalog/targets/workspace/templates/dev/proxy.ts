@@ -52,7 +52,7 @@ const reverseProxy = (path: string, port: number) =>
   Array.join([`\treverse_proxy ${path} ${upstreamHost}:${port} {`, "\t\tlb_try_duration 5s", "\t}"], "\n")
 
 /** The loopback ports behind a host: `server` answers `/api`, `web` every other path, as the server does in production. */
-export interface Ports {
+interface Ports {
   readonly server: number
   readonly web: number
 }

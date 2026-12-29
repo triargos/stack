@@ -53,7 +53,7 @@ const isOwnProxy = (address: NetAddress.IpAddress) =>
   NetAddress.isLoopback(address) ||
   (NetAddress.isIpv4Address(address) ? NetAddress.isPrivate(address) : NetAddress.isUniqueLocal(address))
 
-export const Security = HttpRouter.middleware(
+export const SecurityLayer = HttpRouter.middleware(
   (httpEffect) =>
     Effect.gen(function* () {
       yield* addResponseHeaders

@@ -37,7 +37,7 @@ import { SecureRandom } from "effect/crypto"
 import { type Cookies, FetchHttpClient, HttpClient, HttpEffect, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { TestClock, TestConsole } from "effect/testing"
-import { Identity } from "../src/identity.ts"
+import { IdentityLayer } from "../src/identity.ts"
 import { LoginControllerLayer } from "../src/login/login-controller.ts"
 import { SessionControllerLayer } from "../src/session/session-controller.ts"
 import { TwoFactorControllerLayer } from "../src/two-factor/two-factor-controller.ts"
@@ -47,7 +47,7 @@ const LoginBlockApi = HttpApi.make("api").add(LoginApi, SessionApi, TwoFactorApi
 
 const Routes = HttpApiBuilder.layer(LoginBlockApi).pipe(
   Layer.provide([LoginControllerLayer, SessionControllerLayer, TwoFactorControllerLayer]),
-  Layer.provide(Identity),
+  Layer.provide(IdentityLayer),
   Layer.provide(Layer.succeed(AppEnvironment, "development")),
 )
 
