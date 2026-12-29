@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./motion.css";
+
+/* Small, hard-edged shadows, lit from above: `key` for what is pressed, `tile` for what lies on the page. */
+@theme {
+  --shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 1px 1px rgb(0 0 0 / 0.12), 0 2px 3px -1px rgb(0 0 0 / 0.16);
+  --shadow-tile: inset 0 -1px 0 rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.05), 0 2px 3px -1px rgb(0 0 0 / 0.05);
+  --shadow-field: inset 0 1px 1px rgb(0 0 0 / 0.04), 0 1px 0 rgb(0 0 0 / 0.02);
+  --shadow-panel: 0 1px 1px rgb(0 0 0 / 0.04), 0 4px 8px -2px rgb(0 0 0 / 0.06), 0 16px 32px -12px rgb(0 0 0 / 0.12);
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -20,6 +29,7 @@
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.49 0.2 27.4);
+    --success: oklch(0.5 0.12 155);
     --border: oklch(0.945 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
@@ -55,6 +65,7 @@
     --accent: oklch(0.269 0 0);
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
+    --success: oklch(0.75 0.14 155);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
@@ -89,6 +100,7 @@
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -140,6 +152,21 @@
 }
 
 @layer components {
+  .group\/button {
+    &.bg-primary {
+      @apply shadow-key;
+    }
+    &:is(.bg-background, .bg-secondary, .bg-destructive\/10) {
+      @apply shadow-tile;
+    }
+    &:active {
+      @apply shadow-none;
+    }
+  }
+  [data-slot="input"] {
+    @apply shadow-field;
+  }
+
   /* On touch screens a button takes taps 4px above and below it: two that are stacked 8px apart don't overlap. */
   @media (pointer: coarse) {
     .group\/button:is(.h-8, .size-8):not([data-slot="button-group"] *) {

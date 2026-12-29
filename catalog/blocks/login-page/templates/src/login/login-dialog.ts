@@ -44,8 +44,9 @@ export const LoginDialogNoDeps = Html.component({
   view: (h, { request }) =>
     h.dialog
       .class(
-        "m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10",
+        "m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-popover p-6 text-popover-foreground shadow-panel ring-1 ring-foreground/8",
       )
+      .style({ viewTransitionName: "login-dialog" })
       .attr("aria-labelledby", "login-dialog-title")
       .modal(Option.isSome(request))
       .on("cancel", LoginDialogMessage.CancelledDialog())
@@ -55,6 +56,7 @@ export const LoginDialogNoDeps = Html.component({
             h.h2
               .class("text-lg font-medium tracking-tight")
               .id("login-dialog-title")
+              .style({ viewTransitionName: "login-title" })
               .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
             h.div.class("flex flex-col gap-2").children(
               LoginForm(h, {
@@ -64,9 +66,9 @@ export const LoginDialogNoDeps = Html.component({
                 }),
                 onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
               }),
-              Button(h, { variant: "ghost", onPress: LoginDialogMessage.CancelledDialog() }).children(
-                "Cancel",
-              ),
+              Button(h, { variant: "ghost", onPress: LoginDialogMessage.CancelledDialog() })
+                .style({ viewTransitionName: "login-cancel" })
+                .children("Cancel"),
             ),
           ),
       ),

@@ -114,7 +114,7 @@ export const LoginFormNoDeps = Html.component({
             ),
           ),
       }),
-    SucceededStartLogin: ($) => $.evolve({ step: "Code", code: "" }).run(focus(CodeInput)),
+    SucceededStartLogin: ($) => $.evolve({ step: "Code", code: "" }).run(focus(CodeInput)).viewTransition(),
     FailedStartLogin: ($, { reason }) => $.evolve({ error: reason }),
     UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
     UpdatedTwoFactorCode: ($, { twoFactorCode }) => $.evolve({ twoFactorCode: cleanCode(twoFactorCode) }),
@@ -133,9 +133,11 @@ export const LoginFormNoDeps = Html.component({
       return $.evolve({ error: "" }).run(confirmLogin(code.value, twoFactorCode))
     },
     SucceededConfirmLogin: ($) => $.emit(LoginFormEvents.LoggedIn()),
-    RequiredTwoFactorCode: ($) => $.evolve({ step: "TwoFactorCode", error: "" }).run(focus(CodeInput)),
+    RequiredTwoFactorCode: ($) =>
+      $.evolve({ step: "TwoFactorCode", error: "" }).run(focus(CodeInput)).viewTransition(),
     FailedConfirmLogin: ($, { reason }) => $.evolve({ error: reason }),
-    ClickedNewCode: ($) => $.evolve({ step: "Email", twoFactorCode: "", error: "" }).run(focus(EmailInput)),
+    ClickedNewCode: ($) =>
+      $.evolve({ step: "Email", twoFactorCode: "", error: "" }).run(focus(EmailInput)).viewTransition(),
   },
   view: (h, { step, email, code, twoFactorCode, error }) => {
     const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin)
@@ -144,6 +146,7 @@ export const LoginFormNoDeps = Html.component({
       return h.form
         .key(step)
         .class("flex flex-col gap-4")
+        .style({ viewTransitionName: "login-step" })
         .on("submit", LoginFormMessage.SubmittedEmail())
         .children(
           h.props.email === undefined
@@ -164,13 +167,16 @@ export const LoginFormNoDeps = Html.component({
               })
             : h.p.class("text-sm").children(`We'll send a code to ${email}.`),
           h.props.email !== undefined && error !== "" && FieldError(h).children(error),
-          Button(h, { props: { type: "submit", disabled: running } }).children("Email me a code"),
+          Button(h, { props: { type: "submit", disabled: running } })
+            .attr("aria-busy", running ? "true" : undefined)
+            .children("Email me a code"),
         )
     }
 
     return h.form
       .key(step)
       .class("flex flex-col gap-4")
+      .style({ viewTransitionName: "login-step" })
       .on("submit", LoginFormMessage.SubmittedCode())
       .children(
         step === "Code"
@@ -181,11 +187,12 @@ export const LoginFormNoDeps = Html.component({
                   FieldLabel(h, { field }).children("Code from the email"),
                   Input(h, {
                     element: field.control(h.input),
+                    class: "text-center font-mono tracking-[0.5em]",
                     props: { value: code },
                     onUpdate: ({ value }) => LoginFormMessage.UpdatedCode({ code: value }),
                   })
                     .ref(CodeInput)
-                    .attrs({ autocomplete: "one-time-code", inputmode: "numeric" }),
+                    .attrs({ autocomplete: "one-time-code", inputmode: "numeric", placeholder: "00000000" }),
                   FieldError(h, { field })?.children(error),
                 ),
             })
@@ -204,14 +211,14 @@ export const LoginFormNoDeps = Html.component({
                   FieldError(h, { field })?.children(error),
                 ),
             }),
-        h.div
-          .class("flex flex-col gap-2")
-          .children(
-            Button(h, { props: { type: "submit", disabled: running } }).children("Log in"),
-            Button(h, { variant: "ghost", onPress: LoginFormMessage.ClickedNewCode() }).children(
-              "Send a new code",
-            ),
+        h.div.class("flex flex-col gap-2").children(
+          Button(h, { props: { type: "submit", disabled: running } })
+            .attr("aria-busy", running ? "true" : undefined)
+            .children("Log in"),
+          Button(h, { variant: "ghost", onPress: LoginFormMessage.ClickedNewCode() }).children(
+            "Send a new code",
           ),
+        ),
       )
   },
 })

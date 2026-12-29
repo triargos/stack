@@ -166,7 +166,7 @@ export const SecurityPageNoDeps = Html.component({
       error !== "" &&
         setupUri === "" &&
         Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
-      h.div.class("divide-y border-y").children(
+      h.div.class("stagger divide-y border-y").children(
         h.section.class("flex items-center justify-between gap-4 py-4").children(
           h.div.class("flex flex-col gap-0.5").children(
             h.h2("Account"),
@@ -194,14 +194,39 @@ export const SecurityPageNoDeps = Html.component({
         ),
         h.section.class("flex flex-col gap-6 py-4").children(
           h.div.class("flex items-center justify-between gap-4").children(
-            h.div
-              .class("flex flex-col gap-0.5")
-              .children(
+            h.div.class("flex flex-col gap-0.5").children(
+              h.div.class("flex items-center gap-2").children(
                 h.h2("Two-factor authentication"),
-                h.p
-                  .class("text-muted-foreground")
-                  .children("A second step when you log in: a code from your authenticator app."),
+                AsyncResult.match(h.queries.twoFactor, {
+                  onInitial: () => null,
+                  onFailure: () => null,
+                  onSuccess: ({ value: { enabled } }) =>
+                    enabled &&
+                    h.span
+                      .class(
+                        "flex items-center gap-1 rounded-md bg-success/8 px-1.5 text-xs/5 font-medium text-success shadow-tile ring-1 ring-success/20 ring-inset",
+                      )
+                      .children(
+                        h.svg
+                          .class("draw-in size-3")
+                          .attrs({
+                            viewBox: "0 0 24 24",
+                            fill: "none",
+                            stroke: "currentColor",
+                            "stroke-width": "3",
+                            "stroke-linecap": "round",
+                            "stroke-linejoin": "round",
+                            "aria-hidden": "true",
+                          })
+                          .children(h.el("path").attrs({ d: "m5 13 4 4L19 7", pathLength: "1" })),
+                        "On",
+                      ),
+                }),
               ),
+              h.p
+                .class("text-muted-foreground")
+                .children("A second step when you log in: a code from your authenticator app."),
+            ),
             AsyncResult.match(h.queries.twoFactor, {
               onInitial: () => null,
               onFailure: () => null,
@@ -210,24 +235,34 @@ export const SecurityPageNoDeps = Html.component({
                   return Button(h, {
                     variant: "destructive",
                     onPress: SecurityPageMessage.ClickedTurnOff(),
-                  }).children("Turn off")
+                  })
+                    .key("DisableTwoFactor")
+                    .attr("aria-busy", h.isRunning(DisableTwoFactor) ? "true" : undefined)
+                    .children("Turn off")
                 }
 
                 return setupUri === ""
-                  ? Button(h, { onPress: SecurityPageMessage.ClickedTurnOn() }).children("Turn on")
+                  ? Button(h, { onPress: SecurityPageMessage.ClickedTurnOn() })
+                      .key("StartTwoFactorSetup")
+                      .attr("aria-busy", h.isRunning(StartTwoFactorSetup) ? "true" : undefined)
+                      .children("Turn on")
                   : null
               },
             }),
           ),
           setupUri !== "" &&
             h.form
-              .class("flex flex-col gap-6 sm:flex-row sm:items-center")
+              .class("unfold flex flex-col gap-6 p-1 -m-1 sm:flex-row sm:items-center")
               .on("submit", SecurityPageMessage.SubmittedCode())
               .children(
-                h.img.class("size-40 shrink-0 rounded-xl border").attrs({
-                  alt: "QR code for your authenticator app",
-                  src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
-                }),
+                h.div
+                  .class("size-40 shrink-0 self-start rounded-xl border bg-background p-1 shadow-tile")
+                  .children(
+                    h.img.class("sweep-in size-full").attrs({
+                      alt: "QR code for your authenticator app",
+                      src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
+                    }),
+                  ),
                 h.div.class("flex w-full flex-col gap-4").children(
                   h.div
                     .class("flex flex-col gap-0.5")
@@ -251,7 +286,9 @@ export const SecurityPageNoDeps = Html.component({
                             autocomplete: "one-time-code",
                             inputmode: "numeric",
                           }),
-                          Button(h, { props: { type: "submit" } }).children("Confirm"),
+                          Button(h, { props: { type: "submit" } })
+                            .attr("aria-busy", h.isRunning(EnableTwoFactor) ? "true" : undefined)
+                            .children("Confirm"),
                         ),
                         FieldError(h, { field })?.children(error),
                       ),
@@ -267,9 +304,14 @@ export const SecurityPageNoDeps = Html.component({
                   "Two-factor authentication is on. Keep these codes: each logs you in once without the app.",
                 ),
                 h.ul
-                  .class("grid grid-cols-2 gap-2 rounded-xl bg-muted p-4 font-mono text-xs")
+                  .class("stagger grid grid-cols-2 gap-2 font-mono text-xs sm:grid-cols-4")
                   .children(
-                    Array.map(recoveryCodes, (recoveryCode) => h.li.key(recoveryCode).children(recoveryCode)),
+                    Array.map(recoveryCodes, (recoveryCode) =>
+                      h.li
+                        .key(recoveryCode)
+                        .class("rounded-md border bg-background py-1.5 text-center shadow-tile")
+                        .children(recoveryCode),
+                    ),
                   ),
               ),
         ),
