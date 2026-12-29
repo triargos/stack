@@ -23,7 +23,11 @@ const WebServer = Catalog.module("web-server", {
   supportedRuntimes: ["node"],
   contributions: [
     copyTemplates("blocks/web/server"),
-    Catalog.mergeLayer(Catalog.targetPath("src/main.ts"), { into: "Routes", from: "./web.ts", name: "Web" }),
+    Catalog.mergeLayer(Catalog.targetPath("src/main.ts"), {
+      into: "Routes",
+      from: "./web.ts",
+      name: "WebLayer",
+    }),
   ],
 })
 
