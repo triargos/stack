@@ -177,10 +177,14 @@ export const LoginFormNoDeps = Html.component({
               }).attrs({ autocomplete: "one-time-code" }),
             ),
         alert,
-        Button(h, { props: { type: "submit", disabled: running } }).children("Log in"),
-        Button(h, { variant: "ghost", onPress: LoginFormMessage.ClickedNewCode() }).children(
-          "Send a new code",
-        ),
+        h.div
+          .class("flex flex-col gap-2")
+          .children(
+            Button(h, { props: { type: "submit", disabled: running } }).children("Log in"),
+            Button(h, { variant: "ghost", onPress: LoginFormMessage.ClickedNewCode() }).children(
+              "Send a new code",
+            ),
+          ),
       )
   },
 })

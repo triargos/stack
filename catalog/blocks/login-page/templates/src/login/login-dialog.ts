@@ -56,15 +56,17 @@ export const LoginDialogNoDeps = Html.component({
               .class("text-lg font-semibold tracking-tight")
               .id("login-dialog-title")
               .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
-            LoginForm(h, {
-              props: Option.match(request.value.email, {
-                onNone: () => ({}),
-                onSome: (email) => ({ email }),
+            h.div.class("flex flex-col gap-2").children(
+              LoginForm(h, {
+                props: Option.match(request.value.email, {
+                  onNone: () => ({}),
+                  onSome: (email) => ({ email }),
+                }),
+                onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
               }),
-              onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
-            }),
-            Button(h, { variant: "outline", onPress: LoginDialogMessage.CancelledDialog() }).children(
-              "Cancel",
+              Button(h, { variant: "outline", onPress: LoginDialogMessage.CancelledDialog() }).children(
+                "Cancel",
+              ),
             ),
           ),
       ),
