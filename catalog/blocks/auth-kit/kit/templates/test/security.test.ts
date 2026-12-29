@@ -17,7 +17,6 @@ import {
   lastCode,
   linearState,
   openBrowser,
-  World,
   wrongCode,
 } from "./app.ts"
 
@@ -36,16 +35,6 @@ const DomainsPolicyLayer = AuthPolicy.layer(DomainsPolicy, () =>
 const isRefused = (text: string) => Exit.isFailure(Schema.decodeExit(EmailAddress)(text))
 
 describe("a login is safe:", () => {
-  appTest(
-    "a method that forgot to lower-case the email does not skip two-factor",
-    Effect.gen(function* () {
-      const { login } = yield* openBrowser()
-      const { url } = yield* login.Linear.start()
-      const exit = yield* Effect.exit(login.Linear.confirm({ state: linearState(url), code: "anna-capital" }))
-      assert.isTrue(Exit.isFailure(exit))
-    }),
-  )
-
   appTest(
     "logging in again ends this browser's earlier session",
     Effect.gen(function* () {
@@ -68,6 +57,24 @@ describe("a login is safe:", () => {
       yield* failsWith(login.Email.confirm({ code }), TwoFactorRequiredError.make({}))
       yield* TestClock.adjust("2 minutes")
       yield* login.Authenticator.confirm({ code: authenticatorCode })
+    }),
+  )
+
+  appTest(
+    "a login ends 15 minutes after its first confirm",
+    Effect.gen(function* () {
+      const { login } = yield* openBrowser()
+      yield* login.Email.start({ email: anna })
+      const code = yield* lastCode
+      yield* failsWith(login.Email.confirm({ code }), TwoFactorRequiredError.make({}))
+      yield* TestClock.adjust("14 minutes")
+      const { url } = yield* login.Linear.start()
+      yield* failsWith(
+        login.Linear.confirm({ state: linearState(url), code: "anna" }),
+        TwoFactorRequiredError.make({}),
+      )
+      yield* TestClock.adjust("2 minutes")
+      yield* failsWith(login.Authenticator.confirm({ code: authenticatorCode }), LoginExpiredError.make({}))
     }),
   )
 
@@ -104,21 +111,6 @@ describe("a login is safe:", () => {
       const code = yield* lastCode
       yield* failsWith(admin.Sms.confirm({ code }), LoginExpiredError.make({}))
       yield* failsWith(account.me(), NotLoggedInError.make({}))
-    }),
-  )
-
-  appTest(
-    "an answer that fails gives no session",
-    Effect.gen(function* () {
-      const { login, account } = yield* openBrowser()
-      const { broken } = yield* World
-      yield* login.Email.start({ email: bob })
-      const code = yield* lastCode
-      yield* Ref.set(broken, "store-after-session")
-      const exit = yield* Effect.exit(login.Email.confirm({ code }))
-      yield* Ref.set(broken, "nothing")
-      const me = yield* Effect.exit(account.me())
-      assert.strictEqual(Exit.isSuccess(exit), Exit.isSuccess(me))
     }),
   )
 

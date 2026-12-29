@@ -20,14 +20,15 @@ pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/he
 
 The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
 
-| Package             | Holds                                                                                                                                                      | Imports                   |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing                   |
-| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing                   |
-| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain                    |
-| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db      |
-| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | domain, contract, modules |
-| `apps/web` (block)  | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract                  |
+| Package                     | Holds                                                                                                                                                      | Imports                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `packages/domain`           | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing                   |
+| `packages/db`               | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing                   |
+| `packages/contract`         | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain                    |
+| `packages/modules`          | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db      |
+| `packages/auth-kit` (block) | AuthKit: the parts to build a login from                                                                                                                   | nothing                   |
+| `apps/server`               | controllers, error mapping, the identity adapter, wiring                                                                                                   | domain, contract, modules |
+| `apps/web` (block)          | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract                  |
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 

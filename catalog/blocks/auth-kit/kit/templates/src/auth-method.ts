@@ -2,11 +2,10 @@ import { type Cause, Context, Effect, Layer, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApiSchema } from "effect/http-api"
 import { type Persistence, RateLimiter } from "effect/persistence"
-import { capture } from "./handler.ts"
+import { capture } from "./capture.ts"
 import { LOGIN_CONFIRMS, SECOND_FACTOR_CONFIRMS } from "./limits.ts"
 import { CurrentLogin, type Login, LoginIdentity } from "./login.ts"
-import { TooManyTriesError } from "./login-error.ts"
-import { decodeSaved, PendingLogins, PendingLoginsLayer } from "./pending-logins.ts"
+import { decodeSaved, PendingLogins, PendingLoginsLayer, tooManyTries } from "./pending-logins.ts"
 
 export type AnySchema = Schema.Codec<unknown, unknown>
 
@@ -88,17 +87,6 @@ type StorageServices = Persistence.Persistence | RateLimiter.RateLimiter
 /** @effect-expect-leaking HttpServerRequest */
 const handlersKey = <Name extends string>(name: Name) =>
   Context.Service<MethodLayer<Name>, MethodHandlers>(`@repo/auth-kit/method/${name}`)
-
-const isRateLimiterError = Schema.is(RateLimiter.RateLimiterError)
-
-const isRateLimitExceeded = Schema.is(RateLimiter.RateLimitExceeded)
-
-const tooManyTries = <A, E, R>(effect: Effect.Effect<A, E | RateLimiter.RateLimiterError, R>) =>
-  Effect.catchIf(effect, isRateLimiterError, (error) =>
-    isRateLimitExceeded(error.reason)
-      ? Effect.fail(TooManyTriesError.make({ retryAfter: error.reason.retryAfter }))
-      : Effect.die(error),
-  )
 
 /** The schema's own error would show the value, and so the code. */
 const encodeOrDie = (schema: AnySchema, value: AnySchema["Type"]) =>

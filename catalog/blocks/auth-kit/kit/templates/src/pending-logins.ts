@@ -3,11 +3,12 @@ import { Aead, Digest, Kdf, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { IpNetwork, NetAddress } from "effect/net"
-import { Persistable, Persistence } from "effect/persistence"
+import { Persistable, Persistence, RateLimiter } from "effect/persistence"
 import { LOGIN_STARTS } from "./limits.ts"
 import { type Confirmation, Login, LoginIdentity } from "./login.ts"
-import { LoginExpiredError } from "./login-error.ts"
-import { LoginTries, LoginTriesLayer, type Tries } from "./login-tries.ts"
+import { LoginExpiredError, TooManyTriesError } from "./login-error.ts"
+
+type Tries = { readonly limit: number; readonly window: Duration.Input }
 
 const LOGIN_DURATION = Duration.minutes(15)
 
@@ -41,13 +42,11 @@ const IdentityJson = LoginIdentity.pipe(Schema.toCodecJson, Schema.fromJsonStrin
 const loginOf = (identity: LoginIdentity, confirmations: Login["confirmations"]) =>
   Login.make({ ...identity, confirmations })
 
-const withoutOldConfirmations = (login: Login, now: DateTime.Utc) => {
+/** Ends the login as a whole: without its first confirmation, a second factor would be left alone. */
+const isRecent = ({ confirmations }: Login, now: DateTime.Utc) => {
   const oldest = DateTime.subtractDuration(now, LOGIN_DURATION)
-  const confirmations = Array.filter(login.confirmations, ({ at }) => DateTime.isGreaterThan(at, oldest))
 
-  return Array.isReadonlyArrayNonEmpty(confirmations)
-    ? Option.some(loginOf(login, confirmations))
-    : Option.none()
+  return Array.every(confirmations, ({ at }) => DateTime.isGreaterThan(at, oldest))
 }
 
 /** One person has a whole /64 of IPv6 addresses. */
@@ -67,6 +66,17 @@ const setLoginCookie = (id: string) =>
 
 const loginExpired = () => LoginExpiredError.make({})
 
+const isRateLimiterError = Schema.is(RateLimiter.RateLimiterError)
+
+const isRateLimitExceeded = Schema.is(RateLimiter.RateLimitExceeded)
+
+export const tooManyTries = <A, E, R>(effect: Effect.Effect<A, E | RateLimiter.RateLimiterError, R>) =>
+  Effect.catchIf(effect, isRateLimiterError, (error) =>
+    isRateLimitExceeded(error.reason)
+      ? Effect.fail(TooManyTriesError.make({ retryAfter: error.reason.retryAfter }))
+      : Effect.die(error),
+  )
+
 /** A deploy may have changed the schema. Its own error would show the value, and so the code. */
 export const decodeSaved = <A, I>(schema: Schema.Codec<A, I>, saved: I) =>
   Effect.fromOption(Schema.decodeOption(schema)(saved), loginExpired)
@@ -80,9 +90,13 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
       const kdf = yield* Kdf.Kdf
       const aead = yield* Aead.Aead
       const secureRandom = yield* SecureRandom.SecureRandom
-      const loginTries = yield* LoginTries
+      const rateLimiter = yield* RateLimiter.RateLimiter
       const persistence = yield* Persistence.Persistence
       const store = yield* persistence.make({ storeId: "login", timeToLive: () => LOGIN_DURATION })
+
+      /** Not in a database transaction: one that fails would give the try back. */
+      const takeTry = (name: string, subject: string, tries: Tries) =>
+        rateLimiter.consume({ ...tries, key: `login/${name}/${subject}` }).pipe(tooManyTries, Effect.asVoid)
 
       const sha256 = (text: string) => digest.digestHex(Digest.sha256, new TextEncoder().encode(text))
 
@@ -137,7 +151,7 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
         return {
           keys,
           challenge: pending.challenge,
-          login: Option.flatMap(pending.login, (login) => withoutOldConfirmations(login, now)),
+          login: Option.filter(pending.login, (login) => isRecent(login, now)),
         }
       })
 
@@ -153,7 +167,7 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
           const { remoteAddress } = yield* HttpServerRequest.HttpServerRequest
           const network = Option.match(remoteAddress, { onNone: () => "unknown", onSome: networkOf })
 
-          yield* loginTries.take("start", network, LOGIN_STARTS)
+          yield* takeTry("start", network, LOGIN_STARTS)
         }).pipe(Effect.withSpan("PendingLogins.takeStart")),
 
         saveChallenge: Effect.fn("PendingLogins.saveChallenge")(function* (
@@ -191,7 +205,7 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
         takeTryOfLogin: Effect.fn("PendingLogins.takeTryOfLogin")(function* (method: string, tries: Tries) {
           const { keys } = yield* find
 
-          yield* loginTries.take(method, keys.entry.storageKey, tries)
+          yield* takeTry(method, keys.entry.storageKey, tries)
         }),
 
         takeTryOfIdentity: Effect.fn("PendingLogins.takeTryOfIdentity")(function* (
@@ -200,16 +214,16 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
           tries: Tries,
         ) {
           const text = yield* Effect.orDie(Schema.encodeEffect(IdentityJson)(identity))
-          yield* loginTries.take(name, text, tries)
+          yield* takeTry(name, text, tries)
         }),
 
         /** Lets one of several parallel requests through. */
         claim: Effect.fn("PendingLogins.claim")(function* (name: string) {
           const { keys } = yield* find
 
-          yield* loginTries
-            .take(`${name}/once`, keys.entry.storageKey, { limit: 1, window: LOGIN_DURATION })
-            .pipe(Effect.mapError(loginExpired))
+          yield* takeTry(`${name}/once`, keys.entry.storageKey, { limit: 1, window: LOGIN_DURATION }).pipe(
+            Effect.mapError(loginExpired),
+          )
         }),
 
         /** Keeps what other methods have confirmed about the same identity, and drops it for another one. */
@@ -252,7 +266,6 @@ export class PendingLogins extends Context.Service<PendingLogins>()(
 export const PendingLoginsLayerNoDeps = Layer.effect(PendingLogins, PendingLogins.make)
 
 export const PendingLoginsLayer = PendingLoginsLayerNoDeps.pipe(
-  Layer.provide(LoginTriesLayer),
   Layer.provide([Digest.layerWebCrypto, Kdf.layerWebCrypto, Aead.layerWebCrypto]),
   Layer.provide(SecureRandom.layerWebCrypto),
 )

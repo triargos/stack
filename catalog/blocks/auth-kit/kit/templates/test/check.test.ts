@@ -4,7 +4,7 @@ import { type User, UserService } from "../examples/session-service.ts"
 import { AuthenticatorService } from "../examples/authenticator-login.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
 import {
-  AllowedDomainsPolicyLayer,
+  AllowedDomainPolicyLayer,
   ExistingUsersPolicy,
   ExistingUsersPolicyLayer,
   NoAccountError,
@@ -26,7 +26,7 @@ const findAnna = (email: EmailAddress) =>
   Effect.succeed(email === anna ? Option.some(annaUser) : Option.none())
 
 const PoliciesLayer = Layer.mergeAll(
-  AllowedDomainsPolicyLayer,
+  AllowedDomainPolicyLayer,
   TwoFactorPolicyLayer,
   ExistingUsersPolicyLayer,
 ).pipe(
@@ -43,7 +43,6 @@ const PoliciesLayer = Layer.mergeAll(
     ConfigProvider.layer(
       ConfigProvider.fromUnknown({
         LOGIN_EMAIL_DOMAINS: "example.com",
-        LOGIN_LINEAR_WORKSPACE_ID: "our-workspace",
       }),
     ),
   ]),

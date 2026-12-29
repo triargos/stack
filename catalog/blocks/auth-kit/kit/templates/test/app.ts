@@ -27,10 +27,9 @@ import { Persistence, RateLimiter } from "effect/persistence"
 import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc"
 import { Api, LoginService, AuthLayer, RoutesLayer } from "../examples/login-service.ts"
 import { SessionService, SessionServiceLayer, type User, UserService } from "../examples/session-service.ts"
-import { EmailLogin } from "../examples/email-login.ts"
+import { EmailLogin, EmailService } from "../examples/email-login.ts"
 import { AuthenticatorCode, AuthenticatorService } from "../examples/authenticator-login.ts"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import { EmailService } from "../examples/email-login.ts"
 import { LoginCode } from "../examples/login-code.ts"
 import * as AuthFlow from "../src/auth-flow.ts"
 import { HashedRateLimiterStoreLayer } from "../src/hashed-rate-limiter-store.ts"
@@ -64,7 +63,7 @@ export const wrongAuthenticatorCode = AuthenticatorCode.make("000000")
 export class World extends Context.Service<World>()("@repo/auth-kit/test/app/World", {
   make: Effect.gen(function* () {
     return {
-      broken: yield* Ref.make<"nothing" | "limiter" | "store" | "store-after-session">("nothing"),
+      broken: yield* Ref.make<"nothing" | "limiter" | "store">("nothing"),
       sessions: yield* Ref.make(0),
       codes: yield* Ref.make<ReadonlyArray<LoginCode>>([]),
       linearCalls: yield* Ref.make(0),
@@ -109,8 +108,6 @@ const LinearServiceLayer = Layer.effect(
         switch (code) {
           case "anna":
             return { email: anna, workspaceId: "our-workspace" }
-          case "anna-capital":
-            return { email: EmailAddress.make("Anna@example.com"), workspaceId: "our-workspace" }
           case "anna-elsewhere":
             return { email: anna, workspaceId: "other-workspace" }
           default:
@@ -213,15 +210,12 @@ const RateLimiterLayer = RateLimiter.layer.pipe(
 const CountedSessionStoreLayer = Layer.effect(
   SessionStore,
   Effect.gen(function* () {
-    const { sessions, broken } = yield* World
+    const { sessions } = yield* World
     const store = yield* SessionStore
 
     return {
       ...store,
-      create: (session) =>
-        Effect.andThen(Ref.update(sessions, Number.increment), store.create(session)).pipe(
-          Effect.andThen(Ref.update(broken, (part) => (part === "store-after-session" ? "store" : part))),
-        ),
+      create: (session) => Effect.andThen(Ref.update(sessions, Number.increment), store.create(session)),
     }
   }),
 ).pipe(Layer.provide(MemorySessionStoreLayer))

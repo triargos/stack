@@ -29,7 +29,7 @@ confirm  -> AuthKit          finds the challenge, counts the try
 ```ts
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
   methods: [LinearLogin],
-  policies: [AllowedDomainsPolicy],
+  policies: [AllowedDomainPolicy],
 }) {}
 ```
 
@@ -45,7 +45,7 @@ export const LoginServiceLayer = AuthFlow.layer(LoginService, {
 })
 ```
 
-4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, and storage: Effect's `Persistence` for started logins and `RateLimiter` for counted tries, and a `SessionStore`. `UserService` is the app's own. One that is missing is a type error with its name, such as `PolicyLayer<"AllowedDomains">`.
+4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, and storage: Effect's `Persistence` for started logins and `RateLimiter` for counted tries, its store in `HashedRateLimiterStoreLayer` because keys hold email addresses, and a `SessionStore`. `UserService` is the app's own. One that is missing is a type error with its name, such as `PolicyLayer<"AllowedDomain">`.
 
 ## A method
 

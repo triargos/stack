@@ -10,7 +10,7 @@ import {
 } from "effect/http-api"
 import type { Persistence, RateLimiter } from "effect/persistence"
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc"
-import { capture } from "./handler.ts"
+import { capture } from "./capture.ts"
 import { CurrentLogin, type Login } from "./login.ts"
 import { LoginExpiredError, LoginUnavailableError, TooManyTriesError } from "./login-error.ts"
 import type { AnyError, AnyMethod, AnyPayload, AnySchema, MethodLayer, Start } from "./auth-method.ts"

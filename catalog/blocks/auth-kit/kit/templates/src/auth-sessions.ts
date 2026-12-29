@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApiMiddleware } from "effect/http-api"
-import { capture } from "./handler.ts"
+import { capture } from "./capture.ts"
 import { CurrentLogin, Login } from "./login.ts"
 import { NotLoggedInError } from "./login-error.ts"
 

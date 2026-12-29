@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect"
 import { HttpApiMiddleware } from "effect/http-api"
 import type { AnyError } from "./auth-method.ts"
-import { capture } from "./handler.ts"
+import { capture } from "./capture.ts"
 import { CurrentLogin, type Login } from "./login.ts"
 
 /** Comes from the layer of the policy called `Name`. */

@@ -9,16 +9,16 @@ export class DomainNotAllowedError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("DomainNotAllowedError", {}, { httpApiStatus: 403 }) {}
 
-export const AllowedDomainsPolicy = AuthPolicy.make("AllowedDomains", { error: [DomainNotAllowedError] })
+export const AllowedDomainPolicy = AuthPolicy.make("AllowedDomain", { error: [DomainNotAllowedError] })
 
 const EmailDomain = Schema.Trim.pipe(Schema.decode(SchemaTransformation.toLowerCase()))
 
-export const AllowedDomainsPolicyLayer = Layer.unwrap(
+export const AllowedDomainPolicyLayer = Layer.unwrap(
   Effect.gen(function* () {
     const domains = yield* Config.Array(EmailDomain, "LOGIN_EMAIL_DOMAINS")
 
     return AuthPolicy.layer(
-      AllowedDomainsPolicy,
+      AllowedDomainPolicy,
       Effect.fnUntraced(function* ({ email }) {
         const isAllowed = Array.some(domains, (domain) => String.endsWith(`@${domain}`)(email))
 
