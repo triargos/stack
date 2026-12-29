@@ -5,7 +5,7 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 ## Commands
 
 - `pnpm dev`: starts the machine's PostgreSQL and HTTPS proxy with Docker Compose, creates and migrates this checkout's database, and runs the server and, when there is an `apps/web`, Vite in watch mode at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C or `pnpm dev stop` stops them; the services keep running. It needs Docker with Compose v2.24 or newer, port 443 free or held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
-- `pnpm dev run <command…>`: runs a command with the app's environment (`APP_ENVIRONMENT`, `DATABASE_URL`, `BASE_URL`, `NODE_EXTRA_CA_CERTS`) once `pnpm dev` has started. Tests that use the database run as `pnpm dev run pnpm test`.
+- `pnpm dev run <command…>`: runs a command with the app's environment (`APP_ENVIRONMENT`, `DATABASE_URL`, `BASE_URL`, `NODE_EXTRA_CA_CERTS`, and `apps/server/.env.example`); `pnpm dev` need not run. Tests that use the database run as `pnpm dev run pnpm test`.
 - `pnpm dev psql`: opens psql on the app's database; its arguments pass to psql (`pnpm dev psql -c '\dt'`). `pnpm dev migrate` applies pending migrations; `pnpm dev reset` replaces the database with an empty one and migrates it.
 - `pnpm dev down`: removes this checkout's database and route. Stop `pnpm dev` first. `pnpm dev describe` lists every dev command.
 - `pnpm dev proxy trust`: once per machine, so browsers trust the HTTPS URL (macOS keychain).

@@ -23,7 +23,7 @@ const parent = (path: string) => String.replace(path, /\/[^/]+$/, "")
 export const repoRoot = parent(import.meta.dirname)
 
 /** This checkout's files that no other checkout shares, ignored by git. */
-export const local = `${repoRoot}/.dev`
+const local = `${repoRoot}/.dev`
 
 /** Why a dev command stopped, in one line for the person who ran it. */
 export class DevError extends Schema.TaggedError<DevError, { readonly brand: unique symbol }>()("DevError", {
@@ -39,7 +39,7 @@ const cannotRun = (command: string, args: ReadonlyArray<string>, reason: string)
 
 export type Env = Readonly<Record<string, string | Redacted.Redacted>>
 
-export interface RunOptions {
+interface RunOptions {
   readonly env?: Env
   readonly cwd?: string
 }
