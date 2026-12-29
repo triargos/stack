@@ -1,12 +1,10 @@
 import { Context, Deferred, Effect, Layer, Option, Stream, SubscriptionRef } from "effect"
 
 type OpenPrompt = {
-  /** Whose login it is, when the app knows. */
   readonly email: Option.Option<string>
   readonly loggedIn: Deferred.Deferred<boolean>
 }
 
-/** Asks the person to log in, from anywhere in the app: `LoginDialog` shows what is asked here. */
 export class LoginPrompt extends Context.Service<LoginPrompt>()(
   "{{stack:packageName}}/login/login-prompt/LoginPrompt",
   {
@@ -33,10 +31,8 @@ export class LoginPrompt extends Context.Service<LoginPrompt>()(
       )
 
       return {
-        /** What is asked right now. */
         changes: SubscriptionRef.changes(current).pipe(Stream.map(Option.map(({ email }) => ({ email })))),
 
-        /** Waits for the person to log in, together with whoever asks meanwhile. `false`: they would rather not. */
         requestLogin: Effect.fn("LoginPrompt.requestLogin")(function* (email: Option.Option<string>) {
           const loggedIn = yield* Deferred.make<boolean>()
 
@@ -51,7 +47,6 @@ export class LoginPrompt extends Context.Service<LoginPrompt>()(
           })
         }),
 
-        /** Answers everyone who waits: with a login in every tab, and with a cancel in this one. */
         close: Effect.fn("LoginPrompt.close")(function* ({ loggedIn }: { readonly loggedIn: boolean }) {
           yield* answer(loggedIn)
 

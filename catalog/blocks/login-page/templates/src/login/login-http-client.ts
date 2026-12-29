@@ -2,7 +2,6 @@ import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 import { LoginPrompt, LoginPromptLayer } from "./login-prompt.ts"
 
-/** `RecentLoginRequiredHttpError` says whose login it wants; the other 401 cannot know. */
 const readEmail = (response: HttpClientResponse.HttpClientResponse) =>
   response.pipe(
     HttpClientResponse.schemaBodyJson(Schema.Struct({ email: Schema.String })),
@@ -10,10 +9,7 @@ const readEmail = (response: HttpClientResponse.HttpClientResponse) =>
     Effect.option,
   )
 
-/**
- * Every 401 means: log in, then ask again. So the page asks the person to, sends the same request once more, and
- * whoever sent it only sees the answer to that. If they cancel, the 401 is the answer.
- */
+/** Every 401 means: log in, then ask again. Whoever sent the request only sees the last answer. */
 export const LoginHttpClientLayerNoDeps = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {

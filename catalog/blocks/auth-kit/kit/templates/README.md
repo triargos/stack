@@ -22,6 +22,22 @@ confirm  -> AuthKit          finds the challenge, counts the try
          -> your onSuccess   once: creates the user and the session
 ```
 
+## What the app has already
+
+| In               |                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `@repo/contract` | `identity`: `CurrentUser` and `SessionService`. `login-policies`: the three policies below.          |
+| `@repo/modules`  | `user-service`: `UserService`. `session-service-layer`. `login-policy-layers`.                       |
+| `auth-storage`   | `AuthStorageLayer`: sessions on Better Auth; started logins and counted tries on Postgres, or Redis. |
+
+| Policy                | Lets in                                                    |
+| --------------------- | ---------------------------------------------------------- |
+| `AllowedDomainPolicy` | the email domains in `LOGIN_EMAIL_DOMAINS`                 |
+| `RegistrationPolicy`  | users, and with `REGISTRATION=open` everyone else          |
+| `RecentLoginPolicy`   | who logged in within ten minutes, for a sensitive endpoint |
+
+The `two-factor` block adds `TwoFactorLogin` and `TwoFactorPolicy`. The `login` block is a login made of all this: read it first if you have it.
+
 ## Build a login
 
 1. Declare it in `packages/contract/src/login/login-service.ts`, and export the file in `package.json`:
@@ -29,7 +45,7 @@ confirm  -> AuthKit          finds the challenge, counts the try
 ```ts
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
   methods: [LinearLogin],
-  policies: [AllowedDomainsPolicy],
+  policies: [AllowedDomainPolicy, RegistrationPolicy],
 }) {}
 ```
 
@@ -45,7 +61,9 @@ export const LoginServiceLayer = AuthFlow.layer(LoginService, {
 })
 ```
 
-4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, and storage: Effect's `Persistence` for started logins and `RateLimiter` for counted tries, and a `SessionStore`. `UserService` is the app's own. One that is missing is a type error with its name, such as `PolicyLayer<"AllowedDomains">`.
+4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, and `AuthStorageLayer`. One that is missing is a type error with its name, such as `PolicyLayer<"Registration">`.
+
+The server needs `BASE_URL`, `DATABASE_URL`, `SESSION_SECRET`, `LOGIN_EMAIL_DOMAINS` and `REGISTRATION`; `pnpm dev` sets them. The first server that starts also needs the right to create tables: Effect checks for `effect_persistence`, although a migration has made it.
 
 ## A method
 
@@ -59,7 +77,7 @@ export const EmailLogin = AuthMethod.make("Email", {
 - **The challenge** is what the server remembers between the two steps: the right code, or an OAuth `state` and PKCE verifier. The browser only has a cookie that points to it. So `confirm` works only in the browser that called `start`, for a link in an email too.
 - `confirm` returns `{ email }`. Return only an address that the method or the provider has verified: whoever has it is that user.
 - What else it found out goes in a `confirmation` schema. A policy reads it with `login.get(EmailLogin)`.
-- **Policies run at `confirm`, not at `start`.** So a stranger can make the app send an email to any address, within the limits. If only some addresses may get one, check that in your `start`.
+- **Policies run at `confirm`, not at `start`.** So a stranger can make the app send an email to any address, within the limits. If only some addresses may get one, call `UserService.requireAllowedDomain` in your `start`.
 - **A method that sends something needs its own limit**, per address, with `RateLimiter.makeWithRateLimiter`. A stranger can use that limit up.
 - **A second factor** has `secondFactor: true`. Its handlers read `CurrentLogin` and return nothing: it never logs anyone in alone. It needs a policy that asks for it (`TwoFactorPolicy`), and the page goes on with it when it gets that policy's error. Its `start` is optional: `sms-login.ts` has one, `authenticator-login.ts` has none.
 - `EmailAddress` trims and lowercases what it decodes, so a policy can compare it.
@@ -89,10 +107,10 @@ export class AccountApi extends HttpApiGroup.make("account")
     HttpApiEndpoint.get("me", "/me", { success: Me }),
     HttpApiEndpoint.post("deleteAccount", "/me/delete").middleware(RecentLoginPolicy.Require),
   )
-  .middleware(SessionService.RequireLogin) {}
+  .middleware(IdentityMiddleware) {}
 ```
 
-`RequireLogin` gives the handler `CurrentUser`, which is your type, and `CurrentLogin`. `Require` checks any policy against the login of the session.
+`IdentityMiddleware` is `SessionService.RequireLogin`. It gives the handler `CurrentUser`, which is your type, and `CurrentLogin`. `Require` checks any policy against the login of the session.
 
 ## In the browser
 
@@ -114,9 +132,13 @@ They are in `src/limits.ts`, always on: 30 starts per network and 5 confirms per
 
 ## Test it
 
-`test/app.ts` has a whole app in memory, with browsers that keep their cookies: copy from there. Keep its `https://` URL: the cookies are `Secure`, and over `http://` the test's browser drops them, which looks like a `LoginExpiredError`.
+`packages/modules/test/auth-storage.test.ts` logs in over HTTP on the real database: copy its `AppFetchLayer` and `openBrowser`. Three things to keep from it:
+
+- An `https://` URL: the cookies are `Secure`, and over `http://` the test's browser drops them, which looks like a `LoginExpiredError`.
+- A network of its own for each run: the limit per network is in the database, and outlives the run.
+- `excludeTestServices: true`: the database does not follow the test clock.
 
 ## What it leaves to the app
 
-- Turning on an authenticator app or registering a passkey: ordinary endpoints for someone who is logged in, behind `RecentLoginPolicy.Require`.
+- Turning on an authenticator app or registering a passkey: ordinary endpoints for someone who is logged in, behind `RecentLoginPolicy.Require`. The `two-factor` block has them for an authenticator app.
 - Refusing requests from other sites: the server's `security.ts` does.

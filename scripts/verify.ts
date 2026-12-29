@@ -156,11 +156,14 @@ const verify = Effect.gen(function* () {
   // AuthKit without the login block, for a login of one's own.
   const authKitName = `${name}-auth-kit`
   const pnpmInAuthKit = pnpmIn(`${folder}/${authKitName}`)
-  yield* create(folder, authKitName, "server/:auth-kit")
+  yield* create(folder, authKitName, "server/:auth-kit", "server/:example")
   yield* pnpmInAuthKit(...install)
   yield* pnpmInAuthKit("format")
   yield* pnpmInAuthKit("check")
-  yield* pnpmInAuthKit("test")
+  const authKitMigrations = fs.readDirectory(`${folder}/${authKitName}/packages/db/drizzle`)
+  const authKitMigrationsBefore = yield* authKitMigrations
+  yield* pnpmInAuthKit("db:generate")
+  yield* expect("AuthKit's migration makes its tables", authKitMigrations, authKitMigrationsBefore)
 
   // The app in development and as built, on one database.
   const containersBefore = yield* step("find the dev containers that run already", devContainers)
@@ -178,6 +181,10 @@ const verify = Effect.gen(function* () {
     yield* pnpm("dev", "stop")
     yield* pnpm("dev", "down")
     yield* expect("`pnpm dev down` removed both", devTraces, { databases: 0, routes: 0 })
+
+    yield* pnpmInAuthKit("dev", "run", "pnpm", "test").pipe(
+      Effect.ensuring(Effect.ignore(pnpmInAuthKit("dev", "down"))),
+    )
   }).pipe(
     Effect.onError(() => pnpm("dev", "stop").pipe(Effect.andThen(pnpm("dev", "down")), Effect.ignore)),
     Effect.scoped,

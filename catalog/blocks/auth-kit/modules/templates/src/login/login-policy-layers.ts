@@ -1,0 +1,28 @@
+import * as AuthPolicy from "@repo/auth-kit/AuthPolicy"
+import {
+  AllowedDomainPolicy,
+  LoginNotRecentError,
+  RecentLoginPolicy,
+  RegistrationPolicy,
+} from "@repo/contract/login-policies"
+import { Array, DateTime, Effect, Layer } from "effect"
+import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
+
+export const AllowedDomainPolicyLayer = AuthPolicy.layer(AllowedDomainPolicy, ({ email }) =>
+  UserService.use((users) => users.requireAllowedDomain(email)),
+).pipe(Layer.provide(UserServiceLayer))
+
+export const RegistrationPolicyLayer = AuthPolicy.layer(RegistrationPolicy, ({ email }) =>
+  UserService.use((users) => users.requireRegistration(email)),
+).pipe(Layer.provide(UserServiceLayer))
+
+export const RecentLoginPolicyLayer = AuthPolicy.layer(
+  RecentLoginPolicy,
+  Effect.fnUntraced(function* ({ confirmations, email }) {
+    const now = yield* DateTime.now
+    const oldest = DateTime.subtractDuration(now, "10 minutes")
+    const isRecent = Array.some(confirmations, ({ at }) => DateTime.isGreaterThan(at, oldest))
+
+    return yield* isRecent ? Effect.void : LoginNotRecentError.make({ email })
+  }),
+)

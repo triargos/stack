@@ -1,0 +1,64 @@
+import * as AuthMethod from "@repo/auth-kit/AuthMethod"
+import { EmailAddress } from "@repo/auth-kit/login"
+import {
+  EmailLogin,
+  LoginCode,
+  LoginCodeInvalidError,
+  LoginEmailNotSentError,
+} from "@repo/contract/email-login"
+import { Config, Effect, Layer, Schema, String } from "effect"
+import { SecureRandom } from "effect/crypto"
+import { RateLimiter } from "effect/persistence"
+import { AuthStorageLayer } from "../auth/infrastructure/auth-storage.ts"
+import { EmailService } from "../email/application/email-service.ts"
+import { EmailServiceLayer } from "../email/infrastructure/email-service-layer.ts"
+import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
+
+const loginEmail = (code: LoginCode, baseUrl: string) => ({
+  subject: `${code} is your login code`,
+  text: `Your login code is ${code}. Or open this link in the browser where you asked for it:
+
+${baseUrl}/login?code=${code}
+
+It works once, for 15 minutes. Give the code to nobody. If you didn't ask for it, ignore this email.
+`,
+})
+
+export const EmailLoginLayerNoDeps = Layer.unwrap(
+  Effect.gen(function* () {
+    const baseUrl = yield* Config.String("BASE_URL")
+
+    return AuthMethod.layer(EmailLogin, {
+      challenge: Schema.Struct({ email: EmailAddress, code: LoginCode }),
+
+      start: Effect.fnUntraced(function* ({ email }) {
+        const users = yield* UserService
+        const emails = yield* EmailService
+        const secureRandom = yield* SecureRandom.SecureRandom
+        const withRateLimit = yield* RateLimiter.makeWithRateLimiter
+
+        yield* users.requireAllowedDomain(email)
+
+        const number = yield* secureRandom.intBetween(0, 99_999_999)
+        const code = LoginCode.make(String.padStart(8, "0")(`${number}`))
+
+        yield* emails.sendEmail({ to: email, ...loginEmail(code, baseUrl) }).pipe(
+          Effect.tapError((error) => Effect.logError("A login email was not sent", error)),
+          Effect.catchTag("EmailNotSentError", () => LoginEmailNotSentError.make({})),
+          withRateLimit({ key: `login-email/${email}`, limit: 5, window: "15 minutes" }),
+        )
+
+        return { challenge: { email, code } }
+      }),
+
+      confirm: ({ code }, challenge) =>
+        code === challenge.code
+          ? Effect.succeed({ email: challenge.email })
+          : Effect.fail(LoginCodeInvalidError.make({})),
+    })
+  }),
+)
+
+export const EmailLoginLayer = EmailLoginLayerNoDeps.pipe(
+  Layer.provide([UserServiceLayer, EmailServiceLayer, SecureRandom.layerWebCrypto, AuthStorageLayer]),
+)
