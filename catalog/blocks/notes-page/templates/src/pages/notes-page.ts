@@ -4,6 +4,10 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
+import { Alert, AlertDescription } from "../components/ui/alert.ts"
+import { Button } from "../components/ui/button.ts"
+import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
+import { Input } from "../components/ui/input.ts"
 
 export class ListNotes extends UiHttpApi.QueryService<ListNotes>()("notes/ListNotes", {
   api: Api,
@@ -24,48 +28,91 @@ export class CreateNote extends UiHttpApi.CommandService<CreateNote>()("notes/Cr
 const NotesPageMessage = UiSchema.TaggedEnum({
   UpdatedText: { text: Schema.String },
   SubmittedNote: {},
-  CreatedNote: {},
+  CreatedNote: { noteId: Schema.String },
   FailedToCreateNote: { reason: Schema.String },
 })
 
 export const NotesPageNoDeps = Html.component({
   name: "NotesPage",
-  model: Schema.Struct({ text: Schema.String, error: Schema.String }),
+  model: Schema.Struct({ text: Schema.String, error: Schema.String, justAdded: Schema.String }),
   message: NotesPageMessage,
   queries: { notes: { query: ListNotes, args: () => ({}) } },
 }).make({
-  init: () => ({ text: "", error: "" }),
+  init: () => ({ text: "", error: "", justAdded: "" }),
   update: {
     UpdatedText: ($, { text }) => $.evolve({ text }),
     SubmittedNote: ($) =>
       $.evolve({ error: "" }).run(
         CreateNote.make({ payload: { text: $.model.text } }).pipe(
           Command.match({
-            onSuccess: () => NotesPageMessage.CreatedNote(),
+            onSuccess: ({ noteId }) => NotesPageMessage.CreatedNote({ noteId }),
             onFailure: ({ message }) => NotesPageMessage.FailedToCreateNote({ reason: message }),
           }),
         ),
       ),
-    CreatedNote: ($) => $.evolve({ text: "" }),
+    CreatedNote: ($, { noteId }) => $.evolve({ text: "", justAdded: noteId }),
     FailedToCreateNote: ($, { reason }) => $.evolve({ error: reason }),
   },
   head: () => [Head.title("Notes")],
-  view: (h, { text, error }) =>
-    h.section(
-      h.h1("Notes"),
-      h.form.on("submit", NotesPageMessage.SubmittedNote()).children(
-        h.label(
-          "New note",
-          h.input.value(text).on("input", ({ value }) => NotesPageMessage.UpdatedText({ text: value })),
+  view: (h, { text, error, justAdded }) =>
+    h.section.class("flex flex-col gap-6").children(
+      h.header
+        .class("flex flex-col gap-1")
+        .children(
+          h.h1("Notes"),
+          h.p.class("text-muted-foreground").children("Write down what you want to keep."),
         ),
-        h.button.disabled(h.isRunning(CreateNote)).children("Create"),
-        error !== "" && h.p.attr("role", "alert").children(error),
+      h.form.on("submit", NotesPageMessage.SubmittedNote()).children(
+        FieldPrimitive(h, {
+          props: { invalid: error !== "" },
+          view: (field) =>
+            Field(h, { field }).children(
+              FieldLabel(h, { field, class: "sr-only" }).children("New note"),
+              h.div.class("flex gap-2").children(
+                Input(h, {
+                  element: field.control(h.input),
+                  props: { value: text },
+                  onUpdate: ({ value }) => NotesPageMessage.UpdatedText({ text: value }),
+                }).attr("placeholder", "Write a note…"),
+                Button(h, { props: { type: "submit", disabled: h.isRunning(CreateNote) } })
+                  .attr("aria-busy", h.isRunning(CreateNote) ? "true" : undefined)
+                  .children("Create"),
+              ),
+              FieldError(h, { field })?.children(error),
+            ),
+        }),
       ),
       AsyncResult.match(h.queries.notes, {
-        onInitial: () => h.p("Loading notes…"),
-        onFailure: () => h.p.attr("role", "alert").children("The notes couldn't be loaded."),
+        onInitial: () =>
+          h.div.children(
+            h.p.class("sr-only").children("Loading notes…"),
+            h.div
+              .class("divide-y border-y")
+              .attr("aria-hidden", "true")
+              .children(
+                Array.map(["w-1/3", "w-1/2", "w-1/4"], (width) =>
+                  h.div
+                    .key(width)
+                    .class("flex h-11 items-center")
+                    .children(h.div.class(`h-2.5 motion-safe:animate-pulse rounded-sm bg-muted ${width}`)),
+                ),
+              ),
+          ),
+        onFailure: () =>
+          Alert(h, { variant: "destructive" }).children(
+            AlertDescription(h).children("The notes couldn't be loaded."),
+          ),
         onSuccess: ({ value: notes }) =>
-          h.ul(Array.map(notes, (note) => h.li.key(note.noteId).children(note.text))),
+          notes.length === 0
+            ? h.p.class("text-muted-foreground").children("No notes yet.")
+            : h.ul.class("stagger divide-y border-y").children(
+                Array.map(notes, (note) =>
+                  h.li
+                    .class(note.noteId === justAdded ? "just-added py-3" : "py-3")
+                    .key(note.noteId)
+                    .children(note.text),
+                ),
+              ),
       }),
     ),
 })
