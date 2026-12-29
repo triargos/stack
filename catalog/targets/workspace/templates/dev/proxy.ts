@@ -18,6 +18,9 @@ export const runningProxies = capture("docker", [
   "--quiet",
   "--filter",
   `volume=${composeRoutes}`,
+  // Docker Desktop matches a bind mount only by its path inside the VM. Repeated filters mean "either".
+  "--filter",
+  `volume=/host_mnt${composeRoutes}`,
 ]).pipe(Effect.map((ids) => Array.filter(String.split(ids, "\n"), String.isNonEmpty)))
 
 const defaultBranches = new Set(["main", "master"])
