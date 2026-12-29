@@ -45,6 +45,16 @@ The API is under `/api`; every other path belongs to `apps/web`, when the `web` 
 
 To add a page, write `apps/web/src/pages/<name>-page.ts`, give it a route in `src/routes.ts` and a case in the `AppRoute.match` of `src/app.ts`. Its queries and commands come from the endpoints, through `UiHttpApi` and `ApiClient` (`src/api-client.ts`). When the `notes-page` block is installed, `src/pages/notes-page.ts` and its test are the reference.
 
+## HTTP errors
+
+A service fails with domain errors, which know nothing of HTTP. Only the edge names an `…HttpError` and its status: a controller, or the layer of an AuthKit method or policy. It turns each one over with `catchTag`:
+
+```ts
+useCode(email, code).pipe(
+  Effect.catchTag("TwoFactorCodeInvalidError", () => TwoFactorCodeInvalidHttpError.make({})),
+)
+```
+
 ## Database errors
 
 Queries on `Db` fail with tagged errors that name the table's constraints. In a repository, turn the violations a caller can act on into domain errors with `catchConstraints`; every other database error dies:

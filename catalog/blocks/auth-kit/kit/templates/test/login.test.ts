@@ -64,11 +64,11 @@ const isTooManyTries = Schema.is(TooManyTriesError)
 
 const isLoginUnavailable = Schema.is(LoginUnavailableError)
 
-describe.each(["HttpApi", "RPC"] as const)("a login over %s", (transport) => {
+describe("a login", () => {
   appTest(
     "goes from the first step to a session, and works once",
     Effect.gen(function* () {
-      const { login, account } = yield* openBrowser(transport)
+      const { login, account } = yield* openBrowser()
 
       const { url } = yield* login.Linear.start()
       const confirmation = { state: linearState(url), code: "anna" }
@@ -93,7 +93,7 @@ describe.each(["HttpApi", "RPC"] as const)("a login over %s", (transport) => {
   appTest(
     "tells how long to wait after too many tries",
     Effect.gen(function* () {
-      const { login } = yield* openBrowser(transport)
+      const { login } = yield* openBrowser()
       yield* login.Email.start({ email: bob })
 
       yield* Effect.repeat(failsWith(login.Email.confirm({ code: wrongCode }), CodeInvalidError.make({})), {
@@ -110,7 +110,7 @@ describe.each(["HttpApi", "RPC"] as const)("a login over %s", (transport) => {
   appTest(
     "fails with LoginUnavailableError when the server cannot be reached",
     Effect.gen(function* () {
-      const { login } = yield* openBrowser(transport)
+      const { login } = yield* openBrowser()
       const error = yield* Effect.flip(login.Email.start({ email: bob }))
       assert(isLoginUnavailable(error))
     }).pipe(Effect.provideService(FetchHttpClient.Fetch, () => Promise.reject(new Error("offline")))),

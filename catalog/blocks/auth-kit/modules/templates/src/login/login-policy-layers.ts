@@ -1,19 +1,25 @@
 import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import {
   AllowedDomainPolicy,
-  LoginNotRecentError,
+  DomainNotAllowedHttpError,
+  LoginNotRecentHttpError,
   RecentLoginPolicy,
+  RegistrationClosedHttpError,
   RegistrationPolicy,
 } from "@repo/contract/login-policies"
 import { Array, DateTime, Effect, Layer } from "effect"
 import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
 
 export const AllowedDomainPolicyLayer = AuthPolicy.layer(AllowedDomainPolicy, ({ email }) =>
-  UserService.use((users) => users.requireAllowedDomain(email)),
+  UserService.use((users) => users.requireAllowedDomain(email)).pipe(
+    Effect.catchTag("DomainNotAllowedError", () => DomainNotAllowedHttpError.make({})),
+  ),
 ).pipe(Layer.provide(UserServiceLayer))
 
 export const RegistrationPolicyLayer = AuthPolicy.layer(RegistrationPolicy, ({ email }) =>
-  UserService.use((users) => users.requireRegistration(email)),
+  UserService.use((users) => users.requireRegistration(email)).pipe(
+    Effect.catchTag("RegistrationClosedError", () => RegistrationClosedHttpError.make({})),
+  ),
 ).pipe(Layer.provide(UserServiceLayer))
 
 export const RecentLoginPolicyLayer = AuthPolicy.layer(
@@ -23,6 +29,6 @@ export const RecentLoginPolicyLayer = AuthPolicy.layer(
     const oldest = DateTime.subtractDuration(now, "10 minutes")
     const isRecent = Array.some(confirmations, ({ at }) => DateTime.isGreaterThan(at, oldest))
 
-    return yield* isRecent ? Effect.void : LoginNotRecentError.make({ email })
+    return yield* isRecent ? Effect.void : LoginNotRecentHttpError.make({ email })
   }),
 )

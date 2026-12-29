@@ -1,5 +1,4 @@
 import type { EmailAddress } from "@repo/auth-kit/login"
-import { DomainNotAllowedError, RegistrationClosedError } from "@repo/contract/login-policies"
 import { Array, Config, Context, Effect, Layer, Option, Schema, String } from "effect"
 import { DrizzleUserRepositoryLayer } from "../infrastructure/drizzle-user-repository.ts"
 import { UserRepository } from "./user-repository.ts"
@@ -11,6 +10,16 @@ const EmailDomain = Schema.String.check(
 )
 
 const Registration = Schema.Literals(["open", "closed"])
+
+export class DomainNotAllowedError extends Schema.TaggedError<
+  DomainNotAllowedError,
+  { readonly brand: unique symbol }
+>()("DomainNotAllowedError", {}) {}
+
+export class RegistrationClosedError extends Schema.TaggedError<
+  RegistrationClosedError,
+  { readonly brand: unique symbol }
+>()("RegistrationClosedError", {}) {}
 
 export class UserService extends Context.Service<UserService>()(
   "@repo/modules/user/application/user-service/UserService",

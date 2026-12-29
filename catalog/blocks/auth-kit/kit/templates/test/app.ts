@@ -22,9 +22,8 @@ import {
   HttpEffect,
   HttpRouter,
 } from "effect/http"
-import { HttpApiClient } from "effect/http-api"
+import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { Persistence, RateLimiter } from "effect/persistence"
-import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc"
 import { Api, LoginService, AuthLayer, RoutesLayer } from "../examples/login-service.ts"
 import { SessionService, SessionServiceLayer, type User, UserService } from "../examples/session-service.ts"
 import { EmailLogin, EmailService } from "../examples/email-login.ts"
@@ -234,21 +233,21 @@ const AdminLoginServiceLayer = AuthFlow.layer(AdminLoginService, {
   }),
 }).pipe(Layer.provide(SessionServiceLayer))
 
+const AdminApi = HttpApi.make("admin")
+  .add(...AdminLoginService.groups)
+  .prefix("/admin")
+
 const Routes = Layer.mergeAll(
   RoutesLayer,
-  RpcServer.layerHttp({ group: AdminLoginService.rpcs, path: "/admin-rpc", protocol: "http" }).pipe(
-    Layer.provide(AuthFlow.layerRpc(AdminLoginService)),
+  HttpApiBuilder.layer(AdminApi).pipe(
+    Layer.provide(AuthFlow.layerHttpApi(AdminLoginService, AdminApi)),
     Layer.provide([AuthLayer, AdminLoginServiceLayer, SmsLoginLayer, SmsPolicyLayer]),
     Layer.provide(TextMessageServiceLayer),
-  ),
-  RpcServer.layerHttp({ group: LoginService.rpcs, path: "/rpc", protocol: "http" }).pipe(
-    Layer.provide(AuthFlow.layerRpc(LoginService)),
-    Layer.provide(AuthLayer),
   ),
 ).pipe(
   Layer.provide([EmailServiceLayer, LinearServiceLayer, AuthenticatorServiceLayer, UserServiceLayer]),
   Layer.provide([CountedSessionStoreLayer, PersistenceLayer, RateLimiterLayer]),
-  Layer.provide([SecureRandom.layerWebCrypto, RpcSerialization.layerJson]),
+  Layer.provide(SecureRandom.layerWebCrypto),
 )
 
 const AppFetchLayer = Layer.effect(
@@ -276,47 +275,30 @@ const AppLayer = Layer.mergeAll(AppFetchLayer, FetchHttpClient.layer).pipe(
   Layer.provideMerge(Layer.effect(World, World.make)),
 )
 
-const HttpApiLogin = AuthFlow.layerHttpApiClient(LoginService).pipe(
-  Layer.provide(
-    Layer.effect(
-      HttpClient.HttpClient,
-      HttpClient.HttpClient.pipe(Effect.map(HttpClient.mapRequest(HttpClientRequest.prependUrl(baseUrl)))),
-    ),
-  ),
-)
-
-const RpcLogin = AuthFlow.layerRpcClient(LoginService).pipe(
-  Layer.provide(RpcClient.layerProtocolHttp({ url: `${baseUrl}/rpc` })),
-  Layer.provide(RpcSerialization.layerJson),
-)
-
-const AdminRpcLogin = AuthFlow.layerRpcClient(AdminLoginService).pipe(
-  Layer.provide(RpcClient.layerProtocolHttp({ url: `${baseUrl}/admin-rpc` })),
-  Layer.provide(RpcSerialization.layerJson),
-)
-
 /** Each browser has its own cookies. */
-export const openBrowser = Effect.fnUntraced(function* (transport: "HttpApi" | "RPC" = "HttpApi") {
+export const openBrowser = Effect.fnUntraced(function* () {
   const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
-
   const httpClient = yield* HttpClient.HttpClient
   const client = HttpClient.withCookiesRef(httpClient, cookies)
 
-  const context = yield* Layer.build(
-    (transport === "RPC" ? RpcLogin : HttpApiLogin).pipe(
-      Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
-    ),
-  )
+  const clientAt = (url: string) =>
+    client.pipe(
+      HttpClient.mapRequest(HttpClientRequest.prependUrl(url)),
+      Layer.succeed(HttpClient.HttpClient),
+    )
 
-  const adminContext = yield* Layer.build(
-    AdminRpcLogin.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client))),
+  const context = yield* Layer.build(
+    Layer.mergeAll(
+      AuthFlow.layerHttpApiClient(LoginService).pipe(Layer.provide(clientAt(baseUrl))),
+      AuthFlow.layerHttpApiClient(AdminLoginService).pipe(Layer.provide(clientAt(`${baseUrl}/admin`))),
+    ),
   )
 
   const { account } = yield* HttpApiClient.makeWith(Api, { httpClient: client, baseUrl })
 
   return {
     login: Context.get(context, LoginService),
-    admin: Context.get(adminContext, AdminLoginService),
+    admin: Context.get(context, AdminLoginService),
     account,
     client,
     cookies,

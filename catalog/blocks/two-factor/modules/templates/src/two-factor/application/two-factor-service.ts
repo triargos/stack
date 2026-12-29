@@ -1,5 +1,5 @@
 import type { EmailAddress } from "@repo/auth-kit/login"
-import type { TwoFactorCodeInvalidError } from "@repo/contract/two-factor-login"
+import type { TwoFactorCodeInvalidError } from "@repo/domain/two-factor-error"
 import type { TwoFactorCode } from "@repo/domain/two-factor"
 import { Context, type Effect } from "effect"
 

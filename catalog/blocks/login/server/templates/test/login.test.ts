@@ -3,15 +3,15 @@ import { assert, layer } from "@effect/vitest"
 import { EmailAddress } from "@repo/auth-kit/login"
 import { LoginExpiredError, NotLoggedInError, TooManyTriesError } from "@repo/auth-kit/login-error"
 import { AuthenticatorApi } from "@repo/contract/authenticator-api"
-import { LoginCode, LoginCodeInvalidError } from "@repo/contract/email-login"
+import { LoginCode, LoginCodeInvalidHttpError } from "@repo/contract/email-login"
 import {
-  DomainNotAllowedError,
-  LoginNotRecentError,
-  RegistrationClosedError,
+  DomainNotAllowedHttpError,
+  LoginNotRecentHttpError,
+  RegistrationClosedHttpError,
 } from "@repo/contract/login-policies"
 import { LoginService } from "@repo/contract/login-service"
 import { SessionApi } from "@repo/contract/session"
-import { TwoFactorCodeInvalidError, TwoFactorRequiredError } from "@repo/contract/two-factor-login"
+import { TwoFactorCodeInvalidHttpError, TwoFactorRequiredHttpError } from "@repo/contract/two-factor-login"
 import { AuthenticatorSecret, type TwoFactorCode } from "@repo/domain/two-factor"
 import { AppEnvironment } from "@repo/modules/app-environment"
 import { AuthenticatorCodes, AuthenticatorCodesLayer } from "@repo/modules/authenticator-codes"
@@ -160,7 +160,7 @@ const logIn = Effect.fn("logIn")(function* (
   yield* twoFactorCode === undefined
     ? confirm
     : confirm.pipe(
-        Effect.catchTag("TwoFactorRequiredError", () =>
+        Effect.catchTag("TwoFactorRequiredHttpError", () =>
           browser.twoFactor.confirm({ payload: { code: twoFactorCode } }),
         ),
       )
@@ -235,7 +235,7 @@ layer(testLayer())("Login", (it) => {
       const code = yield* readLoginCode(email)
       const guess = browser.email.confirm({ payload: { code: otherCode(code) } }).pipe(Effect.flip)
       const refusals = yield* Effect.replicateEffect(guess, 12, { concurrency: 12 })
-      assert.lengthOf(Array.filter(refusals, Schema.is(LoginCodeInvalidError)), 5)
+      assert.lengthOf(Array.filter(refusals, Schema.is(LoginCodeInvalidHttpError)), 5)
 
       const refusal = yield* Effect.flip(browser.email.confirm({ payload: { code } }))
       assert.isTrue(isTooManyTries(refusal))
@@ -264,7 +264,7 @@ layer(testLayer())("Login", (it) => {
       yield* TestClock.adjust("10 minutes")
       yield* browser.session.getCurrentUser()
       const refusal = yield* Effect.flip(browser.authenticator.setUpAuthenticator())
-      assert.deepStrictEqual(refusal, LoginNotRecentError.make({ email }))
+      assert.deepStrictEqual(refusal, LoginNotRecentHttpError.make({ email }))
 
       yield* logIn(browser, email)
       yield* browser.authenticator.setUpAuthenticator()
@@ -290,7 +290,7 @@ layer(testLayer())("Login", (it) => {
       const code = yield* readLoginCode(email)
 
       const withoutCode = yield* Effect.flip(otherBrowser.email.confirm({ payload: { code } }))
-      assert.deepStrictEqual(withoutCode, TwoFactorRequiredError.make({}))
+      assert.deepStrictEqual(withoutCode, TwoFactorRequiredHttpError.make({}))
       const notYet = yield* Effect.flip(otherBrowser.session.getCurrentUser())
       assert.deepStrictEqual(notYet, NotLoggedInError.make({}))
 
@@ -298,7 +298,7 @@ layer(testLayer())("Login", (it) => {
         otherBrowser.twoFactor.confirm({ payload: { code: secondCode } })
 
       const withUsedCode = yield* Effect.flip(confirm(usedCode))
-      assert.deepStrictEqual(withUsedCode, TwoFactorCodeInvalidError.make({}))
+      assert.deepStrictEqual(withUsedCode, TwoFactorCodeInvalidHttpError.make({}))
 
       const [recoveryCode] = recoveryCodes
       assert.isDefined(recoveryCode)
@@ -306,7 +306,7 @@ layer(testLayer())("Login", (it) => {
       yield* otherBrowser.session.getCurrentUser()
 
       const usedTwice = yield* Effect.flip(logIn(otherBrowser, email, recoveryCode))
-      assert.deepStrictEqual(usedTwice, TwoFactorCodeInvalidError.make({}))
+      assert.deepStrictEqual(usedTwice, TwoFactorCodeInvalidHttpError.make({}))
       yield* TestClock.adjust("30 seconds")
       yield* Effect.flatMap(readAuthenticatorCode, confirm)
 
@@ -329,9 +329,9 @@ layer(testLayer({ REGISTRATION: "closed" }))("Login with closed registration", (
       yield* browser.email.start({ payload: { email } })
       const code = yield* readLoginCode(email)
       const guess = yield* Effect.flip(browser.email.confirm({ payload: { code: otherCode(code) } }))
-      assert.deepStrictEqual(guess, LoginCodeInvalidError.make({}))
+      assert.deepStrictEqual(guess, LoginCodeInvalidHttpError.make({}))
       const refusal = yield* Effect.flip(browser.email.confirm({ payload: { code } }))
-      assert.deepStrictEqual(refusal, RegistrationClosedError.make({}))
+      assert.deepStrictEqual(refusal, RegistrationClosedHttpError.make({}))
     }),
   )
 })
@@ -350,7 +350,7 @@ layer(testLayer())("Login limits", (it) => {
         { concurrency: 1 },
       )
 
-      const refusal = DomainNotAllowedError.make({})
+      const refusal = DomainNotAllowedHttpError.make({})
       assert.deepStrictEqual(refusals, [refusal, refusal, refusal])
     }),
   )

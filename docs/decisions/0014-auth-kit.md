@@ -8,7 +8,7 @@ The block also has what every login needs, whatever its methods: `SessionService
 
 ## Declared, then implemented
 - Every part is declared with its schemas and errors, like an `HttpApiEndpoint`, and implemented in a layer. The browser imports the declaration only. A missing layer does not compile.
-- A flow makes its own HTTP API or RPC group, and the clients, from the declarations.
+- A flow makes its own HTTP API and client from the declarations.
 - A method knows only its own proof. `start` returns a **challenge**, which the server keeps encrypted; `confirm` compares and says who it is.
 - Policies run in order after each confirmation. One that refuses leaves the login open, so "log in, then prove a second factor" is an ordinary refused policy and not a state.
 - `secondFactor: true` is part of a method's type: it never logs anyone in alone, and its handlers know who is logging in.
@@ -34,4 +34,4 @@ Expiry, one session per confirmed login, counting a try before the code is looke
 - What a logged-in person sets up, such as an authenticator app or a passkey, is not its business: that is ordinary application code, as in the `two-factor` block.
 
 ## How it is checked
-`packages/auth-kit/test` over HTTP and RPC in memory; `packages/db/test/postgres-rate-limiter-store.test.ts`, whose window tests also run on Effect's own store; `packages/modules/test/auth-storage.test.ts` on PostgreSQL and Better Auth, with parallel confirms and guesses; `pnpm verify` in an app of its own.
+`packages/auth-kit/test` over HTTP in memory; `packages/db/test/postgres-rate-limiter-store.test.ts`, whose window tests also run on Effect's own store; `packages/modules/test/auth-storage.test.ts` on PostgreSQL and Better Auth, with parallel confirms and guesses; `pnpm verify` in an app of its own.

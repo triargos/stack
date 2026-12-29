@@ -1,11 +1,15 @@
 import { assert, it } from "@effect/vitest"
 import { EmailAddress } from "@repo/auth-kit/login"
 import type { User } from "@repo/contract/identity"
-import { DomainNotAllowedError, RegistrationClosedError } from "@repo/contract/login-policies"
 import { UserId } from "@repo/domain/user"
 import { ConfigProvider, Context, Effect, Layer, Option, Schema, String } from "effect"
 import { UserRepository } from "../src/user/application/user-repository.ts"
-import { UserService, UserServiceLayerNoDeps } from "../src/user/application/user-service.ts"
+import {
+  DomainNotAllowedError,
+  RegistrationClosedError,
+  UserService,
+  UserServiceLayerNoDeps,
+} from "../src/user/application/user-service.ts"
 
 const grace: User = { id: UserId.make("grace"), email: "grace@example.com", name: "Grace" }
 

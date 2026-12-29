@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect"
 import { UserService, UserServiceLayer } from "../../user/application/user-service.ts"
 import { AuthenticatorService, AuthenticatorServiceLayer } from "./authenticator-service.ts"
 import { TwoFactorService } from "./two-factor-service.ts"
-import { TwoFactorCodeInvalidError } from "@repo/contract/two-factor-login"
+import { TwoFactorCodeInvalidError } from "@repo/domain/two-factor-error"
 
 const make = Effect.gen(function* () {
   const users = yield* UserService

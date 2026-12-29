@@ -1,9 +1,4 @@
 import { CurrentUser, SessionService } from "@repo/contract/identity"
-import {
-  AuthenticatorAlreadyEnabledError,
-  AuthenticatorSetupOverError,
-} from "@repo/contract/authenticator-api"
-import { TwoFactorCodeInvalidError } from "@repo/contract/two-factor-login"
 import { AuthenticatorRepository } from "@repo/domain/authenticator-repository"
 import {
   AuthenticatorCode,
@@ -14,6 +9,11 @@ import {
   recoveryCodeFromRandom,
   type TwoFactorCode,
 } from "@repo/domain/two-factor"
+import {
+  AuthenticatorAlreadyEnabledError,
+  AuthenticatorSetupOverError,
+  TwoFactorCodeInvalidError,
+} from "@repo/domain/two-factor-error"
 import type { UserId } from "@repo/domain/user"
 import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"

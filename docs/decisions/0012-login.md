@@ -19,7 +19,7 @@ A login of your own starts from the first, or the first two. The `login` block i
 - The first user of a closed app logs in before it is closed.
 
 ## Every 401 means: log in, then ask again
-- Without a session the API answers `NotLoggedInError`; without a recent login, `LoginNotRecentError`, which names the person's address (RFC 9470).
+- Without a session the API answers `NotLoggedInError`; without a recent login, `LoginNotRecentHttpError`, which names the person's address (RFC 9470).
 - The web app has one rule for both, in its HTTP client: show the dialog, wait, send the same request again. A page does not know about logins, nothing typed is lost, and there are no redirects to come back from.
 - Logging in again starts a new session and ends the browser's previous one, so there is no "renew".
 

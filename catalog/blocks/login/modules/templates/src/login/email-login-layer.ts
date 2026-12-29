@@ -3,9 +3,10 @@ import { EmailAddress } from "@repo/auth-kit/login"
 import {
   EmailLogin,
   LoginCode,
-  LoginCodeInvalidError,
-  LoginEmailNotSentError,
+  LoginCodeInvalidHttpError,
+  LoginEmailNotSentHttpError,
 } from "@repo/contract/email-login"
+import { DomainNotAllowedHttpError } from "@repo/contract/login-policies"
 import { Config, Effect, Layer, Schema, String } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { RateLimiter } from "effect/persistence"
@@ -37,14 +38,16 @@ export const EmailLoginLayerNoDeps = Layer.unwrap(
         const secureRandom = yield* SecureRandom.SecureRandom
         const withRateLimit = yield* RateLimiter.makeWithRateLimiter
 
-        yield* users.requireAllowedDomain(email)
+        yield* users
+          .requireAllowedDomain(email)
+          .pipe(Effect.catchTag("DomainNotAllowedError", () => DomainNotAllowedHttpError.make({})))
 
         const number = yield* secureRandom.intBetween(0, 99_999_999)
         const code = LoginCode.make(String.padStart(8, "0")(`${number}`))
 
         yield* emails.sendEmail({ to: email, ...loginEmail(code, baseUrl) }).pipe(
           Effect.tapError((error) => Effect.logError("A login email was not sent", error)),
-          Effect.catchTag("EmailNotSentError", () => LoginEmailNotSentError.make({})),
+          Effect.catchTag("EmailNotSentError", () => LoginEmailNotSentHttpError.make({})),
           withRateLimit({ key: `login-email/${email}`, limit: 5, window: "15 minutes" }),
         )
 
@@ -54,7 +57,7 @@ export const EmailLoginLayerNoDeps = Layer.unwrap(
       confirm: ({ code }, challenge) =>
         code === challenge.code
           ? Effect.succeed({ email: challenge.email })
-          : Effect.fail(LoginCodeInvalidError.make({})),
+          : Effect.fail(LoginCodeInvalidHttpError.make({})),
     })
   }),
 )

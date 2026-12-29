@@ -1,9 +1,20 @@
 import { Api } from "@repo/contract/api"
+import {
+  AuthenticatorAlreadyEnabledHttpError,
+  AuthenticatorSetupOverHttpError,
+} from "@repo/contract/authenticator-api"
 import { CurrentUser } from "@repo/contract/identity"
+import { TwoFactorCodeInvalidHttpError } from "@repo/contract/two-factor-login"
 import { AuthenticatorService, AuthenticatorServiceLayer } from "@repo/modules/authenticator-service"
 import { RecentLoginPolicyLayer } from "@repo/modules/login-policy-layers"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
+
+const refuseAlreadyEnabled = () => Effect.fail(AuthenticatorAlreadyEnabledHttpError.make({}))
+
+const refuseCodeInvalid = () => Effect.fail(TwoFactorCodeInvalidHttpError.make({}))
+
+const refuseSetupOver = () => Effect.fail(AuthenticatorSetupOverHttpError.make({}))
 
 export const AuthenticatorControllerLayerNoDeps = HttpApiBuilder.group(
   Api,
@@ -17,9 +28,19 @@ export const AuthenticatorControllerLayerNoDeps = HttpApiBuilder.group(
 
         return { enabled: yield* authenticators.isEnabled(id) }
       }),
-      setUpAuthenticator: () => Effect.map(authenticators.setUp, (uri) => ({ uri })),
+      setUpAuthenticator: () =>
+        authenticators.setUp.pipe(
+          Effect.map((uri) => ({ uri })),
+          Effect.catchTag("AuthenticatorAlreadyEnabledError", refuseAlreadyEnabled),
+        ),
       enableAuthenticator: ({ payload }) =>
-        Effect.map(authenticators.enable(payload.code), (recoveryCodes) => ({ recoveryCodes })),
+        authenticators.enable(payload.code).pipe(
+          Effect.map((recoveryCodes) => ({ recoveryCodes })),
+          Effect.catchTags({
+            TwoFactorCodeInvalidError: refuseCodeInvalid,
+            AuthenticatorSetupOverError: refuseSetupOver,
+          }),
+        ),
       disableAuthenticator: () => authenticators.disable,
     })
   }),

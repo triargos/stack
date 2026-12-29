@@ -1,5 +1,5 @@
 import { assert, layer } from "@effect/vitest"
-import { TwoFactorRequiredError } from "@repo/contract/two-factor-login"
+import { TwoFactorRequiredHttpError } from "@repo/contract/two-factor-login"
 import { Effect, Fiber, Layer, Ref, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpServerRequest } from "effect/http"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
@@ -15,8 +15,8 @@ const ServerFake = Layer.effect(
   Effect.gen(function* () {
     const loggedIn = yield* Ref.make(false)
 
-    const twoFactorRequired = yield* Schema.encodeEffect(TwoFactorRequiredError)(
-      TwoFactorRequiredError.make({}),
+    const twoFactorRequired = yield* Schema.encodeEffect(TwoFactorRequiredHttpError)(
+      TwoFactorRequiredHttpError.make({}),
     )
 
     const answer = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {

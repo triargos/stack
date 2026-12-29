@@ -4,11 +4,11 @@ import { TwoFactorCode } from "@repo/domain/two-factor"
 import { Schema } from "effect"
 import { errorMessage } from "../error-message.ts"
 
-export class TwoFactorCodeInvalidError extends Schema.TaggedError<
-  TwoFactorCodeInvalidError,
+export class TwoFactorCodeInvalidHttpError extends Schema.TaggedError<
+  TwoFactorCodeInvalidHttpError,
   { readonly brand: unique symbol }
 >()(
-  "TwoFactorCodeInvalidError",
+  "TwoFactorCodeInvalidHttpError",
   { message: errorMessage("This code is wrong or was used before.") },
   { httpApiStatus: 422 },
 ) {}
@@ -17,17 +17,17 @@ export const TwoFactorLogin = AuthMethod.make("TwoFactor", {
   secondFactor: true,
   confirm: {
     payload: Schema.Struct({ code: TwoFactorCode }),
-    error: [TwoFactorCodeInvalidError],
+    error: [TwoFactorCodeInvalidHttpError],
   },
 })
 
-export class TwoFactorRequiredError extends Schema.TaggedError<
-  TwoFactorRequiredError,
+export class TwoFactorRequiredHttpError extends Schema.TaggedError<
+  TwoFactorRequiredHttpError,
   { readonly brand: unique symbol }
 >()(
-  "TwoFactorRequiredError",
+  "TwoFactorRequiredHttpError",
   { message: errorMessage("Enter the code from your authenticator app.") },
   { httpApiStatus: 403 },
 ) {}
 
-export const TwoFactorPolicy = AuthPolicy.make("TwoFactor", { error: [TwoFactorRequiredError] })
+export const TwoFactorPolicy = AuthPolicy.make("TwoFactor", { error: [TwoFactorRequiredHttpError] })

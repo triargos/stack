@@ -9,7 +9,6 @@ import {
   HttpApiSchema,
 } from "effect/http-api"
 import type { Persistence, RateLimiter } from "effect/persistence"
-import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc"
 import { capture } from "./capture.ts"
 import { CurrentLogin, type Login } from "./login.ts"
 import { LoginExpiredError, LoginUnavailableError, TooManyTriesError } from "./login-error.ts"
@@ -82,20 +81,6 @@ type Group<M extends AnyMethod, P extends AnyPolicy> = M extends AnyMethod
     >
   : never
 
-type StartRpc<M extends AnyMethod> = M extends { readonly start: infer S extends Start }
-  ? Rpc.Rpc<`Login.${M["name"]}.start`, S["payload"], S["success"], StartError<M>>
-  : never
-
-type Rpcs<M extends AnyMethod, P extends AnyPolicy> = M extends AnyMethod
-  ? | StartRpc<M>
-    | Rpc.Rpc<
-        `Login.${M["name"]}.confirm`,
-        M["confirm"]["payload"],
-        HttpApiSchema.NoContent,
-        ConfirmError<M, P>
-      >
-  : never
-
 // One member per name, so that a missing layer's error names that layer alone.
 type MethodLayers<M extends AnyMethod> = M extends AnyMethod ? MethodLayer<M["name"]> : never
 
@@ -119,7 +104,6 @@ export interface AuthFlow<
   readonly policies: ReadonlyArray<P>
   /** For the app's own `HttpApi`: `.add(...LoginService.groups)`. */
   readonly groups: Array.NonEmptyReadonlyArray<Group<M, P>>
-  readonly rpcs: RpcGroup.RpcGroup<Rpcs<M, P>>
 }
 
 type LoginParts = {
@@ -136,8 +120,6 @@ type Step = Start & {
   readonly name: "start" | "confirm"
   readonly path: `/login/${string}`
 }
-
-const rpcName = ({ method, name }: Step) => `Login.${method.name}.${name}` as const
 
 const stepsOf = (method: AnyMethod, policies: LoginParts["policies"]): Array.NonEmptyReadonlyArray<Step> => {
   const { secondFactor, start, confirm } = method
@@ -173,18 +155,6 @@ const groupsOf = ({ methods, policies }: LoginParts) =>
     ),
   )
 
-const httpApiOf = (parts: LoginParts) => HttpApi.make("login").add(...groupsOf(parts))
-
-const allSteps = ({ methods, policies }: LoginParts) =>
-  Array.flatMap(methods, (method) => stepsOf(method, policies))
-
-const rpcsOf = (parts: LoginParts) =>
-  RpcGroup.make(
-    ...Array.map(allSteps(parts), (step) =>
-      Rpc.make(rpcName(step), { ...step, error: Schema.Union(step.error) }),
-    ),
-  )
-
 // TypeScript cannot follow the names through the loops above and below, so the precise types are stated here.
 // The types and the behaviour meet in `test/`.
 export function Service<Self>(): <
@@ -201,7 +171,6 @@ export function Service() {
       flowName: name,
       ...parts,
       groups: groupsOf(parts),
-      rpcs: rpcsOf(parts),
     })
 }
 
@@ -280,79 +249,36 @@ export function layerHttpApi(
   ).pipe(Layer.provide(PendingLoginsLayer))
 }
 
-export function layerRpc<Self, Name extends string, M extends AnyMethod, P extends AnyPolicy>(
-  flow: AuthFlow<Self, Name, M, P>,
-): Layer.Layer<Rpc.ToHandler<Rpcs<M, P>>, never, HandlerServices<Name, M, P>>
-export function layerRpc(flow: LoginParts & { readonly flowName: string }): object {
-  return RpcServer.layerHandlersHttp(
-    rpcsOf(flow),
-    Effect.forEach(
-      allSteps(flow),
-      (step) =>
-        Effect.map(
-          handlersOf(flow, step.method),
-          (handlers) => [rpcName(step), handlers[step.name]] as const,
-        ),
-      { concurrency: 1 },
-    ).pipe(Effect.map(Record.fromEntries)),
-  ).pipe(Layer.provide(PendingLoginsLayer))
-}
-
-const clientFrom = (
-  { methods, policies }: LoginParts,
-  send: (step: Step, payload: AnyPayload) => Effect.Effect<unknown, AnyError["Type"]>,
-) => {
-  const callOf = (step: Step): Send => {
-    const isDeclared = Schema.is(Schema.Union(step.error))
-
-    return (payload = {}) =>
-      send(step, payload).pipe(
-        Effect.mapError((error) =>
-          isDeclared(error) ? error : LoginUnavailableError.make({ cause: error }),
-        ),
-      )
-  }
-
-  return Record.fromIterableWith(methods, (method) => [
-    method.name,
-    Record.fromIterableWith(stepsOf(method, policies), (step) => [step.name, callOf(step)]),
-  ])
-}
-
-const clientKey = ({ key }: { readonly key: string }) =>
-  Context.Service<never, ReturnType<typeof clientFrom>>(key)
-
 export function layerHttpApiClient<Self, Name extends string, M extends AnyMethod, P extends AnyPolicy>(
   flow: AuthFlow<Self, Name, M, P>,
 ): Layer.Layer<Self, never, HttpClient.HttpClient>
 export function layerHttpApiClient(flow: LoginParts & { readonly key: string }): object {
   return Layer.effect(
-    clientKey(flow),
+    Context.Service<never, Record.ReadonlyRecord<string, Record.ReadonlyRecord<string, Send>>>(flow.key),
     Effect.gen(function* () {
       const httpClient = yield* HttpClient.HttpClient
-      const httpApi = httpApiOf(flow)
+      const httpApi = HttpApi.make("login").add(...groupsOf(flow))
 
-      return clientFrom(flow, (step, payload) =>
-        HttpApiClient.endpoint(httpApi, {
-          group: `Login.${step.method.name}`,
-          endpoint: step.name,
-          httpClient,
-        }).pipe(Effect.flatMap((call) => call({ payload }))),
-      )
-    }),
-  )
-}
+      const callOf = (step: Step): Send => {
+        const isDeclared = Schema.is(Schema.Union(step.error))
 
-export function layerRpcClient<Self, Name extends string, M extends AnyMethod, P extends AnyPolicy>(
-  flow: AuthFlow<Self, Name, M, P>,
-): Layer.Layer<Self, never, RpcClient.Protocol>
-export function layerRpcClient(flow: LoginParts & { readonly key: string }): object {
-  return Layer.effect(
-    clientKey(flow),
-    Effect.gen(function* () {
-      const client = yield* RpcClient.make(rpcsOf(flow), { flatten: true })
+        return (payload = {}) =>
+          HttpApiClient.endpoint(httpApi, {
+            group: `Login.${step.method.name}`,
+            endpoint: step.name,
+            httpClient,
+          }).pipe(
+            Effect.flatMap((call) => call({ payload })),
+            Effect.mapError((error) =>
+              isDeclared(error) ? error : LoginUnavailableError.make({ cause: error }),
+            ),
+          )
+      }
 
-      return clientFrom(flow, (step, payload) => client(rpcName(step), payload))
+      return Record.fromIterableWith(flow.methods, (method) => [
+        method.name,
+        Record.fromIterableWith(stepsOf(method, flow.policies), (step) => [step.name, callOf(step)]),
+      ])
     }),
   )
 }

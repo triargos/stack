@@ -1,7 +1,7 @@
 import { EmailAddress } from "@repo/auth-kit/login"
 import { Api } from "@repo/contract/api"
 import { LoginCode } from "@repo/contract/email-login"
-import { TwoFactorRequiredError } from "@repo/contract/two-factor-login"
+import { TwoFactorRequiredHttpError } from "@repo/contract/two-factor-login"
 import { TwoFactorCode } from "@repo/domain/two-factor"
 import { Layer, Option, Schema, String } from "effect"
 import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
@@ -54,7 +54,7 @@ const LoginFormMessage = UiSchema.TaggedEnum({
 
 export const LoginFormEvents = UiSchema.TaggedEnum({ LoggedIn: {} })
 
-const isTwoFactorRequired = Schema.is(TwoFactorRequiredError)
+const isTwoFactorRequired = Schema.is(TwoFactorRequiredHttpError)
 
 const confirmLogin = (code: LoginCode) =>
   ConfirmLogin.make({ payload: { code } }).pipe(

@@ -17,6 +17,7 @@ const TwoFactorDomain = Catalog.module("two-factor-domain", {
   contributions: [
     copyTemplates("blocks/two-factor/domain"),
     exportFile("./two-factor", "./src/two-factor/two-factor.ts"),
+    exportFile("./two-factor-error", "./src/two-factor/two-factor-error.ts"),
     exportFile("./authenticator-repository", "./src/two-factor/authenticator-repository.ts"),
   ],
 })
