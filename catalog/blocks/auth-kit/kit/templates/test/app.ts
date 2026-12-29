@@ -14,17 +14,10 @@ import {
   String,
 } from "effect"
 import { SecureRandom } from "effect/crypto"
-import {
-  type Cookies,
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  HttpEffect,
-  HttpRouter,
-} from "effect/http"
+import { type Cookies, FetchHttpClient, HttpClient, HttpEffect, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { Persistence, RateLimiter } from "effect/persistence"
-import { Api, LoginService, AuthLayer, RoutesLayer } from "../examples/login-service.ts"
+import { Api, AuthLayer, RoutesLayer } from "../examples/login-service.ts"
 import { SessionService, SessionServiceLayer, type User, UserService } from "../examples/session-service.ts"
 import { EmailLogin, EmailService } from "../examples/email-login.ts"
 import { AuthenticatorCode, AuthenticatorService } from "../examples/authenticator-login.ts"
@@ -72,27 +65,13 @@ export class World extends Context.Service<World>()("@repo/auth-kit/test/app/Wor
   }),
 }) {}
 
-const EmailServiceLayer = Layer.effect(
-  EmailService,
-  Effect.gen(function* () {
-    const { codes } = yield* World
+const codeSender = World.useSync(({ codes }) => ({
+  sendCode: (_: EmailAddress, code: LoginCode) => Ref.update(codes, Array.append(code)),
+}))
 
-    return {
-      sendCode: (_, code) => Ref.update(codes, Array.append(code)),
-    }
-  }),
-)
+const EmailServiceLayer = Layer.effect(EmailService, codeSender)
 
-const TextMessageServiceLayer = Layer.effect(
-  TextMessageService,
-  Effect.gen(function* () {
-    const { codes } = yield* World
-
-    return {
-      sendCode: (_, code) => Ref.update(codes, Array.append(code)),
-    }
-  }),
-)
+const TextMessageServiceLayer = Layer.effect(TextMessageService, codeSender)
 
 const LinearServiceLayer = Layer.effect(
   LinearService,
@@ -130,7 +109,6 @@ const UserServiceLayer = Layer.effect(
 
     return {
       findById: (id) => find((user) => user.id === id),
-      findByEmail: (email) => find((user) => user.email === email),
       findOrCreate: Effect.fnUntraced(function* (email) {
         const existing = yield* find((user) => user.email === email)
 
@@ -148,7 +126,7 @@ const UserServiceLayer = Layer.effect(
 )
 
 /** The bytes as text: a secret inside them would not show in the Base64 that the store gets. */
-const StoredEntry = Schema.Struct({ value: Schema.StringFromBase64 })
+const StoredEntry = Schema.Struct({ value: Schema.Struct({ ciphertext: Schema.StringFromBase64 }) })
 
 const PersistenceLayer = Persistence.layer.pipe(
   Layer.provide(
@@ -170,7 +148,7 @@ const PersistenceLayer = Persistence.layer.pipe(
                 ),
               set: Effect.fnUntraced(function* (key, value, ttl) {
                 const entry = yield* Effect.orDie(Schema.decodeUnknownEffect(StoredEntry)(value))
-                yield* Ref.update(stored, Array.appendAll([key, entry.value]))
+                yield* Ref.update(stored, Array.appendAll([key, entry.value.ciphertext]))
                 yield* store.set(key, value, ttl)
               }),
             })),
@@ -278,32 +256,25 @@ const AppLayer = Layer.mergeAll(AppFetchLayer, FetchHttpClient.layer).pipe(
 /** Each browser has its own cookies. */
 export const openBrowser = Effect.fnUntraced(function* () {
   const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
-  const httpClient = yield* HttpClient.HttpClient
-  const client = HttpClient.withCookiesRef(httpClient, cookies)
+  const client = yield* Effect.map(HttpClient.HttpClient, HttpClient.withCookiesRef(cookies))
 
-  const clientAt = (url: string) =>
-    client.pipe(
-      HttpClient.mapRequest(HttpClientRequest.prependUrl(url)),
-      Layer.succeed(HttpClient.HttpClient),
-    )
-
-  const context = yield* Layer.build(
-    Layer.mergeAll(
-      AuthFlow.layerHttpApiClient(LoginService).pipe(Layer.provide(clientAt(baseUrl))),
-      AuthFlow.layerHttpApiClient(AdminLoginService).pipe(Layer.provide(clientAt(`${baseUrl}/admin`))),
-    ),
-  )
-
-  const { account } = yield* HttpApiClient.makeWith(Api, { httpClient: client, baseUrl })
+  const api = yield* HttpApiClient.makeWith(Api, { httpClient: client, baseUrl })
+  const adminApi = yield* HttpApiClient.makeWith(AdminApi, { httpClient: client, baseUrl })
 
   return {
-    login: Context.get(context, LoginService),
-    admin: Context.get(context, AdminLoginService),
-    account,
+    login: {
+      Email: api["Login.Email"],
+      Linear: api["Login.Linear"],
+      Authenticator: api["Login.Authenticator"],
+    },
+    admin: { Email: adminApi["Login.Email"], Sms: adminApi["Login.Sms"] },
+    account: api.account,
     client,
     cookies,
   }
 })
+
+type Browser = Effect.Success<ReturnType<typeof openBrowser>>
 
 export const lastCode = Effect.gen(function* () {
   const { codes } = yield* World
@@ -313,13 +284,10 @@ export const lastCode = Effect.gen(function* () {
   return yield* Effect.fromOption(Array.last(sent))
 })
 
-export const confirmEmail = Effect.fnUntraced(function* (
-  login: LoginService["Service"],
-  email: EmailAddress,
-) {
-  yield* login.Email.start({ email })
+export const confirmEmail = Effect.fnUntraced(function* (login: Browser["login"], email: EmailAddress) {
+  yield* login.Email.start({ payload: { email } })
   const code = yield* lastCode
-  yield* login.Email.confirm({ code })
+  yield* login.Email.confirm({ payload: { code } })
 })
 
 export const linearState = (url: string) => String.replace(url, /^.*state=/, "")

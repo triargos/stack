@@ -8,7 +8,7 @@ export const HashedRateLimiterStoreLayer = Layer.effect(
   Effect.gen(function* () {
     const store = yield* RateLimiter.RateLimiterStore
     const digest = yield* Digest.Digest
-    const hash = (key: string) => Effect.orDie(digest.digestHex(Digest.sha256, new TextEncoder().encode(key)))
+    const hash = (key: string) => digest.digestHex(Digest.sha256, new TextEncoder().encode(key))
 
     return {
       fixedWindow: (options) =>

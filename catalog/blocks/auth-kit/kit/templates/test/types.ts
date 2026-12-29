@@ -1,8 +1,8 @@
 /** Compiled by `pnpm typecheck`, never run: what an app author may not write, and the types the author sees. */
 import { Config, Effect, Layer, type Option, Schema } from "effect"
 import type { SecureRandom } from "effect/crypto"
-import type { HttpClient, HttpServerRequest } from "effect/http"
-import { HttpApi } from "effect/http-api"
+import type { HttpServerRequest } from "effect/http"
+import { HttpApi, type HttpApiClient, type HttpApiEndpoint } from "effect/http-api"
 import { expectTypeOf } from "vitest"
 import type { Persistence, RateLimiter } from "effect/persistence"
 import { Api, LoginService, LoginServiceLayer } from "../examples/login-service.ts"
@@ -23,8 +23,7 @@ import type { LoginCode } from "../examples/login-code.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
 import {
   AllowedDomainPolicyLayer,
-  type DomainNotAllowedError,
-  NoAccountError,
+  DomainNotAllowedError,
   TwoFactorPolicy,
   TwoFactorPolicyLayer,
   type TwoFactorRequiredError,
@@ -35,66 +34,50 @@ import * as AuthPolicy from "../src/auth-policy.ts"
 import * as AuthSessions from "../src/auth-sessions.ts"
 import { CurrentLogin, type EmailAddress, type Login } from "../src/login.ts"
 import type { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import type {
-  LoginExpiredError,
-  LoginUnavailableError,
-  NotLoggedInError,
-  TooManyTriesError,
-} from "../src/login-error.ts"
-import type { FlowLayer } from "../src/auth-flow.ts"
+import type { LoginExpiredError, NotLoggedInError, TooManyTriesError } from "../src/login-error.ts"
 import type { MethodLayer } from "../src/auth-method.ts"
 import type { PolicyLayer } from "../src/auth-policy.ts"
 import type { SessionStore } from "../src/auth-sessions.ts"
 
-declare const login: LoginService["Service"]
+declare const client: HttpApiClient.ForApi<typeof Api>
 
 declare const email: EmailAddress
 
 declare const code: LoginCode
 
 // The errors of every step, exactly.
-type PolicyErrors = DomainNotAllowedError | TwoFactorRequiredError
+type Endpoints<Name extends keyof (typeof Api)["groups"]> = (typeof Api)["groups"][Name]["endpoints"]
 
 type ConfirmErrors =
   | CodeInvalidError
-  | PolicyErrors
+  | DomainNotAllowedError
+  | TwoFactorRequiredError
   | LoginExpiredError
   | TooManyTriesError
-  | LoginUnavailableError
 
-expectTypeOf<Effect.Error<ReturnType<typeof login.Email.confirm>>>().toEqualTypeOf<ConfirmErrors>()
+expectTypeOf<HttpApiEndpoint.Errors<Endpoints<"Login.Email">["confirm"]>>().toEqualTypeOf<ConfirmErrors>()
 
-expectTypeOf<Effect.Error<ReturnType<typeof login.Authenticator.confirm>>>().toEqualTypeOf<ConfirmErrors>()
+expectTypeOf<
+  HttpApiEndpoint.Errors<Endpoints<"Login.Authenticator">["confirm"]>
+>().toEqualTypeOf<ConfirmErrors>()
 
-expectTypeOf<Effect.Error<ReturnType<typeof login.Email.start>>>().toEqualTypeOf<
-  EmailNotSentError | TooManyTriesError | LoginUnavailableError
+expectTypeOf<HttpApiEndpoint.Errors<Endpoints<"Login.Email">["start"]>>().toEqualTypeOf<
+  EmailNotSentError | TooManyTriesError
 >()
 
-expectTypeOf<Effect.Error<ReturnType<typeof login.Linear.start>>>().toEqualTypeOf<
-  TooManyTriesError | LoginUnavailableError
->()
-
-expectTypeOf<Effect.Success<ReturnType<typeof login.Linear.start>>>().toEqualTypeOf<{
-  readonly url: string
-}>()
-
-expectTypeOf<Effect.Services<ReturnType<typeof login.Email.confirm>>>().toEqualTypeOf<never>()
-
-expectTypeOf<Parameters<typeof login.Email.confirm>[0]>().toEqualTypeOf<{
-  readonly code: LoginCode
-}>()
+expectTypeOf<HttpApiEndpoint.Errors<Endpoints<"Login.Linear">["start"]>>().toEqualTypeOf<TooManyTriesError>()
 
 export const refusedCalls = [
   // @ts-expect-error -- the payload declares another field
-  login.Email.confirm({ kode: code }),
+  client["Login.Email"].confirm({ payload: { kode: code } }),
   // @ts-expect-error -- nobody validated this code
-  login.Email.confirm({ code: "12345678" }),
+  client["Login.Email"].confirm({ payload: { code: "12345678" } }),
   // @ts-expect-error -- the payload is missing
-  login.Email.start(),
+  client["Login.Email"].start(),
 ]
 
 // An authenticator cannot start a login.
-expectTypeOf<keyof typeof login.Authenticator>().toEqualTypeOf<"confirm">()
+expectTypeOf<keyof Endpoints<"Login.Authenticator">>().toEqualTypeOf<"confirm">()
 
 // What a handler gets and gives.
 const LinearChallenge = Schema.Struct({ state: Schema.String })
@@ -130,7 +113,7 @@ AuthMethod.layer(LinearLogin, {
 
 // @ts-expect-error -- an error that the method does not declare
 // @effect-diagnostics-next-line missingEffectError:off -- the same mistake, reported twice.
-AuthMethod.layer(AuthenticatorLogin, { confirm: () => NoAccountError.make({}) })
+AuthMethod.layer(AuthenticatorLogin, { confirm: () => DomainNotAllowedError.make({}) })
 
 // @ts-expect-error -- it has no start
 AuthMethod.layer(AuthenticatorLogin, { start: () => Effect.void, confirm: () => Effect.void })
@@ -184,7 +167,7 @@ expectTypeOf<Option.Option.Value<typeof linear>["workspaceId"]>().toEqualTypeOf<
 type Needs<L> = L extends Layer.Layer<infer _A, infer _E, infer R> ? R : never
 
 type Everything =
-  | FlowLayer<"LoginService">
+  | LoginService
   | MethodLayer<"Email">
   | MethodLayer<"Linear">
   | MethodLayer<"Authenticator">
@@ -193,13 +176,9 @@ type Everything =
   | Persistence.Persistence
   | RateLimiter.RateLimiter
 
-const HttpApiClientLayer = AuthFlow.layerHttpApiClient(LoginService)
-
 const HttpApiHandlers = AuthFlow.layerHttpApi(LoginService, Api)
 
 expectTypeOf<Needs<typeof HttpApiHandlers>>().toEqualTypeOf<Everything>()
-
-expectTypeOf<Needs<typeof HttpApiClientLayer>>().toEqualTypeOf<HttpClient.HttpClient>()
 
 const WithoutTwoFactor = Layer.provide(HttpApiHandlers, [AllowedDomainPolicyLayer])
 

@@ -52,14 +52,6 @@ type MethodHandlers = {
 
 type Handlers<Name extends string> = Context.Key<MethodLayer<Name>, MethodHandlers>
 
-export type AnyMethod = {
-  readonly name: string
-  readonly secondFactor: boolean
-  readonly start: OrNone<Start>
-  readonly confirm: Confirm
-  readonly handlers: Handlers<string>
-}
-
 /** Finds out who logs in. A second factor does not: it adds to what an earlier method has found out. */
 export interface AuthMethod<
   Name extends string,
@@ -73,6 +65,8 @@ export interface AuthMethod<
   readonly confirm: C
   readonly handlers: Handlers<Name>
 }
+
+export type AnyMethod = AuthMethod<string, boolean, OrNone<Start>, Confirm>
 
 type HandlerError<S extends Start | Confirm> = S["error"][number]["Type"] | RateLimiter.RateLimiterError
 

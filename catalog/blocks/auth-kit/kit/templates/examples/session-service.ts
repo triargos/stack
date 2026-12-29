@@ -24,7 +24,6 @@ export class UserService extends Context.Service<
   UserService,
   {
     findById(id: string): Effect.Effect<Option.Option<User>>
-    findByEmail(email: EmailAddress): Effect.Effect<Option.Option<User>>
     findOrCreate(email: EmailAddress): Effect.Effect<User>
   }
 >()("@repo/auth-kit/examples/session-service/UserService") {}

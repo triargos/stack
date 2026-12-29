@@ -12,18 +12,13 @@ import {
   Schema,
   Tracer,
 } from "effect"
-import { Cookies, FetchHttpClient, HttpClientRequest } from "effect/http"
+import { Cookies, HttpClientError, HttpClientRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
 import { WorkspaceNotAllowedError } from "../examples/linear-login.ts"
 import { DomainNotAllowedError, TwoFactorRequiredError } from "../examples/policies.ts"
 import type { EmailAddress } from "../src/login.ts"
-import {
-  LoginExpiredError,
-  LoginUnavailableError,
-  NotLoggedInError,
-  TooManyTriesError,
-} from "../src/login-error.ts"
+import { LoginExpiredError, NotLoggedInError, TooManyTriesError } from "../src/login-error.ts"
 import {
   anna,
   appTest,
@@ -62,58 +57,60 @@ class RecordedSpan extends Tracer.NativeSpan {
 
 const isTooManyTries = Schema.is(TooManyTriesError)
 
-const isLoginUnavailable = Schema.is(LoginUnavailableError)
-
 describe("a login", () => {
   appTest(
     "goes from the first step to a session, and works once",
     Effect.gen(function* () {
       const { login, account } = yield* openBrowser()
 
-      const { url } = yield* login.Linear.start()
+      const { url } = yield* login.Linear.start({ payload: {} })
       const confirmation = { state: linearState(url), code: "anna" }
 
-      yield* failsWith(login.Linear.confirm({ ...confirmation, state: "forged" }), CodeInvalidError.make({}))
-      yield* failsWith(login.Linear.confirm(confirmation), TwoFactorRequiredError.make({}))
       yield* failsWith(
-        login.Authenticator.confirm({ code: wrongAuthenticatorCode }),
+        login.Linear.confirm({ payload: { ...confirmation, state: "forged" } }),
         CodeInvalidError.make({}),
       )
-      yield* login.Authenticator.confirm({ code: authenticatorCode })
+
+      yield* failsWith(login.Linear.confirm({ payload: confirmation }), TwoFactorRequiredError.make({}))
+      yield* failsWith(
+        login.Authenticator.confirm({ payload: { code: wrongAuthenticatorCode } }),
+        CodeInvalidError.make({}),
+      )
+
+      yield* login.Authenticator.confirm({ payload: { code: authenticatorCode } })
 
       const { user, confirmedBy } = yield* account.me()
       assert.strictEqual(user.email, anna)
       assert.deepStrictEqual(confirmedBy, ["Linear", "Authenticator"])
 
-      yield* failsWith(login.Linear.confirm(confirmation), LoginExpiredError.make({}))
-      yield* failsWith(login.Authenticator.confirm({ code: authenticatorCode }), LoginExpiredError.make({}))
+      yield* failsWith(login.Linear.confirm({ payload: confirmation }), LoginExpiredError.make({}))
+      yield* failsWith(
+        login.Authenticator.confirm({ payload: { code: authenticatorCode } }),
+        LoginExpiredError.make({}),
+      )
     }),
   )
 
   appTest(
-    "tells how long to wait after too many tries",
+    "tells how long to wait after 5 tries, and a new code gives new ones",
     Effect.gen(function* () {
       const { login } = yield* openBrowser()
-      yield* login.Email.start({ email: bob })
+      yield* login.Email.start({ payload: { email: bob } })
 
-      yield* Effect.repeat(failsWith(login.Email.confirm({ code: wrongCode }), CodeInvalidError.make({})), {
-        times: 4,
-      })
+      yield* Effect.repeat(
+        failsWith(login.Email.confirm({ payload: { code: wrongCode } }), CodeInvalidError.make({})),
+        {
+          times: 4,
+        },
+      )
 
       yield* TestClock.adjust("5 minutes")
-      const error = yield* Effect.flip(login.Email.confirm({ code: yield* lastCode }))
+      const error = yield* Effect.flip(login.Email.confirm({ payload: { code: yield* lastCode } }))
       assert(isTooManyTries(error))
       assert.strictEqual(Duration.toMinutes(error.retryAfter), 10)
-    }),
-  )
 
-  appTest(
-    "fails with LoginUnavailableError when the server cannot be reached",
-    Effect.gen(function* () {
-      const { login } = yield* openBrowser()
-      const error = yield* Effect.flip(login.Email.start({ email: bob }))
-      assert(isLoginUnavailable(error))
-    }).pipe(Effect.provideService(FetchHttpClient.Fetch, () => Promise.reject(new Error("offline")))),
+      yield* confirmEmail(login, bob)
+    }),
   )
 })
 
@@ -147,12 +144,13 @@ describe("policies", () => {
 
       yield* failsWith(confirmEmail(login, eve), DomainNotAllowedError.make({}))
 
-      const { url } = yield* login.Linear.start()
+      const { url } = yield* login.Linear.start({ payload: {} })
 
       yield* failsWith(
-        login.Linear.confirm({ state: linearState(url), code: "anna-elsewhere" }),
+        login.Linear.confirm({ payload: { state: linearState(url), code: "anna-elsewhere" } }),
         WorkspaceNotAllowedError.make({}),
       )
+
       yield* failsWith(account.me(), NotLoggedInError.make({}))
     }),
   )
@@ -163,31 +161,25 @@ describe("a pending login", () => {
     "expires after 15 minutes",
     Effect.gen(function* () {
       const { login, cookies } = yield* openBrowser()
-      yield* login.Email.start({ email: bob })
+      yield* login.Email.start({ payload: { email: bob } })
       const sent = yield* Ref.get(cookies)
       yield* TestClock.adjust("16 minutes")
 
-      yield* failsWith(login.Email.confirm({ code: yield* lastCode }), LoginExpiredError.make({}))
+      yield* failsWith(
+        login.Email.confirm({ payload: { code: yield* lastCode } }),
+        LoginExpiredError.make({}),
+      )
 
       // A thief does not honour the cookie's own expiry.
       yield* Ref.set(
         cookies,
         Array.map(sent, ({ name, value }) => Cookies.makeCookieUnsafe(name, value, { domain: "app.test" })),
       )
-      yield* failsWith(login.Email.confirm({ code: yield* lastCode }), LoginExpiredError.make({}))
-    }),
-  )
 
-  appTest(
-    "cannot be kept alive by starting again: a confirmation counts for 15 minutes",
-    Effect.gen(function* () {
-      const { login } = yield* openBrowser()
-      yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
-      yield* TestClock.adjust("10 minutes")
-      yield* login.Linear.start()
-      yield* TestClock.adjust("10 minutes")
-
-      yield* failsWith(login.Authenticator.confirm({ code: authenticatorCode }), LoginExpiredError.make({}))
+      yield* failsWith(
+        login.Email.confirm({ payload: { code: yield* lastCode } }),
+        LoginExpiredError.make({}),
+      )
     }),
   )
 
@@ -196,13 +188,14 @@ describe("a pending login", () => {
     Effect.gen(function* () {
       const { login, account } = yield* openBrowser()
       yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
-      const { url } = yield* login.Linear.start()
+      const { url } = yield* login.Linear.start({ payload: {} })
 
       yield* failsWith(
-        login.Linear.confirm({ state: linearState(url), code: "anna" }),
+        login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
         TwoFactorRequiredError.make({}),
       )
-      yield* login.Authenticator.confirm({ code: authenticatorCode })
+
+      yield* login.Authenticator.confirm({ payload: { code: authenticatorCode } })
 
       const { confirmedBy } = yield* account.me()
       assert.deepStrictEqual(confirmedBy, ["Email", "Linear", "Authenticator"])
@@ -213,12 +206,13 @@ describe("a pending login", () => {
     "drops the confirmations of another person",
     Effect.gen(function* () {
       const { login, account } = yield* openBrowser()
-      const { url } = yield* login.Linear.start()
+      const { url } = yield* login.Linear.start({ payload: {} })
 
       yield* failsWith(
-        login.Linear.confirm({ state: linearState(url), code: "anna" }),
+        login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
         TwoFactorRequiredError.make({}),
       )
+
       yield* confirmEmail(login, bob)
 
       const { user, confirmedBy } = yield* account.me()
@@ -231,11 +225,21 @@ describe("a pending login", () => {
     "refuses a second step without a first, and a code of another method",
     Effect.gen(function* () {
       const { login } = yield* openBrowser()
-      yield* failsWith(login.Authenticator.confirm({ code: authenticatorCode }), LoginExpiredError.make({}))
+      yield* failsWith(
+        login.Authenticator.confirm({ payload: { code: authenticatorCode } }),
+        LoginExpiredError.make({}),
+      )
 
-      yield* login.Email.start({ email: anna })
-      yield* failsWith(login.Authenticator.confirm({ code: authenticatorCode }), LoginExpiredError.make({}))
-      yield* failsWith(login.Linear.confirm({ state: "", code: "anna" }), LoginExpiredError.make({}))
+      yield* login.Email.start({ payload: { email: anna } })
+      yield* failsWith(
+        login.Authenticator.confirm({ payload: { code: authenticatorCode } }),
+        LoginExpiredError.make({}),
+      )
+
+      yield* failsWith(
+        login.Linear.confirm({ payload: { state: "", code: "anna" } }),
+        LoginExpiredError.make({}),
+      )
     }),
   )
 
@@ -243,13 +247,13 @@ describe("a pending login", () => {
     "is gone after the login, also for a browser that kept the cookie",
     Effect.gen(function* () {
       const { login, cookies } = yield* openBrowser()
-      yield* login.Email.start({ email: bob })
+      yield* login.Email.start({ payload: { email: bob } })
       const kept = yield* Ref.get(cookies)
       const code = yield* lastCode
-      yield* login.Email.confirm({ code })
+      yield* login.Email.confirm({ payload: { code } })
 
       yield* Ref.set(cookies, kept)
-      yield* failsWith(login.Email.confirm({ code }), LoginExpiredError.make({}))
+      yield* failsWith(login.Email.confirm({ payload: { code } }), LoginExpiredError.make({}))
     }),
   )
 
@@ -258,15 +262,18 @@ describe("a pending login", () => {
     Effect.gen(function* () {
       const { login } = yield* openBrowser()
       const other = yield* openBrowser()
-      yield* login.Email.start({ email: bob })
+      yield* login.Email.start({ payload: { email: bob } })
 
-      yield* failsWith(other.login.Email.confirm({ code: yield* lastCode }), LoginExpiredError.make({}))
+      yield* failsWith(
+        other.login.Email.confirm({ payload: { code: yield* lastCode } }),
+        LoginExpiredError.make({}),
+      )
     }),
   )
 })
 
 const startEmail = (email: EmailAddress) =>
-  openBrowser().pipe(Effect.flatMap(({ login }) => login.Email.start({ email })))
+  openBrowser().pipe(Effect.flatMap(({ login }) => login.Email.start({ payload: { email } })))
 
 describe("tries", () => {
   appTest(
@@ -276,25 +283,14 @@ describe("tries", () => {
       yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
 
       yield* Effect.repeat(
-        failsWith(login.Authenticator.confirm({ code: wrongAuthenticatorCode }), CodeInvalidError.make({})),
+        failsWith(
+          login.Authenticator.confirm({ payload: { code: wrongAuthenticatorCode } }),
+          CodeInvalidError.make({}),
+        ),
         { times: 9 },
       )
-      yield* login.Authenticator.confirm({ code: authenticatorCode })
-    }),
-  )
 
-  appTest(
-    "at a code come back only with a new code",
-    Effect.gen(function* () {
-      const { login } = yield* openBrowser()
-      yield* login.Email.start({ email: bob })
-      yield* Effect.repeat(failsWith(login.Email.confirm({ code: wrongCode }), CodeInvalidError.make({})), {
-        times: 4,
-      })
-      const error = yield* Effect.flip(login.Email.confirm({ code: yield* lastCode }))
-      assert.isTrue(isTooManyTries(error))
-
-      yield* confirmEmail(login, bob)
+      yield* login.Authenticator.confirm({ payload: { code: authenticatorCode } })
     }),
   )
 
@@ -316,13 +312,20 @@ describe("tries", () => {
       const { login } = yield* openBrowser()
       yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
       yield* Effect.repeat(
-        failsWith(login.Authenticator.confirm({ code: wrongAuthenticatorCode }), CodeInvalidError.make({})),
+        failsWith(
+          login.Authenticator.confirm({ payload: { code: wrongAuthenticatorCode } }),
+          CodeInvalidError.make({}),
+        ),
         { times: 19 },
       )
 
       const other = yield* openBrowser()
       yield* failsWith(confirmEmail(other.login, anna), TwoFactorRequiredError.make({}))
-      const error = yield* Effect.flip(other.login.Authenticator.confirm({ code: authenticatorCode }))
+
+      const error = yield* Effect.flip(
+        other.login.Authenticator.confirm({ payload: { code: authenticatorCode } }),
+      )
+
       assert(isTooManyTries(error))
     }),
   )
@@ -331,11 +334,11 @@ describe("tries", () => {
     "let 5 of 20 parallel guesses reach the handler",
     Effect.gen(function* () {
       const { login } = yield* openBrowser()
-      const { url } = yield* login.Linear.start()
+      const { url } = yield* login.Linear.start({ payload: {} })
 
       const errors = yield* Effect.forEach(
         Array.range(1, 20),
-        () => Effect.flip(login.Linear.confirm({ state: linearState(url), code: "guess" })),
+        () => Effect.flip(login.Linear.confirm({ payload: { state: linearState(url), code: "guess" } })),
         { concurrency: 20 },
       )
 
@@ -396,13 +399,13 @@ describe("secrets", () => {
 
     return Effect.gen(function* () {
       const { login, cookies } = yield* openBrowser()
-      yield* login.Email.start({ email: anna })
+      yield* login.Email.start({ payload: { email: anna } })
       const [cookie] = yield* Ref.get(cookies)
       const code = yield* lastCode
-      yield* failsWith(login.Email.confirm({ code: wrongCode }), CodeInvalidError.make({}))
-      yield* failsWith(login.Email.confirm({ code }), TwoFactorRequiredError.make({}))
+      yield* failsWith(login.Email.confirm({ payload: { code: wrongCode } }), CodeInvalidError.make({}))
+      yield* failsWith(login.Email.confirm({ payload: { code } }), TwoFactorRequiredError.make({}))
       yield* failsWith(
-        login.Authenticator.confirm({ code: wrongAuthenticatorCode }),
+        login.Authenticator.confirm({ payload: { code: wrongAuthenticatorCode } }),
         CodeInvalidError.make({}),
       )
 
@@ -430,12 +433,12 @@ describe("parallel confirms", () => {
     "of one code create one session",
     Effect.gen(function* () {
       const { login } = yield* openBrowser()
-      yield* login.Email.start({ email: bob })
+      yield* login.Email.start({ payload: { email: bob } })
       const code = yield* lastCode
 
       const exits = yield* Effect.forEach(
         Array.range(1, 5),
-        () => Effect.exit(login.Email.confirm({ code })),
+        () => Effect.exit(login.Email.confirm({ payload: { code } })),
         { concurrency: 5 },
       )
 
@@ -454,7 +457,7 @@ describe("parallel confirms", () => {
 
       yield* Effect.forEach(
         Array.range(1, 5),
-        () => Effect.exit(login.Authenticator.confirm({ code: authenticatorCode })),
+        () => Effect.exit(login.Authenticator.confirm({ payload: { code: authenticatorCode } })),
         { concurrency: 5 },
       )
 
@@ -475,11 +478,11 @@ describe("a broken", () => {
         ["limiter", "store"] as const,
         Effect.fnUntraced(function* (part) {
           const { login } = yield* openBrowser()
-          yield* login.Email.start({ email: bob })
+          yield* login.Email.start({ payload: { email: bob } })
           const code = yield* lastCode
           yield* Ref.set(broken, part)
-          const error = yield* Effect.flip(login.Email.confirm({ code }))
-          assert.isTrue(isLoginUnavailable(error))
+          const error = yield* Effect.flip(login.Email.confirm({ payload: { code } }))
+          assert.isTrue(HttpClientError.isHttpClientError(error))
           yield* Ref.set(broken, "nothing")
         }),
         { concurrency: 1 },

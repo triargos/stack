@@ -18,15 +18,6 @@ export class TooManyTriesError extends Schema.TaggedError<
   { httpApiStatus: 429 },
 ) {}
 
-/** Only a client sees this one: the server could not be reached, or it answered what the login does not declare. */
-export class LoginUnavailableError extends Schema.TaggedError<
-  LoginUnavailableError,
-  { readonly brand: unique symbol }
->()("LoginUnavailableError", {
-  message: message("The login did not answer. Try again in a moment."),
-  cause: Schema.Defect(),
-}) {}
-
 export class NotLoggedInError extends Schema.TaggedError<
   NotLoggedInError,
   { readonly brand: unique symbol }
