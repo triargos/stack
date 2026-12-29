@@ -133,6 +133,10 @@
     ) {
     border-radius: calc(infinity * 1px);
   }
+  /* The color also fills the transparent border: without it a button looks 2px smaller than an input. */
+  .group\/button:where(.border-transparent) {
+    background-clip: border-box;
+  }
   .group\/button:where(.px-2\.5) {
     padding-inline: --spacing(3.5);
   }
