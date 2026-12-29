@@ -1,5 +1,5 @@
 import { Context, Effect, type Option, Schema } from "effect"
-import * as AuthSessions from "../src/AuthSessions.ts"
+import * as AuthSessions from "../src/auth-sessions.ts"
 import { EmailAddress } from "../src/login.ts"
 
 export const User = Schema.Struct({

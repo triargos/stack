@@ -1,6 +1,6 @@
 import { Array, Effect, Layer, Schema } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import * as AuthFlow from "../src/AuthFlow.ts"
+import * as AuthFlow from "../src/auth-flow.ts"
 import { CurrentLogin } from "../src/login.ts"
 import { SessionService, SessionServiceLayer, CurrentUser, User, UserService } from "./session-service.ts"
 import { AuthenticatorLogin, AuthenticatorLoginLayer } from "./authenticator-login.ts"

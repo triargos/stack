@@ -1,5 +1,5 @@
 import { Context, Effect, Schema } from "effect"
-import * as AuthMethod from "../src/AuthMethod.ts"
+import * as AuthMethod from "../src/auth-method.ts"
 import { CurrentLogin, type EmailAddress } from "../src/login.ts"
 import { CodeInvalidError } from "./code-invalid-error.ts"
 

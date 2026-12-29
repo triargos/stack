@@ -1,6 +1,6 @@
 import { Config, Context, Effect, Layer, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
-import * as AuthMethod from "../src/AuthMethod.ts"
+import * as AuthMethod from "../src/auth-method.ts"
 import type { EmailAddress } from "../src/login.ts"
 import { CodeInvalidError } from "./code-invalid-error.ts"
 

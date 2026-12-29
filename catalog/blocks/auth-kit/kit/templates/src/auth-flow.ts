@@ -13,9 +13,9 @@ import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc"
 import { capture } from "./handler.ts"
 import { CurrentLogin, type Login } from "./login.ts"
 import { LoginExpiredError, LoginUnavailableError, TooManyTriesError } from "./login-error.ts"
-import type { AnyError, AnyMethod, AnyPayload, AnySchema, MethodLayer, Start } from "./AuthMethod.ts"
+import type { AnyError, AnyMethod, AnyPayload, AnySchema, MethodLayer, Start } from "./auth-method.ts"
 import { PendingLogins, PendingLoginsLayer } from "./pending-logins.ts"
-import type { AnyPolicy, PolicyLayer } from "./AuthPolicy.ts"
+import type { AnyPolicy, PolicyLayer } from "./auth-policy.ts"
 
 /** Comes from the layer of the flow called `Name`. */
 export interface FlowLayer<Name extends string> {
@@ -142,7 +142,7 @@ const rpcName = ({ method, name }: Step) => `Login.${method.name}.${name}` as co
 const stepsOf = (method: AnyMethod, policies: LoginParts["policies"]): Array.NonEmptyReadonlyArray<Step> => {
   const { secondFactor, start, confirm } = method
   const startErrors = secondFactor ? [TooManyTriesError, LoginExpiredError] : [TooManyTriesError]
-  const path = `/login/${String.toLowerCase(method.name)}` as const
+  const path = `/login/${String.kebabCase(method.name)}` as const
 
   const confirmStep: Step = {
     method,
