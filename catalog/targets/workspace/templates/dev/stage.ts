@@ -48,12 +48,9 @@ const signals = Record.fromEntries(Record.toEntries(os.constants.signals))
 
 const signalNumber = (signal: string) => Option.getOrElse(Record.get(signals, signal), () => 0)
 
-const reveal = (env: Env) =>
-  Record.map(env, (value) => (Redacted.isRedacted(value) ? Redacted.value(value) : value))
-
 const childProcess = (command: string, args: ReadonlyArray<string>, options: RunOptions) =>
   ChildProcess.make(command, args, {
-    env: reveal(options.env ?? {}),
+    env: options.env,
     extendEnv: true,
     cwd: options.cwd ?? repoRoot,
     stdin: "inherit",
@@ -126,7 +123,7 @@ export const capture = (command: string, args: ReadonlyArray<string>, options: R
 
     const output = yield* spawner.string(
       ChildProcess.make(command, args, {
-        env: reveal(options.env ?? {}),
+        env: options.env,
         extendEnv: true,
         cwd: options.cwd ?? repoRoot,
         stderr: "inherit",
