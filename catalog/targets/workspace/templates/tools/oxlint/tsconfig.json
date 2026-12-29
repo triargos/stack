@@ -5,5 +5,5 @@
     // Lint plugins run inside oxlint, outside any Effect runtime.
     "plugins": [{ "name": "@effect/language-service", "diagnostics": false }]
   },
-  "include": ["boundaries"]
+  "include": ["boundaries", "triargos"]
 }
