@@ -32,6 +32,7 @@ export default defineConfig({
       { name: "enfect", specifier: "./tools/oxlint/anti-slop/plugins/enfect.ts" },
       { name: "effect", specifier: "./tools/oxlint/anti-slop/plugins/effect.ts" },
       { name: "boundaries", specifier: "./tools/oxlint/boundaries/index.ts" },
+      { name: "triargos", specifier: "./tools/oxlint/triargos/index.ts" },
     ],
     rules: {
       ...everyEffectRuleAsError,
@@ -181,6 +182,9 @@ export default defineConfig({
       "boundaries/no-process-env": "error",
       "boundaries/no-effect-run": "error",
       "boundaries/no-run-main": "error",
+
+      "triargos/no-comment-banners": "error",
+      "triargos/no-ignored-map-error": "error",
     },
     overrides: [
       {
