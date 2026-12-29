@@ -7,6 +7,10 @@ import { Layer, Option, Schema, String } from "effect"
 import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
+import { Alert, AlertDescription } from "../components/ui/alert.ts"
+import { Button } from "../components/ui/button.ts"
+import { Input } from "../components/ui/input.ts"
+import { Label } from "../components/ui/label.ts"
 
 export class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -129,52 +133,55 @@ export const LoginFormNoDeps = Html.component({
   },
   view: (h, { step, email, code, twoFactorCode, error }) => {
     const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin)
-    const alert = error !== "" && h.p.attr("role", "alert").children(error)
+
+    const alert =
+      error !== "" && Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error))
 
     if (step === "Email") {
       return h.form
         .key(step)
+        .class("flex flex-col gap-4")
         .on("submit", LoginFormMessage.SubmittedEmail())
         .children(
           h.props.email === undefined
-            ? h.label(
+            ? Label(h, { class: "flex-col items-start" }).children(
                 "Email",
-                h.input
-                  .attrs({ type: "email", autocomplete: "email" })
-                  .value(email)
-                  .on("input", ({ value }) => LoginFormMessage.UpdatedEmail({ email: value })),
+                Input(h, {
+                  props: { value: email },
+                  onUpdate: ({ value }) => LoginFormMessage.UpdatedEmail({ email: value }),
+                }).attrs({ type: "email", autocomplete: "email" }),
               )
-            : h.p(`We'll send a code to ${email}.`),
-          h.button.disabled(running).children("Email me a code"),
+            : h.p.class("text-sm").children(`We'll send a code to ${email}.`),
           alert,
+          Button(h, { props: { type: "submit", disabled: running } }).children("Email me a code"),
         )
     }
 
     return h.form
       .key(step)
+      .class("flex flex-col gap-4")
       .on("submit", LoginFormMessage.SubmittedCode())
       .children(
         step === "Code"
-          ? h.label(
+          ? Label(h, { class: "flex-col items-start" }).children(
               "Code from the email",
-              h.input
-                .attrs({ autocomplete: "one-time-code", inputmode: "numeric" })
-                .value(code)
-                .on("input", ({ value }) => LoginFormMessage.UpdatedCode({ code: value })),
+              Input(h, {
+                props: { value: code },
+                onUpdate: ({ value }) => LoginFormMessage.UpdatedCode({ code: value }),
+              }).attrs({ autocomplete: "one-time-code", inputmode: "numeric" }),
             )
-          : h.label(
+          : Label(h, { class: "flex-col items-start" }).children(
               "Code from your authenticator app, or a recovery code",
-              h.input
-                .attrs({ autocomplete: "one-time-code" })
-                .value(twoFactorCode)
-                .on("input", ({ value }) => LoginFormMessage.UpdatedTwoFactorCode({ twoFactorCode: value })),
+              Input(h, {
+                props: { value: twoFactorCode },
+                onUpdate: ({ value }) => LoginFormMessage.UpdatedTwoFactorCode({ twoFactorCode: value }),
+              }).attrs({ autocomplete: "one-time-code" }),
             ),
-        h.button.disabled(running).children("Log in"),
-        h.button
-          .attr("type", "button")
-          .on("click", LoginFormMessage.ClickedNewCode())
-          .children("Send a new code"),
         alert,
+        Button(h, { props: { type: "submit", disabled: running } }).children("Log in"),
+        Button(h, { variant: "ghost", onPress: LoginFormMessage.ClickedNewCode() }).children(
+          "Send a new code",
+        ),
       )
   },
 })

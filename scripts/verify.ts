@@ -124,6 +124,7 @@ const verify = Effect.gen(function* () {
 
   // Every block, added to the app that exists.
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/")
+  yield* stackEffect(cwd, "add", "--yes", "--target", "web/:ui")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:notes-page")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:login-page")
 

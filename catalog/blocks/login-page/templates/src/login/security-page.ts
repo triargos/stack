@@ -6,6 +6,10 @@ import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { renderSVG } from "uqr"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
+import { Alert, AlertDescription } from "../components/ui/alert.ts"
+import { Button } from "../components/ui/button.ts"
+import { Input } from "../components/ui/input.ts"
+import { Label } from "../components/ui/label.ts"
 
 export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
   api: Api,
@@ -151,58 +155,78 @@ export const SecurityPageNoDeps = Html.component({
   },
   head: () => [Head.title("Security")],
   view: (h, { setupUri, code, recoveryCodes, notice, error }) =>
-    h.section(
-      h.h1("Security"),
+    h.section.class("mx-auto flex max-w-lg flex-col gap-6 px-4 py-12").children(
+      h.h1.class("text-2xl font-semibold").children("Security"),
       AsyncResult.match(h.queries.user, {
         onInitial: () => null,
-        onFailure: () => h.p.attr("role", "alert").children("Log in to see this page."),
+        onFailure: () =>
+          Alert(h, { variant: "destructive" }).children(
+            AlertDescription(h).children("Log in to see this page."),
+          ),
         onSuccess: ({ value: user }) => h.p(`You are logged in as ${user.email}.`),
       }),
-      h.button.on("click", SecurityPageMessage.ClickedLogOut()).children("Log out"),
-      h.button
-        .on("click", SecurityPageMessage.ClickedLogOutOtherBrowsers())
-        .children("Log out other browsers"),
-      h.h2("Two-factor authentication"),
+      h.div.class("flex flex-wrap gap-2").children(
+        Button(h, { variant: "outline", onPress: SecurityPageMessage.ClickedLogOut() }).children("Log out"),
+        Button(h, {
+          variant: "outline",
+          onPress: SecurityPageMessage.ClickedLogOutOtherBrowsers(),
+        }).children("Log out other browsers"),
+      ),
+      h.h2.class("text-lg font-medium").children("Two-factor authentication"),
       AsyncResult.match(h.queries.twoFactor, {
         onInitial: () => null,
         onFailure: () => null,
         onSuccess: ({ value: { enabled } }) => {
           if (enabled) {
-            return h.button.on("click", SecurityPageMessage.ClickedTurnOff()).children("Turn off")
+            return Button(h, {
+              variant: "destructive",
+              class: "self-start",
+              onPress: SecurityPageMessage.ClickedTurnOff(),
+            }).children("Turn off")
           }
 
           return setupUri === ""
-            ? h.button.on("click", SecurityPageMessage.ClickedTurnOn()).children("Turn on")
+            ? Button(h, { class: "self-start", onPress: SecurityPageMessage.ClickedTurnOn() }).children(
+                "Turn on",
+              )
             : null
         },
       }),
       setupUri !== "" &&
-        h.form.on("submit", SecurityPageMessage.SubmittedCode()).children(
-          h.p("Scan this with your authenticator app, or enter its key by hand."),
-          h.img.attrs({
-            alt: "QR code for your authenticator app",
-            width: "200",
-            src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
-          }),
-          h.code(new URL(setupUri).searchParams.get("secret") ?? ""),
-          h.label(
-            "Code from the app",
-            h.input
-              .attrs({ autocomplete: "one-time-code", inputmode: "numeric" })
-              .value(code)
-              .on("input", ({ value }) => SecurityPageMessage.UpdatedCode({ code: value })),
+        h.form
+          .class("flex flex-col items-start gap-4")
+          .on("submit", SecurityPageMessage.SubmittedCode())
+          .children(
+            h.p("Scan this with your authenticator app, or enter its key by hand."),
+            h.img.attrs({
+              alt: "QR code for your authenticator app",
+              width: "200",
+              src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
+            }),
+            h.code.class("text-sm break-all").children(new URL(setupUri).searchParams.get("secret") ?? ""),
+            Label(h, { class: "w-full flex-col items-start" }).children(
+              "Code from the app",
+              Input(h, {
+                props: { value: code },
+                onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
+              }).attrs({ autocomplete: "one-time-code", inputmode: "numeric" }),
+            ),
+            Button(h, { props: { type: "submit" } }).children("Confirm"),
           ),
-          h.button("Confirm"),
-        ),
       recoveryCodes.length > 0 &&
         h.section
+          .class("flex flex-col gap-4")
           .attr("aria-label", "Recovery codes")
           .children(
             h.p("Two-factor authentication is on. Keep these codes: each logs you in once without the app."),
-            h.ul(Array.map(recoveryCodes, (recoveryCode) => h.li.key(recoveryCode).children(recoveryCode))),
+            h.ul
+              .class("grid grid-cols-2 gap-2 font-mono text-sm")
+              .children(
+                Array.map(recoveryCodes, (recoveryCode) => h.li.key(recoveryCode).children(recoveryCode)),
+              ),
           ),
       notice !== "" && h.p.attr("role", "status").children(notice),
-      error !== "" && h.p.attr("role", "alert").children(error),
+      error !== "" && Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
     ),
 })
 

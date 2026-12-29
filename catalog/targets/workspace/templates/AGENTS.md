@@ -45,6 +45,12 @@ The API is under `/api`; every other path belongs to `apps/web`, when the `web` 
 
 To add a page, write `apps/web/src/pages/<name>-page.ts`, give it a route in `src/routes.ts` and a case in the `AppRoute.match` of `src/app.ts`. Its queries and commands come from the endpoints, through `UiHttpApi` and `ApiClient` (`src/api-client.ts`). When the `notes-page` block is installed, `src/pages/notes-page.ts` and its test are the reference.
 
+With the `ui` block, build pages from the shadcn-effect components in `src/components/ui/` and Tailwind classes, with the theme's colors (`bg-card`, `text-muted-foreground`) instead of fixed ones.
+
+- Add a missing component with `pnpm --filter ./apps/web ui:add @shadcn-effect/<name>`; https://www.shadcn-effect.com/llms.txt lists them. Then set `effect` in `apps/web/package.json` back to the exact version: the CLI writes a range.
+- Each file's comments show how to use its component. Import it as `../components/ui/button.ts`.
+- Lint and format skip these files. Change how they look through `src/style.css` or a `class`, so they can be updated.
+
 ## Database errors
 
 Queries on `Db` fail with tagged errors that name the table's constraints. In a repository, turn the violations a caller can act on into domain errors with `catchConstraints`; every other database error dies:

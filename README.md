@@ -36,7 +36,17 @@ Every import goes through a subpath named in the package's `exports` (`@repo/dom
 
 Every endpoint of `Api` is under `/api`; every other path is a page. In production the server is the only process: it answers `/api`, and serves `apps/web/dist`, which `pnpm build` writes, for the rest. Under `pnpm dev` the proxy sends `/api` to the server and everything else to Vite, on one HTTPS URL, and an edit reloads the page.
 
-`--target web/:notes-page` adds the demo, and the `example` block it needs: a page at `/notes` that lists and creates notes. A block adds a page of its own the same way, with two structured edits: a field of `Route.union` in `src/routes.ts`, and the same field of `AppRoute.match` in `src/app.ts` (`catalog/blocks/notes-page/notes-page.ts`).
+`--target web/:notes-page` adds the demo, and the `example` and `ui` blocks it needs: a page at `/notes` that lists and creates notes. A block adds a page of its own the same way, with two structured edits: a field of `Route.union` in `src/routes.ts`, and the same field of `AppRoute.match` in `src/app.ts` (`catalog/blocks/notes-page/notes-page.ts`).
+
+## UI components
+
+`--target web/:ui` adds Tailwind and [shadcn-effect](https://www.shadcn-effect.com), shadcn/ui's components on `effect/ui/kit`, until our own design system takes its place (`docs/decisions/0015-ui-components.md`). It brings button, input, label, field, card and alert; the app gets any other with:
+
+```sh
+pnpm --filter ./apps/web ui:add @shadcn-effect/dialog
+```
+
+The components are the app's own files, in `apps/web/src/components/ui/`. The colors and the radius are CSS variables in `apps/web/src/style.css`.
 
 ## Database
 
@@ -53,7 +63,7 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user, in `apps/server/src/identity.ts`; the `login` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on. In development the emails are printed by `pnpm dev`. In production set `SESSION_SECRET`, `BASE_URL`, `EMAIL_URL` (`smtps://...`) and `EMAIL_FROM`.
-- `--target web/:login-page`: the dialog that asks the person to log in when a request needs it, and `/security`.
+- `--target web/:login-page` (brings the `ui` block): the dialog that asks the person to log in when a request needs it, and `/security`.
 
 An endpoint that needs a login within the last ten minutes says so once; the web app does the rest, on every page:
 

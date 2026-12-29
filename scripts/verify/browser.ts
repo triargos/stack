@@ -110,6 +110,10 @@ export const createNote = (url: string) => async (page: Page) => {
   await page.getByRole("textbox", { name: "New note" }).fill(text)
   await create.click()
   await note.waitFor()
+
+  const background = await create.evaluate((button) => getComputedStyle(button).backgroundColor)
+  if (background === "rgba(0, 0, 0, 0)") throw new Error("the Create button has no styles")
+
   await page.reload()
   await note.waitFor()
 

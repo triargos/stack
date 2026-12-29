@@ -8,6 +8,9 @@ const everyEffectRuleAsError = Object.fromEntries(
     .map((rule) => [rule, "error" as const]),
 )
 
+// What the shadcn CLI writes stays as it wrote it, so that `shadcn add --diff` shows only real changes.
+const shadcnFiles = ["apps/web/src/components/ui/**", "apps/web/src/lib/{icon,icons,utils}.ts"]
+
 export default defineConfig({
   lint: {
     // The preset loads the `effecttsgo` plugin, which only `effect-tsgo vp` provides; its rules are re-set below.
@@ -22,7 +25,7 @@ export default defineConfig({
       correctness: "error",
       suspicious: "error",
     },
-    ignorePatterns: [".agents/**", ".claude/**", ".pi/**", "tools/oxlint/**"],
+    ignorePatterns: [".agents/**", ".claude/**", ".pi/**", "tools/oxlint/**", ...shadcnFiles],
     jsPlugins: [
       { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
       { name: "anti-slop-effect", specifier: "./tools/oxlint/anti-slop/effect/index.ts" },
@@ -223,6 +226,13 @@ export default defineConfig({
     // The Stack Effect CLI and pnpm write package.json; their key order is kept.
     sortPackageJson: false,
     // The vendored skill stays byte-for-byte as skills-lock.json hashed it.
-    ignorePatterns: ["pnpm-lock.yaml", "tools/oxlint/anti-slop/**", ".agents/**", "skills-lock.json"],
+    ignorePatterns: [
+      "pnpm-lock.yaml",
+      "tools/oxlint/anti-slop/**",
+      ".agents/**",
+      "skills-lock.json",
+      "apps/web/src/style.css",
+      ...shadcnFiles,
+    ],
   },
 })

@@ -1,6 +1,7 @@
 import { Effect, Option, Schema, Stream } from "effect"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { Button } from "../components/ui/button.ts"
 import { LoginForm } from "./login-form.ts"
 import { LoginPrompt } from "./login-prompt.ts"
 
@@ -42,26 +43,30 @@ export const LoginDialogNoDeps = Html.component({
   subscriptions: () => [loginRequests],
   view: (h, { request }) =>
     h.dialog
+      .class(
+        "m-auto w-full max-w-sm rounded-xl bg-popover p-4 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10",
+      )
       .attr("aria-labelledby", "login-dialog-title")
       .modal(Option.isSome(request))
       .on("cancel", LoginDialogMessage.CancelledDialog())
       .children(
-        Option.isSome(request) && [
-          h.h2
-            .id("login-dialog-title")
-            .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
-          LoginForm(h, {
-            props: Option.match(request.value.email, {
-              onNone: () => ({}),
-              onSome: (email) => ({ email }),
+        Option.isSome(request) &&
+          h.div.class("flex flex-col gap-4").children(
+            h.h2
+              .class("font-medium")
+              .id("login-dialog-title")
+              .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
+            LoginForm(h, {
+              props: Option.match(request.value.email, {
+                onNone: () => ({}),
+                onSome: (email) => ({ email }),
+              }),
+              onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
             }),
-            onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
-          }),
-          h.button
-            .attr("type", "button")
-            .on("click", LoginDialogMessage.CancelledDialog())
-            .children("Cancel"),
-        ],
+            Button(h, { variant: "outline", onPress: LoginDialogMessage.CancelledDialog() }).children(
+              "Cancel",
+            ),
+          ),
       ),
 })
 
