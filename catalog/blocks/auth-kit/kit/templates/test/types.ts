@@ -29,10 +29,10 @@ import {
   TwoFactorPolicyLayer,
   type TwoFactorRequiredError,
 } from "../examples/policies.ts"
-import * as AuthFlow from "../src/AuthFlow.ts"
-import * as AuthMethod from "../src/AuthMethod.ts"
-import * as AuthPolicy from "../src/AuthPolicy.ts"
-import * as AuthSessions from "../src/AuthSessions.ts"
+import * as AuthFlow from "../src/auth-flow.ts"
+import * as AuthMethod from "../src/auth-method.ts"
+import * as AuthPolicy from "../src/auth-policy.ts"
+import * as AuthSessions from "../src/auth-sessions.ts"
 import { CurrentLogin, type EmailAddress, type Login } from "../src/login.ts"
 import type { CodeInvalidError } from "../examples/code-invalid-error.ts"
 import type {
@@ -41,10 +41,10 @@ import type {
   NotLoggedInError,
   TooManyTriesError,
 } from "../src/login-error.ts"
-import type { FlowLayer } from "../src/AuthFlow.ts"
-import type { MethodLayer } from "../src/AuthMethod.ts"
-import type { PolicyLayer } from "../src/AuthPolicy.ts"
-import type { SessionStore } from "../src/AuthSessions.ts"
+import type { FlowLayer } from "../src/auth-flow.ts"
+import type { MethodLayer } from "../src/auth-method.ts"
+import type { PolicyLayer } from "../src/auth-policy.ts"
+import type { SessionStore } from "../src/auth-sessions.ts"
 
 declare const login: LoginService["Service"]
 

@@ -25,7 +25,7 @@ export class SessionStore extends Context.Service<
     /** Every other session of the same user. */
     readonly deleteOthers: SessionEffect<void>
   }
->()("@repo/auth-kit/AuthSessions/SessionStore") {}
+>()("@repo/auth-kit/auth-sessions/SessionStore") {}
 
 type Sessions<User> = {
   /** Ends the session that this browser had. */

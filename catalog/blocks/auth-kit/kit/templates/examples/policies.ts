@@ -1,5 +1,5 @@
 import { Array, Config, DateTime, Effect, Layer, Option, Schema, SchemaTransformation, String } from "effect"
-import * as AuthPolicy from "../src/AuthPolicy.ts"
+import * as AuthPolicy from "../src/auth-policy.ts"
 import { EmailAddress } from "../src/login.ts"
 import { UserService } from "./session-service.ts"
 import { AuthenticatorService, AuthenticatorLogin } from "./authenticator-login.ts"

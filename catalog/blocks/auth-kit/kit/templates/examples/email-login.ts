@@ -1,6 +1,6 @@
 import { Context, Effect, Schema } from "effect"
 import { RateLimiter } from "effect/persistence"
-import * as AuthMethod from "../src/AuthMethod.ts"
+import * as AuthMethod from "../src/auth-method.ts"
 import { EmailAddress } from "../src/login.ts"
 import { CodeInvalidError } from "./code-invalid-error.ts"
 import { LoginCode, freshLoginCode } from "./login-code.ts"

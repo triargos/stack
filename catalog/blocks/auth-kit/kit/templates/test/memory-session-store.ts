@@ -1,7 +1,7 @@
 import { Array, Effect, Layer, Option, Ref, type Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { SessionStore } from "../src/AuthSessions.ts"
+import { SessionStore } from "../src/auth-sessions.ts"
 
 type Session = { readonly id: string; readonly userId: string; readonly login: Schema.Json }
 
