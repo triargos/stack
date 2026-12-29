@@ -56,19 +56,24 @@ export const NotesPageNoDeps = Html.component({
   head: () => [Head.title("Notes")],
   view: (h, { text, error }) =>
     h.section.class("flex flex-col gap-6").children(
-      h.h1("Notes"),
+      h.header
+        .class("flex flex-col gap-1")
+        .children(
+          h.h1("Notes"),
+          h.p.class("text-muted-foreground").children("Write down what you want to keep."),
+        ),
       h.form.on("submit", NotesPageMessage.SubmittedNote()).children(
         FieldPrimitive(h, {
           props: { invalid: error !== "" },
           view: (field) =>
             Field(h, { field }).children(
-              FieldLabel(h, { field }).children("New note"),
+              FieldLabel(h, { field, class: "sr-only" }).children("New note"),
               h.div.class("flex gap-2").children(
                 Input(h, {
                   element: field.control(h.input),
                   props: { value: text },
                   onUpdate: ({ value }) => NotesPageMessage.UpdatedText({ text: value }),
-                }),
+                }).attr("placeholder", "Write a note…"),
                 Button(h, { props: { type: "submit", disabled: h.isRunning(CreateNote) } }).children(
                   "Create",
                 ),
@@ -78,18 +83,18 @@ export const NotesPageNoDeps = Html.component({
         }),
       ),
       AsyncResult.match(h.queries.notes, {
-        onInitial: () => h.p.class("text-sm text-muted-foreground").children("Loading notes…"),
+        onInitial: () => h.p.class("text-muted-foreground").children("Loading notes…"),
         onFailure: () =>
           Alert(h, { variant: "destructive" }).children(
             AlertDescription(h).children("The notes couldn't be loaded."),
           ),
         onSuccess: ({ value: notes }) =>
           notes.length === 0
-            ? h.p.class("text-sm text-muted-foreground").children("No notes yet.")
+            ? h.p.class("text-muted-foreground").children("No notes yet.")
             : h.ul
-                .class("divide-y rounded-lg border text-sm")
+                .class("divide-y border-y")
                 .children(
-                  Array.map(notes, (note) => h.li.class("px-4 py-3").key(note.noteId).children(note.text)),
+                  Array.map(notes, (note) => h.li.class("py-3").key(note.noteId).children(note.text)),
                 ),
       }),
     ),

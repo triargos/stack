@@ -158,7 +158,7 @@ export const LoginFormNoDeps = Html.component({
                       onUpdate: ({ value }) => LoginFormMessage.UpdatedEmail({ email: value }),
                     })
                       .ref(EmailInput)
-                      .attrs({ type: "email", autocomplete: "email" }),
+                      .attrs({ type: "email", autocomplete: "email", placeholder: "you@example.com" }),
                     FieldError(h, { field })?.children(error),
                   ),
               })

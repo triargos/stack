@@ -14,7 +14,7 @@ Status: adopted, until our own design system is ready
 - They break our lint rules, so lint and format skip exactly those files, and the Effect diagnostics of `apps/web` come from `pnpm lint` alone.
 
 ## Our look
-The last rules of `src/style.css` hold it: the frame every page shares (`main`), the page title, and filled buttons as tall as inputs. Red text is darker than shadcn's, for a contrast of 4.5:1. The borders of inputs and the focus ring keep shadcn's light colors, below the 3:1 of WCAG 2.2 AA: the look is meant to be delicate. For the same reason buttons stay 32px on touch screens, with an invisible tap area of 40px. The components stay as the CLI wrote them: when it finds an edited one it asks before it overwrites, and without a terminal it ends there, with the remaining components missing.
+The last rules of `src/style.css` hold it: the frame every page shares (`main`), the page title, and filled buttons as tall as inputs. Text is a soft black in 14px, titles are medium instead of bold, and lines are barely visible. Red text is darker than shadcn's, for a contrast of 4.5:1. The borders of inputs and the focus ring keep shadcn's light colors, below the 3:1 of WCAG 2.2 AA: the look is meant to be delicate. For the same reason buttons stay 32px on touch screens, with an invisible tap area of 40px. The components stay as the CLI wrote them: when it finds an edited one it asks before it overwrites, and without a terminal it ends there, with the remaining components missing.
 
 ## What it costs
 - shadcn-effect is unofficial and new: its first release was in December 2026.

@@ -31,14 +31,19 @@ export const LoginPageNoDeps = Html.component({
     const { code } = h.props
 
     return h.section.class("mx-auto flex max-w-sm flex-col gap-6").children(
-      h.h1("Log in"),
+      h.header
+        .class("flex flex-col gap-1")
+        .children(
+          h.h1("Log in"),
+          h.p.class("text-muted-foreground").children("We'll email you a code, so there is no password."),
+        ),
       LoginForm(h, {
         props: code === undefined ? {} : { code },
         onEmit: { LoggedIn: () => LoginPageMessage.LoggedInLoginForm() },
       }),
       code !== undefined &&
         h.p
-          .class("text-sm text-muted-foreground")
+          .class("text-muted-foreground")
           .children(`Did you ask for the code in another browser? Enter ${code} there.`),
     )
   },

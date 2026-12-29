@@ -8,14 +8,6 @@ import { renderSVG } from "uqr"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../components/ui/card.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 
@@ -164,90 +156,109 @@ export const SecurityPageNoDeps = Html.component({
   head: () => [Head.title("Security")],
   view: (h, { setupUri, code, recoveryCodes, notice, error }) =>
     h.section.class("flex flex-col gap-6").children(
-      h.h1("Security"),
+      h.header
+        .class("flex flex-col gap-1")
+        .children(
+          h.h1("Security"),
+          h.p.class("text-muted-foreground").children("How you log in, and where."),
+        ),
       notice !== "" && Alert(h).attr("role", "status").children(AlertDescription(h).children(notice)),
       error !== "" &&
         setupUri === "" &&
         Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
-      Card(h).children(
-        CardHeader(h).children(
-          CardTitle(h).children(h.h2("Account")),
-          AsyncResult.match(h.queries.user, {
-            onInitial: () => CardDescription(h).children("Loading…"),
-            onFailure: () => CardDescription(h).attr("role", "alert").children("Log in to see this page."),
-            onSuccess: ({ value: user }) =>
-              CardDescription(h).children(`You are logged in as ${user.email}.`),
-          }),
-        ),
-        CardContent(h, { class: "flex flex-wrap gap-2" }).children(
+      h.div.class("divide-y border-y").children(
+        h.section.class("flex items-center justify-between gap-4 py-4").children(
+          h.div.class("flex flex-col gap-0.5").children(
+            h.h2("Account"),
+            AsyncResult.match(h.queries.user, {
+              onInitial: () => h.p.class("text-muted-foreground").children("Loading…"),
+              onFailure: () =>
+                h.p.class("text-muted-foreground").attr("role", "alert").children("Log in to see this page."),
+              onSuccess: ({ value: user }) =>
+                h.p.class("text-muted-foreground").children(`You are logged in as ${user.email}.`),
+            }),
+          ),
           Button(h, { variant: "outline", onPress: SecurityPageMessage.ClickedLogOut() }).children("Log out"),
+        ),
+        h.section.class("flex items-center justify-between gap-4 py-4").children(
+          h.div
+            .class("flex flex-col gap-0.5")
+            .children(
+              h.h2("Other browsers"),
+              h.p.class("text-muted-foreground").children("Log out everywhere except here."),
+            ),
           Button(h, {
             variant: "outline",
             onPress: SecurityPageMessage.ClickedLogOutOtherBrowsers(),
-          }).children("Log out other browsers"),
+          }).children("Log out others"),
         ),
-      ),
-      Card(h).children(
-        CardHeader(h).children(
-          CardTitle(h).children(h.h2("Two-factor authentication")),
-          CardDescription(h).children("A second step when you log in: a code from your authenticator app."),
-          AsyncResult.match(h.queries.twoFactor, {
-            onInitial: () => null,
-            onFailure: () => null,
-            onSuccess: ({ value: { enabled } }) => {
-              if (enabled) {
-                return CardAction(h).children(
-                  Button(h, {
+        h.section.class("flex flex-col gap-6 py-4").children(
+          h.div.class("flex items-center justify-between gap-4").children(
+            h.div
+              .class("flex flex-col gap-0.5")
+              .children(
+                h.h2("Two-factor authentication"),
+                h.p
+                  .class("text-muted-foreground")
+                  .children("A second step when you log in: a code from your authenticator app."),
+              ),
+            AsyncResult.match(h.queries.twoFactor, {
+              onInitial: () => null,
+              onFailure: () => null,
+              onSuccess: ({ value: { enabled } }) => {
+                if (enabled) {
+                  return Button(h, {
                     variant: "destructive",
                     onPress: SecurityPageMessage.ClickedTurnOff(),
-                  }).children("Turn off"),
-                )
-              }
+                  }).children("Turn off")
+                }
 
-              return setupUri === ""
-                ? CardAction(h).children(
-                    Button(h, { onPress: SecurityPageMessage.ClickedTurnOn() }).children("Turn on"),
-                  )
-                : null
-            },
-          }),
-        ),
-        setupUri !== "" &&
-          CardContent(h).children(
+                return setupUri === ""
+                  ? Button(h, { onPress: SecurityPageMessage.ClickedTurnOn() }).children("Turn on")
+                  : null
+              },
+            }),
+          ),
+          setupUri !== "" &&
             h.form
-              .class("flex flex-col items-start gap-4")
+              .class("flex flex-col gap-6 sm:flex-row sm:items-center")
               .on("submit", SecurityPageMessage.SubmittedCode())
               .children(
-                h.p("Scan this with your authenticator app, or enter its key by hand."),
-                h.img.class("rounded-lg border").attrs({
+                h.img.class("size-40 shrink-0 rounded-xl border").attrs({
                   alt: "QR code for your authenticator app",
-                  width: "200",
                   src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
                 }),
-                h.code.class("break-all").children(new URL(setupUri).searchParams.get("secret") ?? ""),
-                FieldPrimitive(h, {
-                  props: { invalid: error !== "" },
-                  view: (field) =>
-                    Field(h, { field }).children(
-                      FieldLabel(h, { field }).children("Code from the app"),
-                      h.div.class("flex gap-2").children(
-                        Input(h, {
-                          element: field.control(h.input),
-                          props: { value: code },
-                          onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
-                        }).attrs({
-                          autocomplete: "one-time-code",
-                          inputmode: "numeric",
-                        }),
-                        Button(h, { props: { type: "submit" } }).children("Confirm"),
-                      ),
-                      FieldError(h, { field })?.children(error),
+                h.div.class("flex w-full flex-col gap-4").children(
+                  h.div
+                    .class("flex flex-col gap-0.5")
+                    .children(
+                      h.p("Scan this with your authenticator app, or enter its key by hand."),
+                      h.code
+                        .class("text-xs text-muted-foreground")
+                        .children(new URL(setupUri).searchParams.get("secret") ?? ""),
                     ),
-                }),
+                  FieldPrimitive(h, {
+                    props: { invalid: error !== "" },
+                    view: (field) =>
+                      Field(h, { field }).children(
+                        FieldLabel(h, { field }).children("Code from the app"),
+                        h.div.class("flex gap-2").children(
+                          Input(h, {
+                            element: field.control(h.input),
+                            props: { value: code },
+                            onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
+                          }).attrs({
+                            autocomplete: "one-time-code",
+                            inputmode: "numeric",
+                          }),
+                          Button(h, { props: { type: "submit" } }).children("Confirm"),
+                        ),
+                        FieldError(h, { field })?.children(error),
+                      ),
+                  }),
+                ),
               ),
-          ),
-        recoveryCodes.length > 0 &&
-          CardContent(h).children(
+          recoveryCodes.length > 0 &&
             h.section
               .class("flex flex-col gap-4")
               .attr("aria-label", "Recovery codes")
@@ -256,12 +267,12 @@ export const SecurityPageNoDeps = Html.component({
                   "Two-factor authentication is on. Keep these codes: each logs you in once without the app.",
                 ),
                 h.ul
-                  .class("grid grid-cols-2 gap-2 rounded-lg bg-muted p-4 font-mono")
+                  .class("grid grid-cols-2 gap-2 rounded-xl bg-muted p-4 font-mono text-xs")
                   .children(
                     Array.map(recoveryCodes, (recoveryCode) => h.li.key(recoveryCode).children(recoveryCode)),
                   ),
               ),
-          ),
+        ),
       ),
     ),
 })

@@ -44,7 +44,7 @@ export const LoginDialogNoDeps = Html.component({
   view: (h, { request }) =>
     h.dialog
       .class(
-        "m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10",
+        "m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10",
       )
       .attr("aria-labelledby", "login-dialog-title")
       .modal(Option.isSome(request))
@@ -53,7 +53,7 @@ export const LoginDialogNoDeps = Html.component({
         Option.isSome(request) &&
           h.div.class("flex flex-col gap-5").children(
             h.h2
-              .class("text-lg font-semibold tracking-tight")
+              .class("text-lg font-medium tracking-tight")
               .id("login-dialog-title")
               .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
             h.div.class("flex flex-col gap-2").children(
@@ -64,7 +64,7 @@ export const LoginDialogNoDeps = Html.component({
                 }),
                 onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
               }),
-              Button(h, { variant: "outline", onPress: LoginDialogMessage.CancelledDialog() }).children(
+              Button(h, { variant: "ghost", onPress: LoginDialogMessage.CancelledDialog() }).children(
                 "Cancel",
               ),
             ),
