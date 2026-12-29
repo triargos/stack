@@ -74,10 +74,6 @@ const make = Effect.gen(function* () {
           { concurrency: 1, discard: true },
         ),
       ),
-      // An entry that is never answered would hang its caller.
-      Effect.catchCause((cause) =>
-        Effect.forEach(entries, Request.failCause(cause), { concurrency: 1, discard: true }),
-      ),
     ),
   ).pipe(RequestResolver.setDelay(BATCH_WINDOW), RequestResolver.batchN(BATCH_SIZE))
 
