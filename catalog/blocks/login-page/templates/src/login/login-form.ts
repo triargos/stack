@@ -33,7 +33,6 @@ const LoginFormModel = Schema.Struct({
   step: Schema.Literals(["Email", "Code", "TwoFactorCode"]),
   email: Schema.String,
   code: Schema.String,
-  twoFactorCode: Schema.String,
   error: Schema.String,
 })
 
@@ -43,7 +42,6 @@ const LoginFormMessage = UiSchema.TaggedEnum({
   SucceededStartLogin: {},
   FailedStartLogin: { reason: Schema.String },
   UpdatedCode: { code: Schema.String },
-  UpdatedTwoFactorCode: { twoFactorCode: Schema.String },
   SubmittedCode: {},
   SubmittedTwoFactorCode: {},
   SucceededConfirmLogin: {},
@@ -89,7 +87,7 @@ export const LoginFormNoDeps = Html.component({
 }).make({
   init: ($) => {
     const { email = "", code = "" } = $.props
-    const model = { step: "Email" as const, email, code: "", twoFactorCode: "", error: "" }
+    const model = { step: "Email" as const, email, code: "", error: "" }
 
     return Option.match(Schema.decodeOption(LoginCode)(code), {
       onNone: () => $.set(model),
@@ -114,24 +112,23 @@ export const LoginFormNoDeps = Html.component({
     SucceededStartLogin: ($) => $.evolve({ step: "Code", code: "" }),
     FailedStartLogin: ($, { reason }) => $.evolve({ error: reason }),
     UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
-    UpdatedTwoFactorCode: ($, { twoFactorCode }) => $.evolve({ twoFactorCode: cleanCode(twoFactorCode) }),
     SubmittedCode: ($) =>
       Option.match(Schema.decodeOption(LoginCode)($.model.code), {
         onNone: () => $.evolve({ error: "Enter the 8 digits from the email." }),
         onSome: (code) => $.evolve({ error: "" }).run(confirmLogin(code)),
       }),
     SubmittedTwoFactorCode: ($) =>
-      Option.match(Schema.decodeOption(TwoFactorCode)($.model.twoFactorCode), {
+      Option.match(Schema.decodeOption(TwoFactorCode)($.model.code), {
         onNone: () =>
           $.evolve({ error: "Enter the 6 digits from your authenticator app, or a recovery code." }),
         onSome: (code) => $.evolve({ error: "" }).run(confirmTwoFactor(code)),
       }),
     SucceededConfirmLogin: ($) => $.emit(LoginFormEvents.LoggedIn()),
-    RequiredTwoFactorCode: ($) => $.evolve({ step: "TwoFactorCode", error: "" }),
+    RequiredTwoFactorCode: ($) => $.evolve({ step: "TwoFactorCode", code: "", error: "" }),
     FailedConfirmLogin: ($, { reason }) => $.evolve({ error: reason }),
-    ClickedNewCode: ($) => $.evolve({ step: "Email", twoFactorCode: "", error: "" }),
+    ClickedNewCode: ($) => $.evolve({ step: "Email", error: "" }),
   },
-  view: (h, { step, email, code, twoFactorCode, error }) => {
+  view: (h, { step, email, code, error }) => {
     const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin) || h.isRunning(ConfirmTwoFactor)
     const alert = error !== "" && h.p.attr("role", "alert").children(error)
 
@@ -161,21 +158,13 @@ export const LoginFormNoDeps = Html.component({
         step === "Code" ? LoginFormMessage.SubmittedCode() : LoginFormMessage.SubmittedTwoFactorCode(),
       )
       .children(
-        step === "Code"
-          ? h.label(
-              "Code from the email",
-              h.input
-                .attrs({ autocomplete: "one-time-code", inputmode: "numeric" })
-                .value(code)
-                .on("input", ({ value }) => LoginFormMessage.UpdatedCode({ code: value })),
-            )
-          : h.label(
-              "Code from your authenticator app, or a recovery code",
-              h.input
-                .attrs({ autocomplete: "one-time-code" })
-                .value(twoFactorCode)
-                .on("input", ({ value }) => LoginFormMessage.UpdatedTwoFactorCode({ twoFactorCode: value })),
-            ),
+        h.label(
+          step === "Code" ? "Code from the email" : "Code from your authenticator app, or a recovery code",
+          h.input
+            .attrs({ autocomplete: "one-time-code", inputmode: step === "Code" ? "numeric" : "text" })
+            .value(code)
+            .on("input", ({ value }) => LoginFormMessage.UpdatedCode({ code: value })),
+        ),
         h.button.disabled(running).children("Log in"),
         h.button
           .attr("type", "button")

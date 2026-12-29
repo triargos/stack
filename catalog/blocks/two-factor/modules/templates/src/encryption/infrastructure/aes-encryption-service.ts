@@ -1,15 +1,9 @@
-import { Array, Config, Effect, Layer, Redacted, Schema } from "effect"
+import { Array, Config, Effect, Layer, Schema } from "effect"
 import { Aead, SecureRandom } from "effect/crypto"
 import { Base64 } from "effect/encoding"
 import { EncryptionService } from "../application/encryption-service.ts"
 
 const algorithm = Aead.aes256Gcm
-
-const EncryptionKey = Schema.RedactedFromValue(
-  Schema.Uint8ArrayFromBase64.check(
-    Schema.makeFilter((bytes) => bytes.length === algorithm.keyLength || "Expected 32 bytes in Base64"),
-  ),
-)
 
 const encoder = new TextEncoder()
 
@@ -21,12 +15,7 @@ const jsonOf = <A>(schema: Schema.Codec<A, unknown>) => schema.pipe(Schema.toCod
 const make = Effect.gen(function* () {
   const aead = yield* Aead.Aead
   const secureRandom = yield* SecureRandom.SecureRandom
-  const secrets = yield* Config.Array(EncryptionKey, "ENCRYPTION_KEYS")
-
-  const keys = yield* Effect.forEach(secrets, (secret) => Aead.key(algorithm, Redacted.value(secret)), {
-    concurrency: 1,
-  })
-
+  const keys = yield* Config.Array(Schema.AeadKeyFromBytes(algorithm), "ENCRYPTION_KEYS")
   const newestKey = yield* Effect.fromOption(Array.head(keys))
 
   return EncryptionService.of({

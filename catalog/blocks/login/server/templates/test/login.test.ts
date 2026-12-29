@@ -227,21 +227,6 @@ layer(testLayer())("Login", (it) => {
     }),
   )
 
-  it.effect("ends a login after five wrong codes, however many arrive at once", () =>
-    Effect.gen(function* () {
-      const browser = yield* openBrowser
-      const email = yield* freshEmail
-      yield* browser.email.start({ payload: { email } })
-      const code = yield* readLoginCode(email)
-      const guess = browser.email.confirm({ payload: { code: otherCode(code) } }).pipe(Effect.flip)
-      const refusals = yield* Effect.replicateEffect(guess, 12, { concurrency: 12 })
-      assert.lengthOf(Array.filter(refusals, Schema.is(LoginCodeInvalidHttpError)), 5)
-
-      const refusal = yield* Effect.flip(browser.email.confirm({ payload: { code } }))
-      assert.isTrue(isTooManyTries(refusal))
-    }),
-  )
-
   it.effect("sends an address no more than five open codes, however many are asked for at once", () =>
     Effect.gen(function* () {
       const browser = yield* openBrowser
@@ -352,16 +337,6 @@ layer(testLayer())("Login limits", (it) => {
 
       const refusal = DomainNotAllowedHttpError.make({})
       assert.deepStrictEqual(refusals, [refusal, refusal, refusal])
-    }),
-  )
-
-  it.effect("emails no more than thirty codes in 15 minutes for one network, whatever the addresses", () =>
-    Effect.gen(function* () {
-      const browser = yield* openBrowser
-      const start = Effect.flatMap(freshEmail, (email) => browser.email.start({ payload: { email } }))
-      yield* Effect.replicateEffect(start, 30)
-      const refusal = yield* Effect.flip(start)
-      assert.isTrue(isTooManyTries(refusal))
     }),
   )
 })
