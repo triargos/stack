@@ -193,15 +193,11 @@ type Everything =
   | Persistence.Persistence
   | RateLimiter.RateLimiter
 
-const RpcHandlers = AuthFlow.layerRpc(LoginService)
-
 const HttpApiClientLayer = AuthFlow.layerHttpApiClient(LoginService)
 
 const HttpApiHandlers = AuthFlow.layerHttpApi(LoginService, Api)
 
 expectTypeOf<Needs<typeof HttpApiHandlers>>().toEqualTypeOf<Everything>()
-
-expectTypeOf<Needs<typeof RpcHandlers>>().toEqualTypeOf<Everything>()
 
 expectTypeOf<Needs<typeof HttpApiClientLayer>>().toEqualTypeOf<HttpClient.HttpClient>()
 

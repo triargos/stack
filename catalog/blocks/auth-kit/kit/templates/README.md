@@ -96,7 +96,7 @@ export class AccountApi extends HttpApiGroup.make("account")
 
 ## In the browser
 
-`AuthFlow.layerHttpApiClient(LoginService)` gives `login.Email.start({ email })` and `login.Email.confirm({ code })`, with every error typed. In `effect/ui`, use the endpoints as any other: `group: "Login.Email", endpoint: "confirm"`. For RPC there are `layerRpc` and `layerRpcClient`.
+`AuthFlow.layerHttpApiClient(LoginService)` gives `login.Email.start({ email })` and `login.Email.confirm({ code })`, with every error typed. In `effect/ui`, use the endpoints as any other: `group: "Login.Email", endpoint: "confirm"`.
 
 | Error               | Status | Show                                   |
 | ------------------- | ------ | -------------------------------------- |
