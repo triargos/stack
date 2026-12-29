@@ -48,7 +48,8 @@ To add a page, write `apps/web/src/pages/<name>-page.ts`, give it a route in `sr
 With the `ui` block, build pages from the shadcn-effect components in `src/components/ui/` and Tailwind classes, with the theme's colors (`bg-card`, `text-muted-foreground`) instead of fixed ones.
 
 - Add a missing component with `pnpm --filter ./apps/web ui:add @shadcn-effect/<name>`; https://www.shadcn-effect.com/llms.txt lists them. Then set `effect` in `apps/web/package.json` back to the exact version: the CLI writes a range.
-- `src/style.css` gives every page its width, padding and `h1`; a page only lays out what is inside.
+- `src/style.css` gives every page its width, padding and `h1`; a page only lays out what is inside: `gap-2` within a group, `gap-4` between fields, `gap-6` between sections.
+- Draw a form field with `FieldPrimitive`, as the pages do: it ties the label and the error to the input. When a step replaces the focused element, focus the next input with `HtmlCommand.focus`.
 - Each file's comments show how to use its component. Import it as `../components/ui/button.ts`.
 - Lint and format skip these files, and nobody edits them: `ui:add` stops at an edited one, with the rest not added. Change how they look in `src/style.css`, as its last rules do, or with a `class`.
 

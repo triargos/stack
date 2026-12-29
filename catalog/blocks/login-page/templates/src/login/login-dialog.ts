@@ -44,7 +44,7 @@ export const LoginDialogNoDeps = Html.component({
   view: (h, { request }) =>
     h.dialog
       .class(
-        "m-auto w-full max-w-sm rounded-xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10",
+        "m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl bg-popover p-6 text-popover-foreground ring-1 ring-foreground/10 backdrop:bg-black/10",
       )
       .attr("aria-labelledby", "login-dialog-title")
       .modal(Option.isSome(request))

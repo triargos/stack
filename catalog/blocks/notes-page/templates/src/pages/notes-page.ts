@@ -6,7 +6,7 @@ import { Html } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
-import { Field, FieldError, FieldLabel } from "../components/ui/field.ts"
+import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 
 export class ListNotes extends UiHttpApi.QueryService<ListNotes>()("notes/ListNotes", {
@@ -55,20 +55,27 @@ export const NotesPageNoDeps = Html.component({
   },
   head: () => [Head.title("Notes")],
   view: (h, { text, error }) =>
-    h.section.class("flex flex-col gap-8").children(
+    h.section.class("flex flex-col gap-6").children(
       h.h1("Notes"),
       h.form.on("submit", NotesPageMessage.SubmittedNote()).children(
-        Field(h).children(
-          FieldLabel(h).attr("for", "new-note").children("New note"),
-          h.div.class("flex gap-2").children(
-            Input(h, {
-              props: { value: text },
-              onUpdate: ({ value }) => NotesPageMessage.UpdatedText({ text: value }),
-            }).attr("id", "new-note"),
-            Button(h, { props: { type: "submit", disabled: h.isRunning(CreateNote) } }).children("Create"),
-          ),
-          error !== "" && FieldError(h).children(error),
-        ),
+        FieldPrimitive(h, {
+          props: { invalid: error !== "" },
+          view: (field) =>
+            Field(h, { field }).children(
+              FieldLabel(h, { field }).children("New note"),
+              h.div.class("flex gap-2").children(
+                Input(h, {
+                  element: field.control(h.input),
+                  props: { value: text },
+                  onUpdate: ({ value }) => NotesPageMessage.UpdatedText({ text: value }),
+                }),
+                Button(h, { props: { type: "submit", disabled: h.isRunning(CreateNote) } }).children(
+                  "Create",
+                ),
+              ),
+              FieldError(h, { field })?.children(error),
+            ),
+        }),
       ),
       AsyncResult.match(h.queries.notes, {
         onInitial: () => h.p.class("text-sm text-muted-foreground").children("Loading notes…"),

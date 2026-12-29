@@ -16,7 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../components/ui/card.ts"
-import { Field, FieldError, FieldLabel } from "../components/ui/field.ts"
+import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 
 export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
@@ -173,7 +173,7 @@ export const SecurityPageNoDeps = Html.component({
         CardHeader(h).children(
           CardTitle(h).children(h.h2("Account")),
           AsyncResult.match(h.queries.user, {
-            onInitial: () => null,
+            onInitial: () => CardDescription(h).children("Loading…"),
             onFailure: () => CardDescription(h).attr("role", "alert").children("Log in to see this page."),
             onSuccess: ({ value: user }) =>
               CardDescription(h).children(`You are logged in as ${user.email}.`),
@@ -225,21 +225,25 @@ export const SecurityPageNoDeps = Html.component({
                   src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
                 }),
                 h.code.class("break-all").children(new URL(setupUri).searchParams.get("secret") ?? ""),
-                Field(h).children(
-                  FieldLabel(h).attr("for", "authenticator-code").children("Code from the app"),
-                  h.div.class("flex gap-2").children(
-                    Input(h, {
-                      props: { value: code },
-                      onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
-                    }).attrs({
-                      id: "authenticator-code",
-                      autocomplete: "one-time-code",
-                      inputmode: "numeric",
-                    }),
-                    Button(h, { props: { type: "submit" } }).children("Confirm"),
-                  ),
-                  error !== "" && FieldError(h).children(error),
-                ),
+                FieldPrimitive(h, {
+                  props: { invalid: error !== "" },
+                  view: (field) =>
+                    Field(h, { field }).children(
+                      FieldLabel(h, { field }).children("Code from the app"),
+                      h.div.class("flex gap-2").children(
+                        Input(h, {
+                          element: field.control(h.input),
+                          props: { value: code },
+                          onUpdate: ({ value }) => SecurityPageMessage.UpdatedCode({ code: value }),
+                        }).attrs({
+                          autocomplete: "one-time-code",
+                          inputmode: "numeric",
+                        }),
+                        Button(h, { props: { type: "submit" } }).children("Confirm"),
+                      ),
+                      FieldError(h, { field })?.children(error),
+                    ),
+                }),
               ),
           ),
         recoveryCodes.length > 0 &&

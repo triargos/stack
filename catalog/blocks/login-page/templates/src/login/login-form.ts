@@ -5,12 +5,11 @@ import { LoginCode } from "@repo/domain/login-attempt"
 import { TwoFactorCode } from "@repo/domain/two-factor"
 import { Layer, Option, Schema, String } from "effect"
 import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Html, HtmlCommand } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Button } from "../components/ui/button.ts"
-import { FieldError } from "../components/ui/field.ts"
+import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
-import { Label } from "../components/ui/label.ts"
 
 export class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -71,6 +70,13 @@ const confirmLogin = (code: LoginCode, twoFactorCode: Option.Option<TwoFactorCod
 /** Codes are often pasted with spaces, or in the case the person wrote them down in. */
 const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
 
+const EmailInput = Html.ref("EmailInput", "input")
+
+const CodeInput = Html.ref("CodeInput", "input")
+
+/** Each step replaces the form, and the focus would be lost with it. */
+const focus = (input: typeof EmailInput) => HtmlCommand.focus(input, () => Component.noop)
+
 /** Email, then the code sent there, then, for who turned it on, a second code. */
 export const LoginFormNoDeps = Html.component({
   name: "LoginForm",
@@ -108,7 +114,7 @@ export const LoginFormNoDeps = Html.component({
             ),
           ),
       }),
-    SucceededStartLogin: ($) => $.evolve({ step: "Code", code: "" }),
+    SucceededStartLogin: ($) => $.evolve({ step: "Code", code: "" }).run(focus(CodeInput)),
     FailedStartLogin: ($, { reason }) => $.evolve({ error: reason }),
     UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
     UpdatedTwoFactorCode: ($, { twoFactorCode }) => $.evolve({ twoFactorCode: cleanCode(twoFactorCode) }),
@@ -127,14 +133,12 @@ export const LoginFormNoDeps = Html.component({
       return $.evolve({ error: "" }).run(confirmLogin(code.value, twoFactorCode))
     },
     SucceededConfirmLogin: ($) => $.emit(LoginFormEvents.LoggedIn()),
-    RequiredTwoFactorCode: ($) => $.evolve({ step: "TwoFactorCode", error: "" }),
+    RequiredTwoFactorCode: ($) => $.evolve({ step: "TwoFactorCode", error: "" }).run(focus(CodeInput)),
     FailedConfirmLogin: ($, { reason }) => $.evolve({ error: reason }),
-    ClickedNewCode: ($) => $.evolve({ step: "Email", twoFactorCode: "", error: "" }),
+    ClickedNewCode: ($) => $.evolve({ step: "Email", twoFactorCode: "", error: "" }).run(focus(EmailInput)),
   },
   view: (h, { step, email, code, twoFactorCode, error }) => {
     const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin)
-
-    const alert = error !== "" && FieldError(h).children(error)
 
     if (step === "Email") {
       return h.form
@@ -143,15 +147,23 @@ export const LoginFormNoDeps = Html.component({
         .on("submit", LoginFormMessage.SubmittedEmail())
         .children(
           h.props.email === undefined
-            ? Label(h, { class: "flex-col items-start" }).children(
-                "Email",
-                Input(h, {
-                  props: { value: email },
-                  onUpdate: ({ value }) => LoginFormMessage.UpdatedEmail({ email: value }),
-                }).attrs({ type: "email", autocomplete: "email" }),
-              )
+            ? FieldPrimitive(h, {
+                props: { invalid: error !== "" },
+                view: (field) =>
+                  Field(h, { field }).children(
+                    FieldLabel(h, { field }).children("Email"),
+                    Input(h, {
+                      element: field.control(h.input),
+                      props: { value: email },
+                      onUpdate: ({ value }) => LoginFormMessage.UpdatedEmail({ email: value }),
+                    })
+                      .ref(EmailInput)
+                      .attrs({ type: "email", autocomplete: "email" }),
+                    FieldError(h, { field })?.children(error),
+                  ),
+              })
             : h.p.class("text-sm").children(`We'll send a code to ${email}.`),
-          alert,
+          h.props.email !== undefined && error !== "" && FieldError(h).children(error),
           Button(h, { props: { type: "submit", disabled: running } }).children("Email me a code"),
         )
     }
@@ -162,21 +174,36 @@ export const LoginFormNoDeps = Html.component({
       .on("submit", LoginFormMessage.SubmittedCode())
       .children(
         step === "Code"
-          ? Label(h, { class: "flex-col items-start" }).children(
-              "Code from the email",
-              Input(h, {
-                props: { value: code },
-                onUpdate: ({ value }) => LoginFormMessage.UpdatedCode({ code: value }),
-              }).attrs({ autocomplete: "one-time-code", inputmode: "numeric" }),
-            )
-          : Label(h, { class: "flex-col items-start" }).children(
-              "Code from your authenticator app, or a recovery code",
-              Input(h, {
-                props: { value: twoFactorCode },
-                onUpdate: ({ value }) => LoginFormMessage.UpdatedTwoFactorCode({ twoFactorCode: value }),
-              }).attrs({ autocomplete: "one-time-code" }),
-            ),
-        alert,
+          ? FieldPrimitive(h, {
+              props: { invalid: error !== "" },
+              view: (field) =>
+                Field(h, { field }).children(
+                  FieldLabel(h, { field }).children("Code from the email"),
+                  Input(h, {
+                    element: field.control(h.input),
+                    props: { value: code },
+                    onUpdate: ({ value }) => LoginFormMessage.UpdatedCode({ code: value }),
+                  })
+                    .ref(CodeInput)
+                    .attrs({ autocomplete: "one-time-code", inputmode: "numeric" }),
+                  FieldError(h, { field })?.children(error),
+                ),
+            })
+          : FieldPrimitive(h, {
+              props: { invalid: error !== "" },
+              view: (field) =>
+                Field(h, { field }).children(
+                  FieldLabel(h, { field }).children("Code from your authenticator app, or a recovery code"),
+                  Input(h, {
+                    element: field.control(h.input),
+                    props: { value: twoFactorCode },
+                    onUpdate: ({ value }) => LoginFormMessage.UpdatedTwoFactorCode({ twoFactorCode: value }),
+                  })
+                    .ref(CodeInput)
+                    .attrs({ autocomplete: "one-time-code" }),
+                  FieldError(h, { field })?.children(error),
+                ),
+            }),
         h.div
           .class("flex flex-col gap-2")
           .children(
