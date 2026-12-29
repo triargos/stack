@@ -256,7 +256,7 @@ export const SecurityPageNoDeps = Html.component({
               .on("submit", SecurityPageMessage.SubmittedCode())
               .children(
                 h.div
-                  .class("size-40 shrink-0 self-start rounded-xl border bg-background p-1 shadow-tile")
+                  .class("size-40 shrink-0 self-start rounded-xl border bg-white p-1 shadow-tile")
                   .children(
                     h.img.class("sweep-in size-full").attrs({
                       alt: "QR code for your authenticator app",

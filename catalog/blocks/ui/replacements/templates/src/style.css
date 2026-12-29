@@ -5,10 +5,10 @@
 
 /* Small, hard-edged shadows, lit from above: `key` for what is pressed, `tile` for what lies on the page. */
 @theme {
-  --shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 1px 1px rgb(0 0 0 / 0.12), 0 2px 3px -1px rgb(0 0 0 / 0.16);
-  --shadow-tile: inset 0 -1px 0 rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.05), 0 2px 3px -1px rgb(0 0 0 / 0.05);
-  --shadow-field: inset 0 1px 1px rgb(0 0 0 / 0.04), 0 1px 0 rgb(0 0 0 / 0.02);
-  --shadow-panel: 0 1px 1px rgb(0 0 0 / 0.04), 0 4px 8px -2px rgb(0 0 0 / 0.06), 0 16px 32px -12px rgb(0 0 0 / 0.12);
+  --shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 0 rgb(0 0 0 / 0.3), 0 2px 1px -1px rgb(0 0 0 / 0.3);
+  --shadow-tile: 0 1px 0 rgb(0 0 0 / 0.1), 0 2px 1px -1px rgb(0 0 0 / 0.1);
+  --shadow-field: inset 0 1px 0 rgb(0 0 0 / 0.05);
+  --shadow-panel: 0 1px 0 rgb(0 0 0 / 0.1), 0 2px 2px -1px rgb(0 0 0 / 0.12), 0 6px 8px -4px rgb(0 0 0 / 0.14);
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -50,6 +50,11 @@
 }
 
 .dark {
+  /* A dark page hides a shadow, so a lit top edge does the work. */
+  --shadow-key: inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 1px 0 rgb(0 0 0 / 0.6);
+  --shadow-tile: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 0 rgb(0 0 0 / 0.6);
+  --shadow-field: inset 0 1px 0 rgb(0 0 0 / 0.4);
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 0 rgb(0 0 0 / 0.6), 0 6px 8px -4px rgb(0 0 0 / 0.6);
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -153,10 +158,10 @@
 
 @layer components {
   .group\/button {
-    &.bg-primary {
+    &:is(.bg-primary, .bg-destructive\/10) {
       @apply shadow-key;
     }
-    &:is(.bg-background, .bg-secondary, .bg-destructive\/10) {
+    &:is(.bg-background, .bg-secondary) {
       @apply shadow-tile;
     }
     &:active {
@@ -187,5 +192,14 @@
   /* The color also fills the transparent border: without it a button looks 2px smaller than an input. */
   .group\/button:where(.border-transparent) {
     background-clip: border-box;
+  }
+}
+
+/* Red buttons are solid, in both themes. Outside the layers, so it wins over the button's own classes. */
+.group\/button:where(.bg-destructive\/10) {
+  background-color: oklch(0.44 0.17 27);
+  color: white;
+  &:hover {
+    background-color: oklch(0.39 0.155 27);
   }
 }

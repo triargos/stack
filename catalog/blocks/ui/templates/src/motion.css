@@ -14,16 +14,16 @@
 @keyframes arrive {
   from {
     opacity: 0;
-    filter: blur(6px);
-    translate: 0 10px;
+    filter: blur(3px);
+    translate: 0 6px;
   }
 }
 
 @keyframes leave {
   to {
     opacity: 0;
-    filter: blur(6px);
-    translate: 0 -8px;
+    filter: blur(3px);
+    translate: 0 -4px;
   }
 }
 
@@ -66,8 +66,7 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(circle, --alpha(var(--foreground) / 14%) 0.75px, transparent 1px) center top / 20px 20px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000, transparent var(--sweep));
-  --sweep: 100%;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000, transparent);
 }
 
 /* A running button keeps its size and name, and shows a ring for its label. */
@@ -91,6 +90,10 @@ body::before {
     border-color: var(--primary-foreground);
     border-right-color: transparent;
   }
+  &.bg-destructive\/10::before {
+    border-color: white;
+    border-right-color: transparent;
+  }
 }
 
 dialog::backdrop {
@@ -102,7 +105,7 @@ dialog::backdrop {
   /* The parts of a page, and the children of `stagger`, arrive one after the other. */
   main > section > *,
   .stagger > * {
-    animation: arrive 0.6s var(--settle) calc(var(--place, 8) * 45ms) backwards;
+    animation: arrive 0.22s var(--settle) calc(var(--place, 8) * 15ms) backwards;
     &:nth-child(1) {
       --place: 0;
     }
@@ -133,67 +136,63 @@ dialog::backdrop {
   .stagger > .just-added {
     overflow: clip;
     animation:
-      arrive 0.6s var(--settle) backwards,
-      grow 0.5s var(--spring) backwards,
-      wash 1.8s ease-out backwards;
+      arrive 0.22s var(--settle) backwards,
+      grow 0.25s var(--spring) backwards,
+      wash 0.9s ease-out backwards;
   }
 
   .unfold {
     overflow: clip;
     animation:
-      arrive 0.6s var(--settle) backwards,
-      grow 0.5s var(--settle) backwards;
+      arrive 0.22s var(--settle) backwards,
+      grow 0.25s var(--settle) backwards;
   }
 
   .sweep-in {
     mask-image: linear-gradient(135deg, #000 calc(var(--sweep) - 40%), transparent var(--sweep));
-    animation: sweep 1.1s var(--settle) 0.15s backwards;
+    animation: sweep 0.4s var(--settle) backwards;
   }
 
   .draw-in path {
     stroke-dasharray: 1;
-    animation: draw 0.45s ease-out 0.3s backwards;
-  }
-
-  body::before {
-    animation: sweep 1.6s var(--settle) backwards;
+    animation: draw 0.2s ease-out 0.1s backwards;
   }
 
   .group\/button {
-    transition-duration: 0.2s;
+    transition-duration: 0.12s;
   }
 
   dialog {
     transition:
-      opacity 0.45s var(--settle),
-      filter 0.45s var(--settle),
-      scale 0.55s var(--spring),
-      translate 0.55s var(--spring),
-      display 0.45s allow-discrete,
-      overlay 0.45s allow-discrete;
+      opacity 0.18s var(--settle),
+      filter 0.18s var(--settle),
+      scale 0.25s var(--spring),
+      translate 0.25s var(--spring),
+      display 0.25s allow-discrete,
+      overlay 0.25s allow-discrete;
     &::backdrop {
       transition:
-        opacity 0.45s var(--settle),
-        display 0.45s allow-discrete,
-        overlay 0.45s allow-discrete;
+        opacity 0.18s var(--settle),
+        display 0.25s allow-discrete,
+        overlay 0.25s allow-discrete;
     }
     /* The panel is empty once it closes, so it goes at once and only the blur behind it fades. */
     &:not([open]) {
       opacity: 0;
       transition:
-        display 0.3s allow-discrete,
-        overlay 0.3s allow-discrete;
+        display 0.15s allow-discrete,
+        overlay 0.15s allow-discrete;
     }
     &:not([open])::backdrop {
       opacity: 0;
-      transition-duration: 0.3s;
+      transition-duration: 0.15s;
     }
     @starting-style {
       &[open] {
         opacity: 0;
-        filter: blur(8px);
-        scale: 0.94;
-        translate: 0 12px;
+        filter: blur(3px);
+        scale: 0.97;
+        translate: 0 6px;
       }
       &[open]::backdrop {
         opacity: 0;
@@ -208,7 +207,7 @@ dialog::backdrop {
 }
 
 ::view-transition-group(*) {
-  animation-duration: 0.45s;
+  animation-duration: 0.25s;
   animation-timing-function: var(--spring);
 }
 
@@ -223,11 +222,11 @@ dialog::backdrop {
 }
 
 ::view-transition-old(login-step) {
-  animation: leave 0.14s ease-in both;
+  animation: leave 0.08s ease-in both;
 }
 
 ::view-transition-new(login-step) {
-  animation: arrive 0.4s var(--settle) 0.1s both;
+  animation: arrive 0.2s var(--settle) 0.08s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
