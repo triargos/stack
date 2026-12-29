@@ -1,6 +1,7 @@
 import { Effect, Option, Schema, Stream } from "effect"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { Button } from "../components/ui/button.ts"
 import { LoginForm } from "./login-form.ts"
 import { LoginPrompt } from "./login-prompt.ts"
 
@@ -41,26 +42,34 @@ export const LoginDialogNoDeps = Html.component({
   subscriptions: () => [loginRequests],
   view: (h, { request }) =>
     h.dialog
+      .class(
+        "m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-popover p-6 text-popover-foreground shadow-panel ring-1 ring-foreground/8",
+      )
+      .style({ viewTransitionName: "login-dialog" })
       .attr("aria-labelledby", "login-dialog-title")
       .modal(Option.isSome(request))
       .on("cancel", LoginDialogMessage.CancelledDialog())
       .children(
-        Option.isSome(request) && [
-          h.h2
-            .id("login-dialog-title")
-            .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
-          LoginForm(h, {
-            props: Option.match(request.value.email, {
-              onNone: () => ({}),
-              onSome: (email) => ({ email }),
-            }),
-            onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
-          }),
-          h.button
-            .attr("type", "button")
-            .on("click", LoginDialogMessage.CancelledDialog())
-            .children("Cancel"),
-        ],
+        Option.isSome(request) &&
+          h.div.class("flex flex-col gap-5").children(
+            h.h2
+              .class("text-lg font-medium tracking-tight")
+              .id("login-dialog-title")
+              .style({ viewTransitionName: "login-title" })
+              .children(Option.isSome(request.value.email) ? "Confirm that it's you" : "Log in to continue"),
+            h.div.class("flex flex-col gap-2").children(
+              LoginForm(h, {
+                props: Option.match(request.value.email, {
+                  onNone: () => ({}),
+                  onSome: (email) => ({ email }),
+                }),
+                onEmit: { LoggedIn: () => LoginDialogMessage.LoggedInLoginForm() },
+              }),
+              Button(h, { variant: "ghost", onPress: LoginDialogMessage.CancelledDialog() })
+                .style({ viewTransitionName: "login-cancel" })
+                .children("Cancel"),
+            ),
+          ),
       ),
 })
 

@@ -6,6 +6,7 @@ import { exampleDefinitions } from "./blocks/example/example.ts"
 import { LoginPage } from "./blocks/login-page/login-page.ts"
 import { loginDefinitions } from "./blocks/login/login.ts"
 import { NotesPage } from "./blocks/notes-page/notes-page.ts"
+import { Ui } from "./blocks/ui/ui.ts"
 import { webDefinitions } from "./blocks/web/web.ts"
 import { twoFactorDefinitions } from "./blocks/two-factor/two-factor.ts"
 import { ModulesLayer } from "./targets/modules/modules.ts"
@@ -28,6 +29,7 @@ const definitions = [
   ServerCore,
   ...exampleDefinitions,
   ...webDefinitions,
+  Ui,
   NotesPage,
   ...emailDefinitions,
   ...loginDefinitions,

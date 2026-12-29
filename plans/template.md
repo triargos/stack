@@ -4,7 +4,7 @@
 
 The goal changed from one template repo to a stack you install and extend: `create` gives a running full-stack Effect app, `add <block>` adds a capability (web UI, live data, auth, email, MCP, workflows). Apps are written by agents and semi-technical people, so every step must run from flags and leave a workspace that installs, type-checks and starts with `pnpm dev`.
 
-Nine spikes back this plan: `docs/decisions/0001`–`0009`; `0010` records the dev stack's move to Compose. The stack and spike plan this file replaced is in git history (`937e6e2`).
+Nine spikes back this plan: decisions `0001`–`0009`; `0010` records the dev stack's move to Compose. The numbered decisions are in git history (`docs/decisions` at `eec2584`). The stack and spike plan this file replaced is in git history (`937e6e2`).
 
 ## Shape
 

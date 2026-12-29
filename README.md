@@ -1,6 +1,6 @@
 # stack
 
-A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it. The plan is `plans/template.md`, the catalog decisions are `docs/decisions/0008-catalog.md`.
+A standalone [Stack Effect](https://stack-effect.lloydrichards.dev) catalog. `stack-effect create` with this catalog gives a pnpm monorepo with one package per layer and an Effect `HttpApi` server, with an `effect/ui` web app; `stack-effect add` adds blocks to it. The plan is `plans/template.md`.
 
 ## Use
 
@@ -38,13 +38,23 @@ Every import goes through a subpath named in the package's `exports` (`@repo/dom
 
 Every endpoint of `Api` is under `/api`; every other path is a page. In production the server is the only process: it answers `/api`, and serves `apps/web/dist`, which `pnpm build` writes, for the rest. Under `pnpm dev` the proxy sends `/api` to the server and everything else to Vite, on one HTTPS URL, and an edit reloads the page.
 
-`--target web/:notes-page` adds the demo, and the `example` block it needs: a page at `/notes` that lists and creates notes. A block adds a page of its own the same way, with two structured edits: a field of `Route.union` in `src/routes.ts`, and the same field of `AppRoute.match` in `src/app.ts` (`catalog/blocks/notes-page/notes-page.ts`).
+`--target web/:notes-page` adds the demo, and the `example` and `ui` blocks it needs: a page at `/notes` that lists and creates notes. A block adds a page of its own the same way, with two structured edits: a field of `Route.union` in `src/routes.ts`, and the same field of `AppRoute.match` in `src/app.ts` (`catalog/blocks/notes-page/notes-page.ts`).
+
+## UI components
+
+`--target web/:ui` adds Tailwind and [shadcn-effect](https://www.shadcn-effect.com), shadcn/ui's components on `effect/ui/kit`, until our own design system takes its place. It brings button, input, label, field, card and alert; the app gets any other with:
+
+```sh
+pnpm --filter ./apps/web ui:add @shadcn-effect/dialog
+```
+
+The components are the app's own files, in `apps/web/src/components/ui/`. The colors and the radius are CSS variables in `apps/web/src/style.css`.
 
 ## Database
 
 The app has one `PgClient` (`@effect/sql-pg`), built by `DbLayer` in `packages/db/src/db.ts` from the redacted `DATABASE_URL`; Drizzle runs on it. Each adapter's layer provides `DbLayer`, and a layer is built once per app, so every adapter shares one pool. The base server uses no adapter, so it starts without `DATABASE_URL`; with the `example` block it needs it.
 
-Queries on `Db` fail with tagged errors that name the constraints of their table (`packages/db/src/table.ts`, `docs/decisions/0011-typed-database-errors.md`), so an adapter catches the few it expects with `catchConstraints` and dies on the rest. `packages/db/src/schema.ts` lists every table; a block adds its own with `objectField`.
+Queries on `Db` fail with tagged errors that name the constraints of their table (`packages/db/src/table.ts`), so an adapter catches the few it expects with `catchConstraints` and dies on the rest. `packages/db/src/schema.ts` lists every table; a block adds its own with `objectField`.
 
 - `pnpm db:generate`: drizzle-kit writes a migration to `packages/db/drizzle/` from the `src/*-table.ts` files.
 - `pnpm db:migrate`: applies the migrations in `packages/db/drizzle/` to `DATABASE_URL`, each with the `migration.ts` beside it, if any, in one transaction.
@@ -55,7 +65,7 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 Requests act for a `CurrentUser { id, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `auth-kit` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
-- `--target web/:login-page`: the dialog that asks the person to log in when a request needs it, and `/security`.
+- `--target web/:login-page` (brings the `ui` block): the dialog that asks the person to log in when a request needs it, and `/security`.
 
 The app's login is one declaration, in code it owns. Another method or rule is one more entry:
 
@@ -81,8 +91,6 @@ For a login of your own, take the blocks that `login` is made of, and write the 
 - `--target server/:auth-kit`: `packages/auth-kit` with `AuthMethod`, `AuthPolicy`, `AuthFlow` and `AuthSessions`, examples and instructions; sessions, users, and the two settings.
 - `--target server/:two-factor`: `TwoFactorLogin` and `TwoFactorPolicy`, on an authenticator app and recovery codes.
 
-How and why: `docs/decisions/0012-login.md` and `docs/decisions/0014-auth-kit.md`.
-
 ## Email
 
 `--target server/:email` (the `two-factor` and `login` blocks bring it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
@@ -103,7 +111,7 @@ How and why: `docs/decisions/0012-login.md` and `docs/decisions/0014-auth-kit.md
 | `SESSION_SECRET`, `ENCRYPTION_KEYS`   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one |
 | `RESEND_API_KEY`, `EMAIL_FROM`        | how emails go out                                                                             |
 
-What the server does against attacks, and what is left to you: `docs/decisions/0013-security.md`.
+The server's defences are in `apps/server/src/security.ts`. Left to you: an audit log, a list of a person's sessions, a check of dependencies for known vulnerabilities, and a review by someone outside.
 
 ## Checks
 
