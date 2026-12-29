@@ -1,12 +1,20 @@
 import { Effect, Redacted } from "effect"
 import { services } from "./compose.ts"
-import type { Environment } from "./environment.ts"
 import { name } from "./names.ts"
-import { attached, capture, checked } from "./stage.ts"
+import { attached, capture, checked, DevError } from "./stage.ts"
 
-/** The checkout's database on the machine's PostgreSQL, as the app reaches it. */
-export const databaseUrl = (address: string, password: string) =>
-  `postgresql://postgres:${encodeURIComponent(password)}@${address}/${name}`
+/** The checkout's database on the machine's PostgreSQL, at the loopback port Docker gave it. */
+export const databaseUrl = Effect.gen(function* () {
+  const address = yield* capture("docker", [...services, "port", "postgres", "5432"])
+
+  if (!/^127\.0\.0\.1:\d+$/.test(address)) {
+    return yield* DevError.make({
+      message: `PostgreSQL has no loopback port (\`docker compose port\`: ${address})`,
+    })
+  }
+
+  return `postgresql://postgres:postgres@${address}/${name}`
+})
 
 // psql inside the PostgreSQL container, as its superuser: no client on the host, no password. Compose gives it a
 // terminal when this process's output is one.
@@ -43,26 +51,20 @@ const create = onServer(`CREATE DATABASE "${name}"`)
 export const drop = onServer(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
 
 /** Applies the pending migrations: the db package skips the ones its journal lists. */
-export const migrate = (environment: Environment) =>
-  checked("pnpm", ["--silent", "db:migrate"], {
-    env: { DATABASE_URL: Redacted.make(environment.DATABASE_URL) },
-  })
+export const migrate = Effect.flatMap(databaseUrl, (url) =>
+  checked("pnpm", ["--silent", "db:migrate"], { env: { DATABASE_URL: Redacted.make(url) } }),
+)
 
-/** Creates the checkout's database when it is missing, then migrates it. */
-export const prepareDatabase = Effect.fn("prepareDatabase")(function* (environment: Environment) {
+/** Creates and migrates the checkout's database when it is missing. */
+export const prepareDatabase = Effect.gen(function* () {
   if (!(yield* exists)) {
     yield* create
+    yield* migrate
   }
-
-  yield* migrate(environment)
 })
 
 /** Replaces the checkout's database with an empty one and migrates it. */
-export const reset = Effect.fn("reset")(function* (environment: Environment) {
-  yield* drop
-  yield* create
-  yield* migrate(environment)
-})
+export const reset = Effect.andThen(drop, prepareDatabase)
 
 /** psql on the checkout's database. */
 export const psql = (args: ReadonlyArray<string>) => attached("docker", [...psqlIn(name), ...args])

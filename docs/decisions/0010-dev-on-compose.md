@@ -29,3 +29,8 @@ Status: adopted. It reverses step 4's "Alchemy in the base, no Compose": `pnpm d
   - The fix on their side is to skip `up` when `docker ps -q --filter volume=~/.local/state/dev-proxy/compose-routes` finds a proxy, and to reload through the container it found instead of the fixed name `elternportal-proxy`, as `dev/proxy.ts` does.
 - Node resolves `*.localhost` through the system resolver. That works on macOS and with systemd-resolved, but not on a plain Ubuntu container. `pnpm dev` and verify therefore resolve the app's host to loopback themselves, as browsers and curl do. An app that calls its own `BASE_URL` from Node needs a resolver that knows `*.localhost`.
 - On Linux the proxy listens on `127.0.0.1` only. Caddy refuses to start on `[::1]` where the host has no IPv6, and nothing needs it: where `*.localhost` also resolves to `::1`, Chromium, curl and Node are refused there and connect to `127.0.0.1`. Only a Node client with `autoSelectFamily: false` does not try the second address.
+
+## Later: no saved settings
+`dev/environment.ts` no longer saves a password or the settings of the last start. PostgreSQL's password is `postgres`, on a loopback port, and every command works out the port, the URL and the database again. So `pnpm dev run` works in a fresh checkout. Development secrets are a hash of their setting's name.
+
+The proxy of the platform before Compose is no longer supported.

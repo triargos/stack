@@ -38,6 +38,9 @@ export default defineConfig({
       ...everyEffectRuleAsError,
       // For library authors: the contract package exports HttpApi groups, which Effect marks unstable.
       "effecttsgo/api-stability-leak": "off",
+      // Most of Effect 4 is marked unstable or experimental; the exact version in package.json is what keeps it stable.
+      "effecttsgo/unstable-api-usage": "off",
+      "effecttsgo/experimental-api-usage": "off",
       // Asks every exported multi-argument function for a data-last overload (anti-slop turns it off too).
       "effecttsgo/missing-pipeable-signature": "off",
       // boundaries/no-process-env reports the same line, and also destructuring and globalThis.process.

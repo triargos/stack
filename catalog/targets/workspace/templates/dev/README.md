@@ -3,7 +3,7 @@
 `pnpm dev` starts this checkout's stage: the machine's PostgreSQL 18 and HTTPS proxy in Docker Compose, this
 checkout's database with its migrations, and the server and the web app in watch mode on the host. It needs Node, pnpm,
 and Docker with Compose v2.24 or newer. There is no `.env`: a command that needs the app's environment runs under
-`pnpm dev run`. The app's other settings have the values in `apps/server/.env.example`, unless the shell sets others.
+`pnpm dev run`, which needs no running `pnpm dev`. The app's other settings have the values in `apps/server/.env.example`, unless the shell sets others.
 
 ```sh
 pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the app, the services keep running
@@ -26,15 +26,14 @@ pnpm dev services down    # remove the machine's PostgreSQL and every checkout's
 - `services.yaml` runs one PostgreSQL 18 per machine, the Compose project `dev-postgres`, shared by every checkout of
   every app made from this template. Each checkout has its own database, named after the app, the checkout's folder
   and a hash of its path; switching branches keeps it. A start creates it when it is missing and runs
-  `pnpm db:migrate`. Docker picks PostgreSQL's loopback port; its password is in
-  `~/.local/state/dev-postgres/secrets.json`.
+  `pnpm db:migrate`. Docker picks PostgreSQL's loopback port, and only this machine
+  reaches it.
 - `proxy.yaml` runs Caddy, the Compose project `dev-proxy`, on port 443. On Linux `proxy.linux.yaml` puts it on the
   host's network, as your user, to reach the app on loopback.
 - The server runs on the host (`node --watch`) on a loopback port drawn at every start, behind the proxy. When there is
   an `apps/web`, Vite runs on another: the proxy sends `/api` to the server and every other path to Vite. Without one,
   the server gets everything.
-- `.dev/` holds this checkout's environment (`environment.json`) and the running `pnpm dev`'s process id. Keep it
-  private; git ignores it.
+- `.dev/` holds the running `pnpm dev`'s process id; git ignores it.
 
 ## HTTPS
 

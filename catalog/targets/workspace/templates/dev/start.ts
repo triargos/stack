@@ -1,11 +1,11 @@
 import { NodeHttpClient, NodeSocketServer } from "@effect/platform-node"
 import { Console, Effect, FileSystem, Predicate, Schedule } from "effect"
 import { HttpClient } from "effect/http"
-import { httpsProxy, postgres } from "./compose.ts"
-import { databaseUrl, drop, prepareDatabase } from "./database.ts"
-import { appEnvironment, forget, remember, remembered, type Environment } from "./environment.ts"
+import { startPostgres, startProxy } from "./compose.ts"
+import { drop, migrate, prepareDatabase } from "./database.ts"
+import { environment } from "./environment.ts"
 import { app } from "./names.ts"
-import { hostname, register, rootCa, unregister } from "./proxy.ts"
+import { baseUrl, register, rootCa, unregister } from "./proxy.ts"
 import { checked, DevError, holdStage, repoRoot } from "./stage.ts"
 
 /** A loopback port no one listens on: the app's, behind the proxy, drawn again at every start. */
@@ -19,10 +19,10 @@ const freePort = Effect.gen(function* () {
   return server.address.port
 }).pipe(Effect.scoped)
 
-const server = Effect.fn("server")(function* (environment: Environment, port: number) {
+const server = Effect.fn("server")(function* (port: number) {
   yield* checked("node", ["--watch", "src/main.ts"], {
     cwd: `${repoRoot}/apps/server`,
-    env: { ...(yield* appEnvironment(environment)), PORT: String(port) },
+    env: { ...(yield* environment), PORT: String(port) },
   })
 })
 
@@ -43,9 +43,9 @@ const healthTimeout = "3 minutes"
  * `*.localhost` name on loopback, as browsers and curl do. Node asks the system's resolver, which knows those names on
  * macOS and with systemd's, but not on every Linux.
  */
-const trustingTheProxy = Effect.fn("trustingTheProxy")(function* (environment: Environment) {
+const trustingTheProxy = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
-  const ca = yield* fs.readFileString(environment.NODE_EXTRA_CA_CERTS)
+  const ca = yield* fs.readFileString(rootCa)
 
   const dispatcher = yield* NodeHttpClient.makeDispatcherOptions({
     connect: {
@@ -61,18 +61,20 @@ const trustingTheProxy = Effect.fn("trustingTheProxy")(function* (environment: E
 })
 
 /** Waits until the app's `/api/health` answers over HTTPS through the proxy, then says so. */
-const announce = Effect.fn("announce")(function* (environment: Environment) {
-  const client = yield* Effect.map(trustingTheProxy(environment), HttpClient.filterStatusOk)
-  const url = `${environment.BASE_URL}/api/health`
-  yield* client.get(url).pipe(
+const announce = Effect.gen(function* () {
+  const client = yield* Effect.map(trustingTheProxy, HttpClient.filterStatusOk)
+  const url = yield* baseUrl
+  const health = `${url}/api/health`
+  yield* client.get(health).pipe(
     Effect.timeout("5 seconds"),
     Effect.retry({ schedule: Schedule.spaced("1 second") }),
     Effect.timeoutOrElse({
       duration: healthTimeout,
-      orElse: () => Effect.fail(DevError.make({ message: `${url} did not answer within ${healthTimeout}` })),
+      orElse: () =>
+        Effect.fail(DevError.make({ message: `${health} did not answer within ${healthTimeout}` })),
     }),
   )
-  yield* Console.log(`${app} answers at ${environment.BASE_URL}`)
+  yield* Console.log(`${app} answers at ${url}`)
 })
 
 /**
@@ -82,43 +84,26 @@ const announce = Effect.fn("announce")(function* (environment: Environment) {
  */
 export const start = Effect.gen(function* () {
   yield* holdStage
-  const { address, password } = yield* postgres
-  const host = yield* hostname
-
-  const environment = {
-    DATABASE_URL: databaseUrl(address, password),
-    BASE_URL: `https://${host}`,
-    NODE_EXTRA_CA_CERTS: rootCa,
-  }
-
-  yield* remember(environment)
   const fs = yield* FileSystem.FileSystem
   const hasWeb = yield* fs.exists(webDirectory)
   const serverPort = yield* freePort
   const webPort = hasWeb ? yield* freePort : serverPort
-  const proxy = yield* httpsProxy
-  yield* register(proxy, host, { server: serverPort, web: webPort })
-  yield* prepareDatabase(environment)
+  yield* Effect.all([startPostgres, startProxy], { concurrency: 1 })
+  yield* register({ server: serverPort, web: webPort })
+  yield* prepareDatabase
+  yield* migrate
   yield* Effect.raceAllFirst([
-    server(environment, serverPort),
+    server(serverPort),
     hasWeb ? web(webPort) : Effect.never,
-    Effect.andThen(announce(environment), Effect.never),
+    Effect.andThen(announce, Effect.never),
   ])
 }).pipe(Effect.scoped)
 
-/** Removes what `pnpm dev` made for this checkout: its database, its route and its environment. */
+/** Removes what `pnpm dev` made for this checkout: its database and its route. */
 export const down = Effect.gen(function* () {
   yield* holdStage
-
-  if (!(yield* remembered)) {
-    yield* Console.log("Nothing to remove: `pnpm dev` has not run in this checkout.")
-
-    return
-  }
-
-  yield* postgres
+  yield* startPostgres
   yield* drop
   yield* unregister
-  yield* forget
   yield* Console.log("Removed this checkout's database and route; the machine's services keep running.")
 }).pipe(Effect.scoped)

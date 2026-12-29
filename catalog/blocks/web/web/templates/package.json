@@ -4,8 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "typecheck": "effect-tsgo tsrs -b",
-    "typecheck:tsc": "tsc -b"
+    "typecheck": "effect-tsgo tsrs -b"
   },
   "dependencies": {
     "@effect/platform-browser": "4.2.2",

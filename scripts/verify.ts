@@ -83,7 +83,7 @@ const verify = Effect.gen(function* () {
     const sql = `SELECT count(*) FROM pg_database WHERE datname LIKE '${name}%'`
     const psql = ["exec", postgres, "psql", "--username", "postgres", "--tuples-only", "--command", sql]
     const databases = Number(yield* capture("docker", psql, { cwd }))
-    const routes = yield* fs.glob(`{compose-routes,routes}/${name}*`, { root: proxyHome })
+    const routes = yield* fs.glob(`compose-routes/${name}*`, { root: proxyHome })
     return { databases, routes: routes.length }
   })
 
