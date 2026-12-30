@@ -1,13 +1,15 @@
 import { EmailAddress } from "@repo/auth-kit/login"
+import * as OAuthLogin from "@repo/auth-kit/oauth-login"
 import { Api } from "@repo/contract/api"
 import { LoginCode } from "@repo/contract/email-login"
+import { LoginService } from "@repo/contract/login-service"
 import { TwoFactorRequiredHttpError } from "@repo/contract/two-factor-login"
 import { TwoFactorCode } from "@repo/domain/two-factor"
-import { Layer, Option, Schema, String } from "effect"
+import { Array, Layer, Option, Schema, String } from "effect"
 import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
-import { Button } from "../components/ui/button.ts"
+import { Button, buttonVariants } from "../components/ui/button.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
@@ -33,8 +35,10 @@ export class ConfirmTwoFactor extends UiHttpApi.CommandService<ConfirmTwoFactor>
   endpoint: "confirm",
 }) {}
 
+const Step = Schema.Literals(["Email", "Code", "TwoFactorCode"])
+
 const LoginFormModel = Schema.Struct({
-  step: Schema.Literals(["Email", "Code", "TwoFactorCode"]),
+  step: Step,
   email: Schema.String,
   code: Schema.String,
   error: Schema.String,
@@ -79,6 +83,8 @@ const confirmTwoFactor = (code: TwoFactorCode) =>
 
 export const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
 
+const oauthLogins = OAuthLogin.fromFlow(LoginService)
+
 const EmailInput = Html.ref("EmailInput", "input")
 
 const CodeInput = Html.ref("CodeInput", "input")
@@ -91,14 +97,15 @@ export const LoginFormNoDeps = Html.component({
   props: Schema.Struct({
     email: Schema.optionalKey(Schema.String),
     code: Schema.optionalKey(Schema.String),
+    firstStep: Schema.optionalKey(Step),
   }),
   model: LoginFormModel,
   message: LoginFormMessage,
   events: LoginFormEvents,
 }).make({
   init: ($) => {
-    const { email = "", code = "" } = $.props
-    const model = { step: "Email" as const, email, code: "", error: "" }
+    const { email = "", code = "", firstStep = "Email" } = $.props
+    const model = { step: firstStep, email, code: "", error: "" }
 
     return Option.match(Schema.decodeOption(LoginCode)(code), {
       onNone: () => $.set(model),
@@ -178,6 +185,15 @@ export const LoginFormNoDeps = Html.component({
           Button(h, { props: { type: "submit", disabled: running } })
             .attr("aria-busy", running ? "true" : undefined)
             .children("Email me a code"),
+          // In a tab of its own: this one keeps the page, and goes on when the other tab has logged in.
+          h.props.email === undefined &&
+            Array.map(oauthLogins, ({ slug, title }) =>
+              h.a
+                .key(slug)
+                .class(buttonVariants({ variant: "outline" }))
+                .attrs({ href: `/login/${slug}`, target: "_blank" })
+                .children(`Continue with ${title}`),
+            ),
         )
     }
 

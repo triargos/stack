@@ -9,7 +9,17 @@ import {
   type HttpApiSchema,
 } from "effect/http-api"
 import type { RateLimiter } from "effect/persistence"
-import type { AnyError, AnyFirstFactor, AnyMethod, AnySchema, AnySecondFactor, Start } from "./auth-method.ts"
+import type {
+  AnyError,
+  AnyFirstFactor,
+  AnyMethod,
+  AnyObject,
+  AnySchema,
+  AnySecondFactor,
+  AuthMethod,
+  Confirm,
+  Start,
+} from "./auth-method.ts"
 import type { AnyPolicy } from "./auth-policy.ts"
 import type { Login } from "./login.ts"
 import { LoginExpiredError, RateLimitExceededError } from "./login-error.ts"
@@ -61,7 +71,7 @@ type Group<M extends AnyMethod, P extends AnyPolicy> = M extends AnyMethod
 
 type FlowHandlers = { readonly onSuccess: (login: Login) => Effect.Effect<void, never, Request> }
 
-type FlowParts = {
+export type FlowParts = {
   readonly methods: Array.NonEmptyReadonlyArray<AnyMethod>
   readonly policies: ReadonlyArray<AnyPolicy>
 }
@@ -91,14 +101,18 @@ const createConfirmEndpoint = ({ name, confirm }: AnyMethod, policies: ReadonlyA
   })
 }
 
-const createFirstFactorGroup = (method: AnyFirstFactor, policies: ReadonlyArray<AnyPolicy>) => {
-  const { payload, success, error } = method.start
+export const createFirstFactorGroup = <Payload extends AnyObject, Success extends AnySchema>(
+  method: AuthMethod<string, Start<Payload, Success>, Confirm>,
+  policies: ReadonlyArray<AnyPolicy>,
+) => {
+  const { payload, success } = method.start
+  const error: ReadonlyArray<AnyError> = [...method.start.error, RateLimitExceededError]
 
   return HttpApiGroup.make(`Login.${method.name}`).add(
     HttpApiEndpoint.post("start", `/login/${String.kebabCase(method.name)}`, {
       payload,
       success,
-      error: [...error, RateLimitExceededError],
+      error,
     }),
     createConfirmEndpoint(method, policies),
   )
@@ -128,7 +142,7 @@ export function Service() {
     })
 }
 
-type FirstFactorApi = HttpApi.HttpApi<string, ReturnType<typeof createFirstFactorGroup>>
+type FirstFactorApi = HttpApi.HttpApi<string, ReturnType<typeof createFirstFactorGroup<AnyObject, AnySchema>>>
 
 type SecondFactorApi = HttpApi.HttpApi<string, ReturnType<typeof createSecondFactorGroup>>
 

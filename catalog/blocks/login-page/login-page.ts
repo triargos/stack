@@ -27,6 +27,14 @@ export const LoginPage = Catalog.module("login-page", {
       view: "({ search }) => LoginPage(h, { props: search })",
     }),
     ...addPage({
+      route: "OAuthLogin",
+      url: 'Route.make("/login/:slug", { params: { slug: Schema.String }, search: { code: Schema.optionalKey(Schema.String), state: Schema.optionalKey(Schema.String), error: Schema.optionalKey(Schema.String) } })',
+      urlUsesSchema: true,
+      name: "OAuthLoginPage",
+      from: "./login/oauth-login-page.ts",
+      view: "({ params, search }) => OAuthLoginPage(h, { props: { ...params, ...search } })",
+    }),
+    ...addPage({
       route: "Security",
       url: 'Route.make("/security")',
       name: "SecurityPage",

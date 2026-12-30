@@ -1,8 +1,37 @@
-import { Config, Context, Effect, Schema } from "effect"
-import { SecureRandom } from "effect/crypto"
-import * as AuthMethod from "../src/auth-method.ts"
-import type { EmailAddress } from "../src/login.ts"
-import { CodeInvalidError } from "./code-invalid-error.ts"
+import { linear } from "better-auth/social-providers"
+import { Config, Effect, Option, Schema } from "effect"
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+import * as AuthPolicy from "../src/auth-policy.ts"
+import { findAuthentication } from "../src/login.ts"
+import { OAuthLoginFailedError } from "../src/login-error.ts"
+import * as OAuthLogin from "../src/oauth-login.ts"
+
+export const LinearLogin = OAuthLogin.make("Linear", {
+  details: Schema.Struct({ workspaceId: Schema.String }),
+})
+
+const WorkspaceAnswer = Schema.Struct({
+  data: Schema.Struct({ organization: Schema.Struct({ id: Schema.String }) }),
+})
+
+/** Linear does not say whether an address is verified: `LinearWorkspacePolicy` is what makes it safe to trust. */
+export const LinearLoginLayer = OAuthLogin.layer(LinearLogin, {
+  provider: OAuthLogin.credentials("LINEAR").pipe(Config.map(linear)),
+  identify: Effect.fnUntraced(function* (user, tokens) {
+    const http = yield* HttpClient.HttpClient
+
+    const { data } = yield* HttpClientRequest.post("https://api.linear.app/graphql").pipe(
+      HttpClientRequest.bearerToken(tokens.accessToken ?? ""),
+      HttpClientRequest.bodyJsonUnsafe({ query: "{ organization { id } }" }),
+      http.execute,
+      Effect.flatMap(HttpClientResponse.schemaBodyJson(WorkspaceAnswer)),
+      Effect.tapError((error) => Effect.logWarning("Linear did not name the workspace", error)),
+      Effect.catchTag(["HttpClientError", "SchemaError"], () => OAuthLoginFailedError.make({})),
+    )
+
+    return { email: user.data.email, workspaceId: data.organization.id }
+  }),
+})
 
 export class WorkspaceNotAllowedError extends Schema.TaggedError<WorkspaceNotAllowedError>()(
   "WorkspaceNotAllowedError",
@@ -10,47 +39,22 @@ export class WorkspaceNotAllowedError extends Schema.TaggedError<WorkspaceNotAll
   { httpApiStatus: 403 },
 ) {}
 
-export const LinearLogin = AuthMethod.make("Linear", {
-  start: { success: Schema.Struct({ url: Schema.String }) },
-  confirm: {
-    payload: Schema.Struct({ state: Schema.String, code: Schema.String }),
-    details: Schema.Struct({ workspaceId: Schema.String }),
-    error: [CodeInvalidError, WorkspaceNotAllowedError],
-  },
-})
+export const LinearWorkspacePolicy = AuthPolicy.make("LinearWorkspace", { error: [WorkspaceNotAllowedError] })
 
-export class LinearService extends Context.Service<
-  LinearService,
-  {
-    loginUrl(state: string): string
-    findUser(
-      code: string,
-    ): Effect.Effect<{ readonly email: EmailAddress; readonly workspaceId: string }, CodeInvalidError>
-  }
->()("@repo/auth-kit/examples/linear-login/LinearService") {}
-
-const LinearChallenge = Schema.Struct({ state: Schema.String })
-
-export const LinearLoginLayer = AuthMethod.layer(
-  LinearLogin,
-  LinearChallenge,
+export const LinearWorkspacePolicyLayer = AuthPolicy.layer(
+  LinearWorkspacePolicy,
   Effect.gen(function* () {
     const allowedWorkspaceId = yield* Config.String("LOGIN_LINEAR_WORKSPACE_ID")
-    const linear = yield* LinearService
-    const secureRandom = yield* SecureRandom.SecureRandom
 
-    return {
-      start: () =>
-        Effect.map(secureRandom.uuidV4(), (state) => ({
-          challenge: { state },
-          success: { url: linear.loginUrl(state) },
-        })),
+    return Effect.fnUntraced(function* (login) {
+      const linearLogin = yield* findAuthentication(login, LinearLogin)
 
-      confirm: Effect.fnUntraced(function* ({ state, code }, challenge) {
-        const user = yield* state === challenge.state ? linear.findUser(code) : CodeInvalidError.make({})
+      const isAllowed = Option.match(linearLogin, {
+        onNone: () => true,
+        onSome: ({ workspaceId }) => workspaceId === allowedWorkspaceId,
+      })
 
-        return user.workspaceId === allowedWorkspaceId ? user : yield* WorkspaceNotAllowedError.make({})
-      }),
-    } satisfies AuthMethod.Handlers<typeof LinearLogin, typeof LinearChallenge>
+      return yield* isAllowed ? Effect.void : WorkspaceNotAllowedError.make({})
+    })
   }),
 )

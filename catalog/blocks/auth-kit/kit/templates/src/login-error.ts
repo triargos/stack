@@ -10,6 +10,22 @@ export class LoginExpiredError extends Schema.TaggedError<LoginExpiredError>()(
   { httpApiStatus: 410 },
 ) {}
 
+export class OAuthLoginFailedError extends Schema.TaggedError<OAuthLoginFailedError>()(
+  "OAuthLoginFailedError",
+  { message: message("This login was not confirmed and cannot be used to proceed. Please start again.") },
+  { httpApiStatus: 422 },
+) {}
+
+export class EmailNotVerifiedError extends Schema.TaggedError<EmailNotVerifiedError>()(
+  "EmailNotVerifiedError",
+  {
+    message: message(
+      "This account has no verified email address and cannot be used to log in. Please verify it there first.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
 export class RateLimitExceededError extends Schema.TaggedError<RateLimitExceededError>()(
   "RateLimitExceededError",
   { message: Schema.String, retryAfter: Schema.Duration },

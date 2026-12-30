@@ -8,7 +8,7 @@ Parts to build this app's login from. It is a starting point: change the code as
 | `AuthPolicy` | one rule about who gets in            | `.make`                       | `.layer`                       |
 | `AuthFlow`   | the app's login: methods and policies | `.Service`                    | `Layer.effect`                 |
 
-`examples/` has each of them, compiled and tested: email code, Linear, authenticator app, policies, sessions, and how they connect (`login-service.ts`). Copy from there.
+`examples/` has each of them, compiled and tested: email code, GitHub, Linear, authenticator app, policies, sessions, and how they connect (`login-service.ts`). Copy from there.
 
 ```text
 start    -> your start       sends the code, returns the challenge
@@ -122,6 +122,29 @@ export const EmailLoginLayer = AuthMethod.layer(
 - **A method that sends something needs its own two limits**, with `RateLimiter.makeWithRateLimiter`: a low one per address and network (`getClientNetwork`), and a higher one per address. With only the second, one stranger could use it up, and lock the person out.
 - **A second factor** is an `AuthMethod.secondFactor`. It has only a `confirm`, which reads `CurrentLogin` and returns nothing: it never logs anyone in alone. It needs a policy that asks for it, and the page goes on with it when it gets that policy's error.
 - `EmailAddress` trims and lowercases what it decodes, so a policy can compare it.
+
+## A login at another service
+
+GitHub, Google, Linear and the like are an `OAuthLogin`. What is special about each comes from Better Auth's `better-auth/social-providers`; AuthKit keeps the `state` and the PKCE verifier, and runs the policies.
+
+```ts
+export const GithubLogin = OAuthLogin.make("Github", { title: "GitHub" })
+```
+
+```ts
+export const GithubLoginLayer = OAuthLogin.layer(GithubLogin, {
+  provider: OAuthLogin.credentials("GITHUB").pipe(Config.map(github)),
+  identify: OAuthLogin.verifiedEmail,
+})
+```
+
+Add it to the flow's `methods` and its layer to the others. The `login-page` block then has a button for it. At GitHub, register `${BASE_URL}/login/github` as the callback URL. `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+
+- **`identify` says whose login it is.** `verifiedEmail` takes the address if the provider says that it is verified, and refuses the login if not.
+- **Some providers never say so**, Linear among them. Then write an `identify` of your own, and a policy that makes the address safe to trust: `examples/linear-login.ts` lets in one workspace only.
+- GitHub answers with the person's public address, or else the primary one. That may be a private one, which `AllowedDomainPolicy` refuses.
+- Write the provider with `.pipe(Config.map(…))`, as above: as an argument of `Effect.map`, `identify` loses its types.
+- A provider that sends the browser back with a POST, such as Apple, does not work with this.
 
 ## A policy
 

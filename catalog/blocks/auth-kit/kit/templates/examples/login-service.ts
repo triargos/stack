@@ -12,7 +12,13 @@ import {
 } from "./session-service.ts"
 import { AuthenticatorLogin, AuthenticatorLoginLayer } from "./authenticator-login.ts"
 import { EmailLogin, EmailLoginLayer } from "./email-login.ts"
-import { LinearLogin, LinearLoginLayer } from "./linear-login.ts"
+import { GithubLogin, GithubLoginLayer } from "./github-login.ts"
+import {
+  LinearLogin,
+  LinearLoginLayer,
+  LinearWorkspacePolicy,
+  LinearWorkspacePolicyLayer,
+} from "./linear-login.ts"
 import {
   AllowedDomainPolicy,
   AllowedDomainPolicyLayer,
@@ -24,8 +30,8 @@ import {
 
 // They run in this order: refuse who may never log in before asking for a second factor.
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
-  methods: [EmailLogin, LinearLogin, AuthenticatorLogin],
-  policies: [AllowedDomainPolicy, TwoFactorPolicy],
+  methods: [EmailLogin, GithubLogin, LinearLogin, AuthenticatorLogin],
+  policies: [AllowedDomainPolicy, LinearWorkspacePolicy, TwoFactorPolicy],
 }) {}
 
 export class AccountApi extends HttpApiGroup.make("account")
@@ -81,7 +87,9 @@ export const AccountHandlersLayer = HttpApiBuilder.group(
 export const AuthLayer = Layer.mergeAll(
   LoginServiceLayer,
   EmailLoginLayer,
+  GithubLoginLayer,
   LinearLoginLayer,
+  LinearWorkspacePolicyLayer,
   AuthenticatorLoginLayer,
   AllowedDomainPolicyLayer,
   TwoFactorPolicyLayer,

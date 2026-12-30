@@ -15,7 +15,7 @@ import {
   confirmEmail,
   failsWith,
   lastCode,
-  linearState,
+  stateIn,
   openBrowser,
   wrongAuthenticatorCode,
 } from "./app.ts"
@@ -99,7 +99,7 @@ describe("a login is safe:", () => {
       const { login, admin, account } = yield* openBrowser()
       const { url } = yield* login.Linear.start({ payload: {} })
       yield* failsWith(
-        login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
+        login.Linear.confirm({ payload: { state: stateIn(url), code: "anna" } }),
         TwoFactorRequiredError.make({}),
       )
 

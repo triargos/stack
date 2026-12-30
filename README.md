@@ -76,6 +76,8 @@ export class LoginService extends AuthFlow.Service<LoginService>()("LoginService
 }) {}
 ```
 
+A login at GitHub, Google, Linear or another service in Better Auth's `social-providers` is an `OAuthLogin`: a declaration, a layer of two lines, and the web app has its button (`packages/auth-kit/README.md`).
+
 An endpoint that needs a login within the last ten minutes says so; the web app does the rest, on every page:
 
 ```ts
