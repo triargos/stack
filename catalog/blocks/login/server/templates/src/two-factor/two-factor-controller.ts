@@ -9,11 +9,11 @@ import { TwoFactorService, TwoFactorServiceLayer } from "@repo/modules/two-facto
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-const refuseAlreadyEnabled = () => Effect.fail(TwoFactorAlreadyEnabledHttpError.make({}))
+const refuseAlreadyEnabled = () => TwoFactorAlreadyEnabledHttpError.make({})
 
-const refuseCodeInvalid = () => Effect.fail(TwoFactorCodeInvalidHttpError.make({}))
+const refuseCodeInvalid = () => TwoFactorCodeInvalidHttpError.make({})
 
-const refuseSetupNotStarted = () => Effect.fail(TwoFactorSetupNotStartedHttpError.make({}))
+const refuseSetupNotStarted = () => TwoFactorSetupNotStartedHttpError.make({})
 
 export const TwoFactorControllerLayerNoDeps = HttpApiBuilder.group(
   Api,

@@ -70,7 +70,7 @@ layer(TestHost.layer())("NotesPage", (it) => {
         Component.provide(
           Layer.mergeAll(
             ListNotes.toLayer(() => Effect.succeed([])),
-            CreateNote.toLayer(() => Effect.fail(failure)),
+            CreateNote.toLayer(() => failure),
           ),
         ),
       )
