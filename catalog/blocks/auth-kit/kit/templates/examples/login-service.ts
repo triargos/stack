@@ -43,14 +43,20 @@ export const Api = HttpApi.make("api")
   .add(AccountApi)
   .add(...LoginService.groups)
 
-export const LoginServiceLayer = AuthFlow.layer(LoginService, {
-  onSuccess: Effect.fnUntraced(function* (login) {
+export const LoginServiceLayer = Layer.effect(
+  LoginService,
+  Effect.gen(function* () {
     const users = yield* UserService
     const sessions = yield* SessionService
-    const user = yield* users.findOrCreate(login.email)
-    yield* sessions.create({ userId: user.id, login })
+
+    return {
+      onSuccess: Effect.fnUntraced(function* (login) {
+        const user = yield* users.findOrCreate(login.email)
+        yield* sessions.create({ userId: user.id, login })
+      }),
+    }
   }),
-})
+)
 
 export const AccountHandlersLayer = HttpApiBuilder.group(
   Api,

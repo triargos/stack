@@ -77,41 +77,48 @@ const startLinear = () => Effect.succeed({ challenge: { state: "" }, success: { 
 
 const confirmLinear = () => Effect.succeed({ email, workspaceId: "" })
 
-AuthMethod.layer(LinearLogin, {
-  challenge: LinearChallenge,
-  start: startLinear,
-  confirm: (payload, challenge) => {
-    expectTypeOf<typeof payload>().toEqualTypeOf<{ readonly state: string; readonly code: string }>()
-    expectTypeOf<typeof challenge>().toEqualTypeOf<{ readonly state: string }>()
+AuthMethod.layer(
+  LinearLogin,
+  LinearChallenge,
+  Effect.succeed({
+    start: startLinear,
+    confirm: (payload, challenge) => {
+      expectTypeOf<typeof payload>().toEqualTypeOf<{ readonly state: string; readonly code: string }>()
+      expectTypeOf<typeof challenge>().toEqualTypeOf<{ readonly state: string }>()
 
-    return confirmLinear()
-  },
-})
+      return confirmLinear()
+    },
+  }),
+)
 
-AuthMethod.layer(LinearLogin, {
-  challenge: LinearChallenge,
-  // @ts-expect-error -- the declared `success` is missing
-  start: () => Effect.succeed({ challenge: { state: "" } }),
-  confirm: confirmLinear,
-})
+type LinearHandlers = AuthMethod.Handlers<typeof LinearLogin, typeof LinearChallenge>
 
-AuthMethod.layer(LinearLogin, {
-  challenge: LinearChallenge,
-  start: startLinear,
-  // @ts-expect-error -- the declared `workspaceId` is missing
-  confirm: () => Effect.succeed({ email }),
-})
+export const refusedHandlers = {
+  start: [
+    // @ts-expect-error -- the declared `success` is missing
+    () => Effect.succeed({ challenge: { state: "" } }),
+    // @ts-expect-error -- `state` is missing in the challenge
+    () => Effect.succeed({ challenge: {}, success: { url: "" } }),
+    // @ts-expect-error -- nobody is logged in yet
+    // oxlint-disable-next-line effecttsgo/missing-effect-context -- the same mistake, reported twice.
+    () => Effect.flatMap(CurrentLogin, startLinear),
+  ] satisfies ReadonlyArray<LinearHandlers["start"]>,
+  confirm: [
+    // @ts-expect-error -- the declared `workspaceId` is missing
+    () => Effect.succeed({ email }),
+  ] satisfies ReadonlyArray<LinearHandlers["confirm"]>,
+  secondFactor: {
+    // @ts-expect-error -- an error that the method does not declare
+    // @effect-diagnostics-next-line missingEffectError:off -- the same mistake, reported twice.
+    confirm: () => DomainNotAllowedError.make({}),
+  } satisfies AuthMethod.SecondFactorHandlers<typeof AuthenticatorLogin>,
+}
 
-// @ts-expect-error -- an error that the method does not declare
-// @effect-diagnostics-next-line missingEffectError:off -- the same mistake, reported twice.
-AuthMethod.secondFactorLayer(AuthenticatorLogin, { confirm: () => DomainNotAllowedError.make({}) })
-
-// @ts-expect-error -- it has no start
-AuthMethod.secondFactorLayer(AuthenticatorLogin, { start: () => Effect.void, confirm: () => Effect.void })
+const readsConfigAtLogin = () => Effect.asVoid(Config.String("DOMAIN"))
 
 // @ts-expect-error -- a policy reads its config when the app starts, not at a login
-// oxlint-disable-next-line effecttsgo/missing-effect-error, typescript/no-unsafe-class-instance-assignment -- the same mistake, reported three times.
-AuthPolicy.layer(TwoFactorPolicy, () => Effect.asVoid(Config.String("DOMAIN")))
+// oxlint-disable-next-line effecttsgo/missing-effect-error -- the same mistake, reported twice.
+AuthPolicy.layer(TwoFactorPolicy, Effect.succeed(readsConfigAtLogin))
 
 expectTypeOf<Needs<typeof EmailLoginLayer>>().toEqualTypeOf<
   EmailService | SecureRandom.SecureRandom | RateLimiter.RateLimiter
@@ -122,28 +129,6 @@ expectTypeOf<Needs<typeof AuthenticatorLoginLayer>>().toEqualTypeOf<Authenticato
 expectTypeOf<Needs<typeof TwoFactorPolicyLayer>>().toEqualTypeOf<AuthenticatorService>()
 
 expectTypeOf<Needs<typeof LoginServiceLayer>>().toEqualTypeOf<UserService | SessionService>()
-
-const StartsWithCurrentLogin = AuthMethod.layer(LinearLogin, {
-  challenge: LinearChallenge,
-  start: () => Effect.flatMap(CurrentLogin, startLinear),
-  confirm: confirmLinear,
-})
-
-expectTypeOf<Extract<Needs<typeof StartsWithCurrentLogin>, CurrentLogin>>().toEqualTypeOf<CurrentLogin>()
-
-AuthMethod.layer(LinearLogin, {
-  // @ts-expect-error -- a challenge is saved as it is, so it is JSON
-  challenge: Schema.Struct({ state: Schema.String, sentAt: Schema.DateTimeUtc }),
-  start: startLinear,
-  confirm: () => Effect.succeed({ email, workspaceId: "" }),
-})
-
-AuthMethod.layer(LinearLogin, {
-  challenge: Schema.Struct({ state: Schema.String, verifier: Schema.String }),
-  // @ts-expect-error -- `verifier` is missing
-  start: startLinear,
-  confirm: confirmLinear,
-})
 
 // @ts-expect-error -- `payload` takes a Schema.Struct, not its fields
 AuthMethod.make("Fields", { confirm: { payload: { code: Schema.String } } })
@@ -161,7 +146,7 @@ declare const found: Login
 
 const linear = findAuthentication(found, LinearLogin)
 
-expectTypeOf<Option.Option.Value<typeof linear>["workspaceId"]>().toEqualTypeOf<string>()
+expectTypeOf<Option.Option.Value<Effect.Success<typeof linear>>["workspaceId"]>().toEqualTypeOf<string>()
 
 type Needs<L> = L extends Layer.Layer<infer _A, infer _E, infer R> ? R : never
 

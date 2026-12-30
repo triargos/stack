@@ -9,10 +9,7 @@ export class CurrentUser extends Context.Service<CurrentUser, User>()(
   "@repo/contract/identity/CurrentUser",
 ) {}
 
-export class UnauthenticatedHttpError extends Schema.TaggedError<
-  UnauthenticatedHttpError,
-  { readonly brand: unique symbol }
->()(
+export class UnauthenticatedHttpError extends Schema.TaggedError<UnauthenticatedHttpError>()(
   "UnauthenticatedHttpError",
   { message: errorMessage("You are not logged in and cannot continue. Please log in first.") },
   { httpApiStatus: 401 },

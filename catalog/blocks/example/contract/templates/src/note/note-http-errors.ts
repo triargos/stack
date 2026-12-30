@@ -1,10 +1,7 @@
 import { Schema } from "effect"
 import { errorMessage } from "../error-message.ts"
 
-export class NoteTextInvalidHttpError extends Schema.TaggedError<
-  NoteTextInvalidHttpError,
-  { readonly brand: unique symbol }
->()(
+export class NoteTextInvalidHttpError extends Schema.TaggedError<NoteTextInvalidHttpError>()(
   "NoteTextInvalidHttpError",
   {
     message: errorMessage("The note is empty and cannot be saved. Please write some text first."),
@@ -12,10 +9,7 @@ export class NoteTextInvalidHttpError extends Schema.TaggedError<
   { httpApiStatus: 422 },
 ) {}
 
-export class NoteNotFoundHttpError extends Schema.TaggedError<
-  NoteNotFoundHttpError,
-  { readonly brand: unique symbol }
->()(
+export class NoteNotFoundHttpError extends Schema.TaggedError<NoteNotFoundHttpError>()(
   "NoteNotFoundHttpError",
   {
     message: errorMessage(
