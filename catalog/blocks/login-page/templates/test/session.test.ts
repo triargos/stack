@@ -1,7 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { NotLoggedInError } from "@repo/auth-kit/login-error"
 import { TwoFactorRequiredHttpError } from "@repo/contract/two-factor-login"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Match, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpServerRequest } from "effect/http"
 import { AtomRegistry } from "effect/reactivity"
 import { Router } from "effect/ui"
@@ -21,19 +21,16 @@ const openBrowserAt = Effect.fn("openBrowserAt")(function* (
     TwoFactorRequiredHttpError.make({}),
   )
 
-  const answer = (path: string) => {
-    switch (path) {
-      case "/api/session":
-        return answerSession
-      case "/api/login/email":
-      case "/api/login/two-factor/confirm":
-        return Effect.sync(() => new Response(null, { status: 204 }))
-      case "/api/login/email/confirm":
-        return Effect.sync(() => Response.json(twoFactorRequired, { status: 403 }))
-      default:
-        return refuse
-    }
-  }
+  const answer = Match.type<string>().pipe(
+    Match.when("/api/session", () => answerSession),
+    Match.whenOr("/api/login/email", "/api/login/two-factor/confirm", () =>
+      Effect.sync(() => new Response(null, { status: 204 })),
+    ),
+    Match.when("/api/login/email/confirm", () =>
+      Effect.sync(() => Response.json(twoFactorRequired, { status: 403 })),
+    ),
+    Match.orElse(() => refuse),
+  )
 
   const server = HttpClient.make((request) =>
     answer(HttpServerRequest.fromClientRequest(request).url).pipe(
