@@ -42,7 +42,7 @@ const TestLoginLayer = AuthMethod.layer(
   Effect.succeed({
     start: ({ email }) => Effect.succeed({ challenge: { email } }),
     confirm: ({ code }, { email }) =>
-      code === "right" ? Effect.succeed({ email }) : Effect.fail(CodeInvalidError.make({})),
+      code === "right" ? Effect.succeed({ email }) : CodeInvalidError.make({}),
   }),
 )
 

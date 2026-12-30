@@ -33,7 +33,7 @@ export const catchRateLimitExceeded = <A, E, R>(
       const wait = formatWait(retryAfter)
       const message = `There were too many attempts, and logging in is paused. Please try again in ${wait}.`
 
-      return Effect.fail(RateLimitExceededError.make({ message, retryAfter }))
+      return RateLimitExceededError.make({ message, retryAfter })
     },
     Effect.die,
   )

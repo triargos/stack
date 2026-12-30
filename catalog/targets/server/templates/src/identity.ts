@@ -16,7 +16,7 @@ const DevelopmentIdentityLayer = Layer.succeed(
 
 const NobodyIdentityLayer = Layer.succeed(
   IdentityMiddleware,
-  IdentityMiddleware.of(() => Effect.fail(UnauthenticatedHttpError.make({}))),
+  IdentityMiddleware.of(() => UnauthenticatedHttpError.make({})),
 )
 
 const layers = { development: DevelopmentIdentityLayer, production: NobodyIdentityLayer }

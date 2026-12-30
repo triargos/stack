@@ -10,11 +10,11 @@ import { RecentLoginPolicyLayer } from "@repo/modules/login-policy-layers"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-const refuseAlreadyEnabled = () => Effect.fail(AuthenticatorAlreadyEnabledHttpError.make({}))
+const refuseAlreadyEnabled = () => AuthenticatorAlreadyEnabledHttpError.make({})
 
-const refuseCodeInvalid = () => Effect.fail(TwoFactorCodeInvalidHttpError.make({}))
+const refuseCodeInvalid = () => TwoFactorCodeInvalidHttpError.make({})
 
-const refuseSetupExpired = () => Effect.fail(AuthenticatorSetupExpiredHttpError.make({}))
+const refuseSetupExpired = () => AuthenticatorSetupExpiredHttpError.make({})
 
 export const AuthenticatorControllerLayerNoDeps = HttpApiBuilder.group(
   Api,
