@@ -17,7 +17,7 @@ const encryptionWith = (keys: string) =>
 
 const Tokens = Schema.Struct({
   access: Schema.RedactedFromValue(Schema.String),
-  expiresAt: Schema.DateTimeUtc,
+  expiresAt: Schema.DateTimeUtcFromString,
 })
 
 const value = Tokens.make({ access: Redacted.make("secret"), expiresAt: DateTime.makeUnsafe(0) })

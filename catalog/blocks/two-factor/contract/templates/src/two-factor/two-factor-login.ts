@@ -13,8 +13,7 @@ export class TwoFactorCodeInvalidHttpError extends Schema.TaggedError<
   { httpApiStatus: 422 },
 ) {}
 
-export const TwoFactorLogin = AuthMethod.make("TwoFactor", {
-  secondFactor: true,
+export const TwoFactorLogin = AuthMethod.secondFactor("TwoFactor", {
   confirm: {
     payload: Schema.Struct({ code: TwoFactorCode }),
     error: [TwoFactorCodeInvalidHttpError],

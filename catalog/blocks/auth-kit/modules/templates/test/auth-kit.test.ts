@@ -4,7 +4,7 @@ import * as AuthFlow from "@repo/auth-kit/auth-flow"
 import * as AuthMethod from "@repo/auth-kit/auth-method"
 import { CurrentLogin, EmailAddress } from "@repo/auth-kit/login"
 import { NotLoggedInError } from "@repo/auth-kit/login-error"
-import { CurrentUser, SessionService } from "@repo/contract/identity"
+import { CurrentUser, IdentityMiddleware } from "@repo/contract/identity"
 import { Array, ConfigProvider, Effect, Exit, Layer, Option, Ref, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import {
@@ -16,8 +16,11 @@ import {
   HttpServerRequest,
 } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import { AuthStorageLayer } from "../src/auth/infrastructure/auth-storage.ts"
-import { SessionServiceLayer } from "../src/session/session-service-layer.ts"
+import { PostgresRateLimiterLayer } from "../src/login/infrastructure/postgres-rate-limiter.ts"
+import { DrizzleLoginProcessRepositoryLayer } from "../src/login/infrastructure/drizzle-login-process-repository.ts"
+import { IdentityLayer } from "../src/session/identity-layer.ts"
+import { SessionService } from "../src/session/application/session-service.ts"
+import { BetterAuthSessionServiceLayer } from "../src/session/infrastructure/better-auth-session-service.ts"
 import { UserService, UserServiceLayer } from "../src/user/application/user-service.ts"
 
 const Code = Schema.Literals(["right", "wrong"])
@@ -62,7 +65,7 @@ class AccountApi extends HttpApiGroup.make("account")
     HttpApiEndpoint.post("logOut", "/log-out"),
     HttpApiEndpoint.post("logOutOthers", "/log-out-others"),
   )
-  .middleware(SessionService.RequireLogin) {}
+  .middleware(IdentityMiddleware) {}
 
 const Api = HttpApi.make("api")
   .add(AccountApi)
@@ -77,9 +80,9 @@ const AccountHandlersLayer = HttpApiBuilder.group(
     return handlers.handleAll({
       me: Effect.fnUntraced(function* () {
         const { email } = yield* CurrentUser
-        const { confirmations } = yield* CurrentLogin
+        const { authentications } = yield* CurrentLogin
 
-        return { email, methods: Array.map(confirmations, ({ method }) => method) }
+        return { email, methods: Array.map(authentications, ({ method }) => method) }
       }),
       logOut: () => sessions.end,
       logOutOthers: () => sessions.endOthers,
@@ -90,8 +93,8 @@ const AccountHandlersLayer = HttpApiBuilder.group(
 const Routes = HttpApiBuilder.layer(Api).pipe(
   Layer.provide([AuthFlow.layerHttpApi(TestLoginService, Api), AccountHandlersLayer]),
   Layer.provide([TestLoginServiceLayer, TestLoginLayer]),
-  Layer.provide(SessionServiceLayer),
-  Layer.provide([AuthStorageLayer, UserServiceLayer]),
+  Layer.provide([IdentityLayer, BetterAuthSessionServiceLayer]),
+  Layer.provide([DrizzleLoginProcessRepositoryLayer, PostgresRateLimiterLayer, UserServiceLayer]),
 )
 
 const baseUrl = "https://app.test"
@@ -100,6 +103,7 @@ const settings = {
   BASE_URL: baseUrl,
   LOGIN_EMAIL_DOMAINS: "*",
   REGISTRATION: "open",
+  ENCRYPTION_KEYS: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
   SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
 }
 
@@ -109,7 +113,12 @@ const AppFetchLayer = Layer.effect(
     const app = yield* HttpRouter.toHttpEffect(Routes)
     const context = yield* Effect.context()
     const secureRandom = yield* SecureRandom.SecureRandom
-    const network = yield* secureRandom.uuidV4()
+    const subnets = yield* Effect.replicateEffect(secureRandom.intBetween(0, 65_535), 3)
+
+    const network = `2001:${Array.join(
+      Array.map(subnets, (subnet) => subnet.toString(16)),
+      ":",
+    )}::1`
 
     // The limit per network outlives a run, so each has a network of its own.
     const fromNetwork = Effect.updateService(app, HttpServerRequest.HttpServerRequest, (request) =>
@@ -171,7 +180,7 @@ layer(TestLayer, { excludeTestServices: true })("AuthKit on Postgres and Better 
       const stolen = yield* Ref.get(browser.cookies)
       assert.deepStrictEqual(
         Array.map(stolen, ({ name }) => name),
-        ["__Host-session"],
+        ["__Host-login", "__Host-session"],
       )
 
       yield* logIn(browser, email)

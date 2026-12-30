@@ -16,7 +16,7 @@ const openWindow = Effect.fn("openWindow")(function* (window: Duration.Input) {
   const key = yield* freshKey
   const refillRate = Duration.divideUnsafe(Duration.fromInputUnsafe(window), limit)
 
-  return (tokens: number) => store.fixedWindow({ key, tokens, limit, refillRate })
+  return { take: store.fixedWindow({ key, tokens: 1, limit, refillRate }) }
 })
 
 const isAdmitted = ([count]: readonly [count: number, timeToLive: number]) => count <= limit
@@ -28,44 +28,20 @@ type Services = RateLimiter.RateLimiterStore | SecureRandom.SecureRandom
 
 /** What both stores do, so that Effect's own says what is right. */
 const testWindow = (it: Vitest.MethodsNonLive<Services>) => {
-  it.effect("counts up to the limit, and neither a later nor a refused take extends the window", () =>
+  it.effect("starts again from nothing once the window is over, which a refused take does not extend", () =>
     Effect.gen(function* () {
-      const take = yield* openWindow("50 seconds")
+      const { take } = yield* openWindow("200 millis")
 
-      const [first, opened] = yield* take(3)
+      const counts = yield* Effect.replicateEffect(take, 5)
       yield* Effect.sleep("20 millis")
-      const [refused, left] = yield* take(3)
-      const [last] = yield* take(2)
-
-      assert.deepStrictEqual([first, refused, last], [3, 6, 5])
-      assert.isAtMost(opened, 50_000)
-      assert.isAbove(left, 48_000)
-      assert.isBelow(left, opened)
-    }),
-  )
-
-  it.effect("opens no window for a first take above the limit, or of nothing", () =>
-    Effect.gen(function* () {
-      const take = yield* openWindow("50 seconds")
-
-      const refused = yield* take(6)
-      const nothing = yield* take(0)
-      const [count] = yield* take(5)
-
-      assert.deepStrictEqual([refused, nothing, count], [[6, 0], [0, 0], 5])
-    }),
-  )
-
-  it.effect("starts again from nothing once the window is over", () =>
-    Effect.gen(function* () {
-      const take = yield* openWindow("200 millis")
-
-      yield* take(5)
-      const [refused, left] = yield* take(1)
+      const [refused, left] = yield* take
       yield* Effect.sleep(left + 10)
-      const [count] = yield* take(1)
+      const [count] = yield* take
 
-      assert.deepStrictEqual([refused, count], [6, 1])
+      assert.deepStrictEqual(countsOf(counts), [1, 2, 3, 4, 5])
+      assert.isAbove(refused, limit)
+      assert.isAtMost(left, 180)
+      assert.strictEqual(count, 1)
     }),
   )
 }
@@ -85,26 +61,22 @@ layer(PostgresLayer, realClock)("the Postgres store", (it) => {
 
   it.effect("lets exactly the limit through when 100 take at once", () =>
     Effect.gen(function* () {
-      const one = yield* openWindow("1 minute")
-      const two = yield* openWindow("1 minute")
-
-      const ones = yield* Effect.forEach(Array.range(1, 100), () => one(1), { concurrency: 100 })
-      const twos = yield* Effect.forEach(Array.range(1, 100), () => two(2), { concurrency: 100 })
-
-      assert.sameMembers(countsOf(ones), [1, 2, 3, 4, 5])
-      assert.sameMembers(countsOf(twos), [2, 4])
+      const { take } = yield* openWindow("1 minute")
+      const taken = yield* Effect.replicateEffect(take, 100, { concurrency: 100 })
+      assert.sameMembers(countsOf(taken), [1, 2, 3, 4, 5])
     }),
   )
 
   it.effect("lets exactly the limit through again when a window ends under load", () =>
     Effect.gen(function* () {
-      const take = yield* openWindow("200 millis")
-      const [, timeToLive] = yield* take(limit)
+      const { take } = yield* openWindow("1 second")
+      const [first] = yield* Effect.replicateEffect(take, limit)
+      const [, timeToLive] = yield* Effect.fromNullishOr(first)
 
       // One take every half millisecond, from 50 milliseconds before the window ends until 50 after.
       const taken = yield* Effect.forEach(
         Array.range(-100, 100),
-        (step) => take(1).pipe(Effect.delay(timeToLive + step / 2)),
+        (step) => take.pipe(Effect.delay(timeToLive + step / 2)),
         { concurrency: 201 },
       )
 
@@ -132,8 +104,8 @@ layer(PostgresLayer, realClock)("the Postgres store", (it) => {
       const later = yield* freshKey
 
       yield* db.insert(rateLimitTable).values([
-        { key: expired, tokens: 1, admitted: true, expiresAt: sql`now() - interval '1 second'` },
-        { key: later, tokens: 1, admitted: true, expiresAt: sql`now() + interval '1 hour'` },
+        { key: expired, count: 1, expiresAt: sql`now() - interval '1 second'` },
+        { key: later, count: 1, expiresAt: sql`now() + interval '1 hour'` },
       ])
 
       const isDeleted = db

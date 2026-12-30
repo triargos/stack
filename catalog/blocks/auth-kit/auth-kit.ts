@@ -10,7 +10,7 @@ const AuthKitPackage = Package.named("auth-kit")
 
 const AuthKitCore = Catalog.module("auth-kit-core", {
   title: "AuthKit: core",
-  description: "AuthMethod, AuthPolicy, AuthFlow and AuthSessions, with examples of each",
+  description: "AuthMethod, AuthPolicy and AuthFlow, with examples of each",
   visibility: "internal",
   on: [AuthKitPackage],
   supportedRuntimes: ["node"],
@@ -19,10 +19,9 @@ const AuthKitCore = Catalog.module("auth-kit-core", {
     exportFile("./auth-flow", "./src/auth-flow.ts"),
     exportFile("./auth-method", "./src/auth-method.ts"),
     exportFile("./auth-policy", "./src/auth-policy.ts"),
-    exportFile("./auth-sessions", "./src/auth-sessions.ts"),
-    exportFile("./hashed-rate-limiter-store", "./src/hashed-rate-limiter-store.ts"),
     exportFile("./login", "./src/login.ts"),
     exportFile("./login-error", "./src/login-error.ts"),
+    exportFile("./login-process", "./src/login-process.ts"),
     Catalog.packageJson().dependency("effect", "4.2.2"),
     Catalog.packageJson().devDependency("@effect/platform-node", "4.2.2"),
   ],
@@ -31,17 +30,18 @@ const AuthKitCore = Catalog.module("auth-kit-core", {
 const AuthKitDb = Catalog.module("auth-kit-db", {
   title: "AuthKit: db",
   description:
-    "The user, session, rate_limit and effect_persistence tables, their migration, and the rate limiter's store",
+    "The user, session, login_process and rate_limit tables, their migration, and the rate limiter's store",
   visibility: "internal",
   on: [DbPackage],
   supportedRuntimes: ["node"],
   contributions: [
     copyTemplates("blocks/auth-kit/db"),
+    exportFile("./login-process-table", "./src/login-process-table.ts"),
     exportFile("./user-table", "./src/user-table.ts"),
     exportFile("./postgres-rate-limiter-store", "./src/postgres-rate-limiter-store.ts"),
     addTable("user", "userTable", "./user-table.ts"),
     addTable("session", "sessionTable", "./session-table.ts"),
-    addTable("effectPersistence", "effectPersistenceTable", "./effect-persistence-table.ts"),
+    addTable("loginProcess", "loginProcessTable", "./login-process-table.ts"),
     addTable("rateLimit", "rateLimitTable", "./rate-limit-table.ts"),
   ],
 })
@@ -49,7 +49,7 @@ const AuthKitDb = Catalog.module("auth-kit-db", {
 const AuthKitContract = Catalog.module("auth-kit-contract", {
   title: "AuthKit: contract",
   description:
-    "SessionService as the app's identity, the session's endpoints, and the policies every login needs",
+    "CurrentUser and IdentityMiddleware, the session's endpoints, and the policies every login needs",
   visibility: "internal",
   on: [ContractPackage],
   supportedRuntimes: ["node"],
@@ -68,16 +68,20 @@ const AuthKitContract = Catalog.module("auth-kit-contract", {
 
 const AuthKitModules = Catalog.module("auth-kit-modules", {
   title: "AuthKit: modules",
-  description: "AuthStorageLayer: sessions on Better Auth, logins and limits on Postgres; and UserService",
+  description: "Sessions on Better Auth, logins and limits on PostgreSQL, encryption, and UserService",
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
   contributions: [
     copyTemplates("blocks/auth-kit/modules"),
     exportFile("./user-service", "./src/user/application/user-service.ts"),
-    exportFile("./session-service-layer", "./src/session/session-service-layer.ts"),
+    exportFile("./session-service", "./src/session/application/session-service.ts"),
+    exportFile(
+      "./better-auth-session-service",
+      "./src/session/infrastructure/better-auth-session-service.ts",
+    ),
+    exportFile("./identity-layer", "./src/session/identity-layer.ts"),
     exportFile("./login-policy-layers", "./src/login/login-policy-layers.ts"),
-    exportFile("./auth-storage", "./src/auth/infrastructure/auth-storage.ts"),
     Catalog.packageJson().workspace("@repo/auth-kit"),
     Catalog.packageJson().dependency("better-auth", "1.7.32"),
     Catalog.packageJson().dependency("better-auth-effect", "1.0.3"),
@@ -117,6 +121,12 @@ export const AuthKit = Catalog.module("auth-kit", {
       group: "Login",
       comment: "`open`: a first login makes a user. `closed`: only who is a user already can log in.",
       value: "open",
+    }),
+    Catalog.envExample("ENCRYPTION_KEYS", {
+      group: "Login",
+      comment:
+        "Encrypts secrets in the database: openssl rand -base64 32. To change it, put the new key first: new,old",
+      value: "",
     }),
     Catalog.envExample("SESSION_SECRET", {
       group: "Login",

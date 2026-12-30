@@ -1,6 +1,7 @@
 import { Api } from "@repo/contract/api"
-import { CurrentUser, SessionService } from "@repo/contract/identity"
-import { SessionServiceLayer } from "@repo/modules/session-service-layer"
+import { CurrentUser } from "@repo/contract/identity"
+import { BetterAuthSessionServiceLayer } from "@repo/modules/better-auth-session-service"
+import { SessionService } from "@repo/modules/session-service"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
@@ -18,4 +19,6 @@ export const SessionControllerLayerNoDeps = HttpApiBuilder.group(
   }),
 )
 
-export const SessionControllerLayer = SessionControllerLayerNoDeps.pipe(Layer.provide(SessionServiceLayer))
+export const SessionControllerLayer = SessionControllerLayerNoDeps.pipe(
+  Layer.provide(BetterAuthSessionServiceLayer),
+)

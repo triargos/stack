@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { EmailAddress } from "@repo/auth-kit/login"
-import { LoginExpiredError, NotLoggedInError, TooManyTriesError } from "@repo/auth-kit/login-error"
+import { LoginExpiredError, NotLoggedInError, RateLimitExceededError } from "@repo/auth-kit/login-error"
 import { AuthenticatorApi } from "@repo/contract/authenticator-api"
 import { LoginCode, LoginCodeInvalidHttpError } from "@repo/contract/email-login"
 import {
@@ -19,6 +19,7 @@ import {
   Array,
   Clock,
   ConfigProvider,
+  DateTime,
   Effect,
   Exit,
   Layer,
@@ -56,7 +57,7 @@ const Routes = HttpApiBuilder.layer(LoginBlockApi).pipe(
   Layer.provide(Layer.succeed(AppEnvironment, "development")),
 )
 
-const isTooManyTries = Schema.is(TooManyTriesError)
+const isRateLimitExceeded = Schema.is(RateLimitExceededError)
 
 const baseUrl = "https://app.test"
 
@@ -91,9 +92,16 @@ const fetchFromApp = (changes: Partial<typeof settings>) =>
     ]),
   )
 
+/** The test clock starts in 1970, when every login would be old enough to be deleted. */
+const StartNowLayer = TestClock.withLive(DateTime.now).pipe(
+  Effect.map(DateTime.toEpochMillis),
+  Effect.flatMap(TestClock.setTime),
+  Layer.effectDiscard,
+)
+
 const testLayer = (changes: Partial<typeof settings> = {}) =>
   Layer.mergeAll(
-    fetchFromApp(changes),
+    fetchFromApp(changes).pipe(Layer.provide(StartNowLayer)),
     FetchHttpClient.layer,
     AuthenticatorCodesLayer,
     SecureRandom.layerWebCrypto,
@@ -102,7 +110,12 @@ const testLayer = (changes: Partial<typeof settings> = {}) =>
 const openBrowser = Effect.gen(function* () {
   const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
   const secureRandom = yield* SecureRandom.SecureRandom
-  const network = yield* secureRandom.uuidV4()
+  const subnets = yield* Effect.replicateEffect(secureRandom.intBetween(0, 65_535), 3)
+
+  const network = `2001:${Array.join(
+    Array.map(subnets, (subnet) => subnet.toString(16)),
+    ":",
+  )}::1`
 
   const httpClient = yield* Effect.map(HttpClient.HttpClient, (client) =>
     client.pipe(
@@ -235,7 +248,7 @@ layer(testLayer())("Login", (it) => {
       const refusals = yield* start.pipe(Effect.exit, Effect.replicateEffect(8, { concurrency: 8 }))
       assert.lengthOf(Array.filter(refusals, Exit.isSuccess), 5)
       const refusal = yield* Effect.flip(start)
-      assert.isTrue(isTooManyTries(refusal))
+      assert.isTrue(isRateLimitExceeded(refusal))
     }),
   )
 

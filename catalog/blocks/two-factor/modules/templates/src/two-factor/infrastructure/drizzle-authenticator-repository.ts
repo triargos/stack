@@ -21,7 +21,7 @@ const make = Effect.gen(function* () {
     return Array.head(rows)
   }, Effect.orDie)
 
-  const authenticatorFromRow = Effect.fnUntraced(function* (row: AuthenticatorRow) {
+  const createAuthenticatorFromRow = Effect.fnUntraced(function* (row: AuthenticatorRow) {
     const userId = UserId.make(row.userId)
     const secret = yield* encryption.decrypt(AuthenticatorSecret, row.encryptedSecret)
     const fields = { userId, secret }
@@ -33,7 +33,7 @@ const make = Effect.gen(function* () {
     findByUserId: Effect.fn("DrizzleAuthenticatorRepository.findByUserId")(function* (userId) {
       const row = yield* findRow(userId)
 
-      return yield* row.pipe(Option.map(authenticatorFromRow), Effect.transposeOption)
+      return yield* row.pipe(Option.map(createAuthenticatorFromRow), Effect.transposeOption)
     }),
     savePending: Effect.fn("DrizzleAuthenticatorRepository.savePending")(function* ({ userId, secret }) {
       const encryptedSecret = yield* encryption.encrypt(AuthenticatorSecret, secret)
@@ -53,7 +53,7 @@ const make = Effect.gen(function* () {
     enable: Effect.fn("DrizzleAuthenticatorRepository.enable")(
       function* ({ pending, timeStep, recoveryCodeHashes }) {
         const row = yield* findRow(pending.userId).pipe(Effect.flatMap(Effect.fromOption))
-        const { secret } = yield* authenticatorFromRow(row)
+        const { secret } = yield* createAuthenticatorFromRow(row)
 
         if (secret !== pending.secret) {
           return false

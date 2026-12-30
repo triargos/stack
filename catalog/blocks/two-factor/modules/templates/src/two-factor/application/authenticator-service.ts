@@ -1,4 +1,4 @@
-import { CurrentUser, SessionService } from "@repo/contract/identity"
+import { CurrentUser } from "@repo/contract/identity"
 import { AuthenticatorRepository } from "@repo/domain/authenticator-repository"
 import {
   AuthenticatorCode,
@@ -19,7 +19,8 @@ import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect
 import { Digest, SecureRandom } from "effect/crypto"
 import { EmailService } from "../../email/application/email-service.ts"
 import { EmailServiceLayer } from "../../email/infrastructure/email-service-layer.ts"
-import { SessionServiceLayer } from "../../session/session-service-layer.ts"
+import { SessionService } from "../../session/application/session-service.ts"
+import { BetterAuthSessionServiceLayer } from "../../session/infrastructure/better-auth-session-service.ts"
 import { DrizzleAuthenticatorRepositoryLayer } from "../infrastructure/drizzle-authenticator-repository.ts"
 import { AuthenticatorCodes, AuthenticatorCodesLayer } from "./authenticator-codes.ts"
 
@@ -148,7 +149,7 @@ export const AuthenticatorServiceLayer = AuthenticatorServiceLayerNoDeps.pipe(
   Layer.provide([
     DrizzleAuthenticatorRepositoryLayer,
     AuthenticatorCodesLayer,
-    SessionServiceLayer,
+    BetterAuthSessionServiceLayer,
     EmailServiceLayer,
     SecureRandom.layerWebCrypto,
     Digest.layerWebCrypto,

@@ -24,10 +24,10 @@ export const RegistrationPolicyLayer = AuthPolicy.layer(RegistrationPolicy, ({ e
 
 export const RecentLoginPolicyLayer = AuthPolicy.layer(
   RecentLoginPolicy,
-  Effect.fnUntraced(function* ({ confirmations, email }) {
+  Effect.fnUntraced(function* ({ authentications, email }) {
     const now = yield* DateTime.now
     const oldest = DateTime.subtractDuration(now, "10 minutes")
-    const isRecent = Array.some(confirmations, ({ at }) => DateTime.isGreaterThan(at, oldest))
+    const isRecent = Array.some(authentications, ({ at }) => DateTime.isGreaterThan(at, oldest))
 
     return yield* isRecent ? Effect.void : LoginNotRecentHttpError.make({ email })
   }),

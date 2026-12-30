@@ -25,17 +25,17 @@ confirm  -> AuthKit          adds AuthenticationAttempted
 
 ## What the app has already
 
-| In `@repo/contract` |                                                                         |
-| ------------------- | ----------------------------------------------------------------------- |
+| In `@repo/contract` |                                                                            |
+| ------------------- | -------------------------------------------------------------------------- |
 | `identity`          | `CurrentUser`, and `IdentityMiddleware` for an endpoint that needs a login |
-| `login-policies`    | the policies below                                                      |
+| `login-policies`    | the policies below                                                         |
 
-| In `@repo/modules`                                              |                                 |
-| --------------------------------------------------------------- | ------------------------------- |
-| `session-service`, `better-auth-session-service`                | sessions, on Better Auth        |
-| `user-service`                                                  | users                           |
-| `login-policy-layers`, `identity-layer`                         | the layers of the contract      |
-| `drizzle-login-process-repository`, `postgres-rate-limiter`     | logins and limits, in PostgreSQL |
+| In `@repo/modules`                               |                                                                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `session-service`, `better-auth-session-service` | sessions, on Better Auth                                                                              |
+| `user-service`                                   | users                                                                                                 |
+| `login-policy-layers`, `identity-layer`          | the layers of the contract                                                                            |
+| `src/login/infrastructure/`                      | `DrizzleLoginProcessRepositoryLayer` and `PostgresRateLimiterLayer`: logins and limits, in PostgreSQL |
 
 | Policy                | Lets in                                                    |
 | --------------------- | ---------------------------------------------------------- |

@@ -1,15 +1,14 @@
-CREATE TABLE "effect_persistence" (
-	"store_id" text,
-	"id" text,
-	"value" text NOT NULL,
-	"expires" bigint,
-	CONSTRAINT "effect_persistence_pkey" PRIMARY KEY("store_id","id")
+CREATE TABLE "login_process" (
+	"id" text PRIMARY KEY,
+	"method" text NOT NULL,
+	"encrypted_challenge" text NOT NULL,
+	"started_at" timestamp with time zone NOT NULL,
+	"steps" jsonb NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "rate_limit" (
 	"key" text PRIMARY KEY,
-	"tokens" double precision NOT NULL,
-	"admitted" boolean NOT NULL,
+	"count" integer NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
@@ -35,7 +34,7 @@ CREATE TABLE "user" (
 	"updatedAt" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX "effect_persistence_expires_idx" ON "effect_persistence" ("expires") WHERE expires is not null;--> statement-breakpoint
+CREATE INDEX "login_process_started_at_index" ON "login_process" ("started_at");--> statement-breakpoint
 CREATE INDEX "rate_limit_expires_at_index" ON "rate_limit" ("expires_at");--> statement-breakpoint
 CREATE INDEX "session_user_id_index" ON "session" ("userId");--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;

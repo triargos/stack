@@ -10,7 +10,7 @@ import { DomainNotAllowedHttpError } from "@repo/contract/login-policies"
 import { Config, Effect, Layer, Schema, String } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { RateLimiter } from "effect/persistence"
-import { AuthStorageLayer } from "../auth/infrastructure/auth-storage.ts"
+import { PostgresRateLimiterLayer } from "./infrastructure/postgres-rate-limiter.ts"
 import { EmailService } from "../email/application/email-service.ts"
 import { EmailServiceLayer } from "../email/infrastructure/email-service-layer.ts"
 import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
@@ -63,5 +63,5 @@ export const EmailLoginLayerNoDeps = Layer.unwrap(
 )
 
 export const EmailLoginLayer = EmailLoginLayerNoDeps.pipe(
-  Layer.provide([UserServiceLayer, EmailServiceLayer, SecureRandom.layerWebCrypto, AuthStorageLayer]),
+  Layer.provide([UserServiceLayer, EmailServiceLayer, SecureRandom.layerWebCrypto, PostgresRateLimiterLayer]),
 )

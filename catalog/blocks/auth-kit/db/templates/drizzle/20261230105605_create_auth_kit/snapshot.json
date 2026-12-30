@@ -2,19 +2,19 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "92cef9c5-80cd-478d-aa8b-414685f28f16",
+  "id": "e0dd31e6-9027-4f0e-950b-c394855f11cf",
   "prevIds": ["4a361b18-5ad8-4a47-a851-aa31588c1cce"],
   "footprints": [
     {
       "statementType": "create_table",
-      "statementTarget": ["table", "public", "effect_persistence"],
+      "statementTarget": ["table", "public", "login_process"],
       "writes": [
-        "s|tbl|public.effect_persistence",
-        "n|tbl|public.effect_persistence",
-        "e|tbl|public.effect_persistence",
-        "n|rel|public.effect_persistence",
-        "n|type|public.effect_persistence",
-        "n|rel|public.effect_persistence_pkey"
+        "s|tbl|public.login_process",
+        "n|tbl|public.login_process",
+        "e|tbl|public.login_process",
+        "n|rel|public.login_process",
+        "n|type|public.login_process",
+        "n|rel|public.login_process_pkey"
       ],
       "reads": ["n|sch|public"]
     },
@@ -61,14 +61,14 @@
     },
     {
       "statementType": "create_index",
-      "statementTarget": ["index", "public", "effect_persistence", "effect_persistence_expires_idx"],
+      "statementTarget": ["index", "public", "login_process", "login_process_started_at_index"],
       "writes": [
-        "s|idx|public.effect_persistence_expires_idx",
-        "n|idx|public.effect_persistence_expires_idx",
-        "e|idx|public.effect_persistence_expires_idx",
-        "n|rel|public.effect_persistence_expires_idx"
+        "s|idx|public.login_process_started_at_index",
+        "n|idx|public.login_process_started_at_index",
+        "e|idx|public.login_process_started_at_index",
+        "n|rel|public.login_process_started_at_index"
       ],
-      "reads": ["n|tbl|public.effect_persistence", "n|sch|public", "n|col|public.effect_persistence.expires"]
+      "reads": ["n|tbl|public.login_process", "n|sch|public", "n|col|public.login_process.started_at"]
     },
     {
       "statementType": "create_index",
@@ -117,7 +117,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "effect_persistence",
+        "name": "login_process",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -153,23 +153,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "effect_persistence",
-        "name": "store_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "effect_persistence",
+        "table": "login_process",
         "name": "id",
         "type": "text",
         "typeSchema": null,
@@ -185,8 +169,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "effect_persistence",
-        "name": "value",
+        "table": "login_process",
+        "name": "method",
         "type": "text",
         "typeSchema": null,
         "notNull": true,
@@ -201,11 +185,43 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "effect_persistence",
-        "name": "expires",
-        "type": "bigint",
+        "table": "login_process",
+        "name": "encrypted_challenge",
+        "type": "text",
         "typeSchema": null,
-        "notNull": false,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "login_process",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "login_process",
+        "name": "steps",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
         "dimensions": 0,
         "default": null,
         "generated": null,
@@ -234,24 +250,8 @@
       "row": {
         "schema": "public",
         "table": "rate_limit",
-        "name": "tokens",
-        "type": "double precision",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "rate_limit",
-        "name": "admitted",
-        "type": "boolean",
+        "name": "count",
+        "type": "integer",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
@@ -537,12 +537,12 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "effect_persistence",
-        "name": "effect_persistence_expires_idx",
+        "table": "login_process",
+        "name": "login_process_started_at_index",
         "nameExplicit": true,
         "columns": [
           {
-            "value": "expires",
+            "value": "started_at",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -550,7 +550,7 @@
           }
         ],
         "isUnique": false,
-        "where": "expires is not null",
+        "where": null,
         "with": "",
         "method": "btree",
         "entityType": "indexes"
@@ -622,10 +622,10 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "effect_persistence",
-        "name": "effect_persistence_pkey",
-        "columns": ["store_id", "id"],
-        "nameExplicit": true,
+        "table": "login_process",
+        "name": "login_process_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
         "entityType": "pks"
       }
     },

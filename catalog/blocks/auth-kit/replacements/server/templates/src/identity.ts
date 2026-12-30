@@ -1,1 +1,1 @@
-export { SessionServiceLayer as IdentityLayer } from "@repo/modules/session-service-layer"
+export { IdentityLayer } from "@repo/modules/identity-layer"

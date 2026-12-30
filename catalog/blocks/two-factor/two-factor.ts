@@ -52,7 +52,7 @@ const TwoFactorDb = Catalog.module("two-factor-db", {
 
 const TwoFactorModules = Catalog.module("two-factor-modules", {
   title: "Two-factor: modules",
-  description: "The TwoFactorService port, its layer on authenticator apps, and EncryptionService",
+  description: "The TwoFactorService port, and its layer on authenticator apps",
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
@@ -82,12 +82,6 @@ export const TwoFactor = Catalog.module("two-factor", {
       into: "Controllers",
       from: "./two-factor/authenticator-controller.ts",
       name: "AuthenticatorControllerLayer",
-    }),
-    Catalog.envExample("ENCRYPTION_KEYS", {
-      group: "Login",
-      comment:
-        "Encrypts secrets in the database: openssl rand -base64 32. To change it, put the new key first: new,old",
-      value: "",
     }),
   ],
 })
