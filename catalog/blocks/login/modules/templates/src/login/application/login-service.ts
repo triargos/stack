@@ -11,8 +11,8 @@ import type { TwoFactorCode } from "@repo/domain/two-factor"
 import { UserRepository } from "@repo/domain/user-repository"
 import { Config, Context, DateTime, Effect, Layer, type Option, String } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { EmailSender } from "../../email/application/email-sender.ts"
-import { NodemailerEmailSenderLayer } from "../../email/infrastructure/nodemailer-email-sender.ts"
+import { EmailService } from "../../email/application/email-service.ts"
+import { EmailServiceLayer } from "../../email/infrastructure/email-service-layer.ts"
 import { Sessions } from "../../session/application/sessions.ts"
 import { BetterAuthSessionsLayer } from "../../session/infrastructure/better-auth-sessions.ts"
 import { TwoFactorService, TwoFactorServiceLayer } from "../../two-factor/application/two-factor-service.ts"
@@ -41,7 +41,7 @@ export class LoginService extends Context.Service<LoginService>()(
       const users = yield* UserRepository
       const twoFactor = yield* TwoFactorService
       const sessions = yield* Sessions
-      const emails = yield* EmailSender
+      const emails = yield* EmailService
       const secureRandom = yield* SecureRandom.SecureRandom
       const baseUrl = yield* Config.String("BASE_URL")
 
@@ -60,11 +60,13 @@ export class LoginService extends Context.Service<LoginService>()(
           })
 
           yield* loginAttempts.insertLoginAttempt({ after: attempt, now })
-          yield* emails.sendEmail({
-            to: email,
-            subject: `${attempt.code} is your login code`,
-            text: loginEmailText({ code: attempt.code, url: `${baseUrl}/login?code=${attempt.code}` }),
-          })
+          yield* emails
+            .sendEmail({
+              to: email,
+              subject: `${attempt.code} is your login code`,
+              text: loginEmailText({ code: attempt.code, url: `${baseUrl}/login?code=${attempt.code}` }),
+            })
+            .pipe(Effect.orDie)
 
           return attempt.loginAttemptId
         }),
@@ -98,7 +100,7 @@ export const LoginServiceLayer = LoginServiceLayerNoDeps.pipe(
     DrizzleUserRepositoryLayer,
     TwoFactorServiceLayer,
     BetterAuthSessionsLayer,
-    NodemailerEmailSenderLayer,
+    EmailServiceLayer,
     SecureRandom.layerWebCrypto,
   ]),
 )

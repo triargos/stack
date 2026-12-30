@@ -2,6 +2,7 @@ import { layer } from "@effect/vitest"
 import { NoteTextInvalidHttpError } from "@repo/contract/note-http-errors"
 import { NoteView } from "@repo/contract/note-view"
 import { DateTime, Effect, Layer, Ref, Schema } from "effect"
+import { HttpApiClientError } from "effect/http-api"
 import { Component } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
@@ -54,8 +55,34 @@ layer(TestHost.layer())("NotesPage", (it) => {
       yield* play.type(textInput, "   ")
       yield* play.click("Create")
 
-      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Write some text for the note.")
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("The note is empty and cannot be saved. Please write some text first.")
       yield* play.expect(textInput).toHaveValue("   ")
+    }),
+  )
+
+  it.effect("says that the server failed, without its internals", () =>
+    Effect.gen(function* () {
+      const failure = HttpApiClientError.HttpApiClientError.make({ kind: "StatusCodeError", status: 500 })
+
+      const NotesPage = NotesPageNoDeps.pipe(
+        Component.provide(
+          Layer.mergeAll(
+            ListNotes.toLayer(() => Effect.succeed([])),
+            CreateNote.toLayer(() => failure),
+          ),
+        ),
+      )
+
+      const play = yield* HtmlPlay.make(NotesPage, {})
+      yield* play.click("Create")
+
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(
+          "The server did not answer as expected, and this could not be completed. Please try again in a moment.",
+        )
     }),
   )
 })

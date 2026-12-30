@@ -1,5 +1,6 @@
+import { CurrentUser, IdentityMiddleware, UnauthenticatedHttpError } from "@repo/contract/identity"
 import { UserId } from "@repo/domain/user"
-import { CurrentUser, IdentityMiddleware } from "@repo/contract/identity"
+import { AppEnvironment } from "@repo/modules/app-environment"
 import { DateTime, Effect, Layer } from "effect"
 
 const devUser = Effect.map(DateTime.now, (loggedInAt) =>
@@ -11,8 +12,19 @@ const devUser = Effect.map(DateTime.now, (loggedInAt) =>
   }),
 )
 
-/** Who the caller of the API is: everyone is the same user, until the `login` block replaces this file. */
-export const Identity = Layer.succeed(
+const DevelopmentIdentityLayer = Layer.succeed(
   IdentityMiddleware,
   IdentityMiddleware.of((httpEffect) => Effect.provideServiceEffect(httpEffect, CurrentUser, devUser)),
+)
+
+const NobodyIdentityLayer = Layer.succeed(
+  IdentityMiddleware,
+  IdentityMiddleware.of(() => UnauthenticatedHttpError.make({})),
+)
+
+const layers = { development: DevelopmentIdentityLayer, production: NobodyIdentityLayer }
+
+export const IdentityLayer = AppEnvironment.pipe(
+  Effect.map((environment) => layers[environment]),
+  Layer.unwrap,
 )

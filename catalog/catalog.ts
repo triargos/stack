@@ -1,5 +1,6 @@
 import * as Catalog from "@stack-effect/author"
 import { Effect } from "effect"
+import { emailDefinitions } from "./blocks/email/email.ts"
 import { exampleDefinitions } from "./blocks/example/example.ts"
 import { LoginPage } from "./blocks/login-page/login-page.ts"
 import { loginDefinitions } from "./blocks/login/login.ts"
@@ -28,6 +29,7 @@ const definitions = [
   ...webDefinitions,
   Ui,
   NotesPage,
+  ...emailDefinitions,
   ...loginDefinitions,
   LoginPage,
 ]

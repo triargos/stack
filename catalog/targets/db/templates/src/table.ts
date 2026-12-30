@@ -134,7 +134,6 @@ export function foreignKey(config: {
     .onUpdate(onUpdate)
 }
 
-/** Unlike Drizzle's, these columns know their table, which a foreign key to the table itself needs. */
 type TableColumns<Table extends string, Columns> = {
   [Key in keyof Columns]: Pg.ExtraConfigColumn<Pg.PgColumnBaseConfig & { tableName: Table }>
 }
@@ -153,10 +152,6 @@ const hasInlineConstraint = (table: Pg.PgTable) =>
     Array.isArray(table[InlineForeignKeys]) &&
     Array.isArrayNonEmpty(table[InlineForeignKeys]))
 
-/**
- * Drizzle's `pgTable`, with the constraints of the table in its type. It refuses constraints whose names the type
- * cannot see: Drizzle's own builders do not compile, and an inline `.unique()` or `.references()` throws.
- */
 export function pgTable<
   Table extends string,
   Columns extends Record<string, Pg.AnyPgColumnBuilder>,
@@ -192,7 +187,6 @@ export type TableConstraints<Table> = Table extends Constrained<infer C> ? C : n
 
 export type SchemaConstraints<Tables> = { [Key in keyof Tables]: TableConstraints<Tables[Key]> }[keyof Tables]
 
-/** The foreign keys of these tables by the table they point at. Built once, so that following them stays cheap. */
 export type ForeignKeysByTarget<Tables> = {
   [Entry in TableForeignKeys<Tables> as Entry["foreignKey"]["references"]]: Entry
 }
@@ -205,10 +199,6 @@ type TableForeignKeys<Tables> = {
     : never
 }[keyof Tables]
 
-/**
- * The foreign keys that stop a row of these tables from being deleted, or its key from being changed. A key that
- * cascades does not stop it, but the tables it cascades into may.
- */
 export type BlockingForeignKeys<
   ForeignKeys,
   Action extends "onDelete" | "onUpdate",

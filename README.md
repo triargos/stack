@@ -10,6 +10,7 @@ The catalog is served from GitHub Pages at `https://triargos.github.io/stack/cat
 pnpm dlx stack-effect@0.30.0 create my-app --yes --package-manager pnpm --typescript 7 \
   --catalog stack=https://triargos.github.io/stack/catalog.json --target web/
 cd my-app && pnpm install && pnpm check
+export APP_ENVIRONMENT=production
 export DATABASE_URL=postgres://user:password@127.0.0.1:5432/my_app   # any Postgres 18
 pnpm db:migrate && pnpm test
 pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/health -> {"status":"ok"}
@@ -19,14 +20,14 @@ pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/he
 
 The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
 
-| Package             | Holds                                                                                                                                                      | Imports              |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing              |
-| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing              |
-| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain               |
-| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db |
-| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | all                  |
-| `apps/web` (block)  | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract             |
+| Package             | Holds                                                                                                                                                      | Imports                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing                   |
+| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing                   |
+| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain                    |
+| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db      |
+| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | domain, contract, modules |
+| `apps/web` (block)  | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract                  |
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 
@@ -60,9 +61,9 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 
 ## Login
 
-Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user, in `apps/server/src/identity.ts`; the `login` block replaces that file.
+Requests act for a `CurrentUser { userId, email, name, loggedInAt }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `login` block replaces that file.
 
-- `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on. In development the emails are printed by `pnpm dev`. In production set `SESSION_SECRET`, `BASE_URL`, `EMAIL_URL` (`smtps://...`) and `EMAIL_FROM`.
+- `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
 - `--target web/:login-page` (brings the `ui` block): the dialog that asks the person to log in when a request needs it, and `/security`.
 
 An endpoint that needs a login within the last ten minutes says so once; the web app does the rest, on every page:
@@ -74,6 +75,27 @@ HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
 
 const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
 ```
+
+## Email
+
+`--target server/:email` (the `login` block brings it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
+
+## Development and production
+
+`APP_ENVIRONMENT` is the one switch, `development` or `production`, and `pnpm dev` sets the first. Where they differ, a layer picks by it, as in `email-service-layer.ts`: `{ development: ConsoleEmailServiceLayer, production: ResendEmailServiceLayer }`. Only the picked layer is built, so development needs none of production's settings. No service asks which environment it runs in.
+
+## Production
+
+`pnpm dev` takes the settings from `apps/server/.env.example` and makes up the secrets, which are empty there. Production has no defaults: the server does not start while one of these is missing.
+
+| Setting                        | Is                                                             |
+| ------------------------------ | -------------------------------------------------------------- |
+| `APP_ENVIRONMENT=production`   | real emails and real users, not the stand-ins of `development` |
+| `DATABASE_URL`, `BASE_URL`     | the database, and the app's `https://` URL                     |
+| `SESSION_SECRET`               | `openssl rand -base64 32`                                      |
+| `RESEND_API_KEY`, `EMAIL_FROM` | how emails go out                                              |
+
+The server's defences are in `apps/server/src/security.ts`. Left to you: an audit log, a list of a person's sessions, a check of dependencies for known vulnerabilities, and a review by someone outside.
 
 ## Checks
 
@@ -96,8 +118,8 @@ pnpm lint && pnpm format:check && pnpm typecheck
 
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
-3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, two-factor authentication guards a login, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
-4. Starts the built app on the same database: its notes page works in Chromium, and an unknown path shows the not-found page.
+3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
+4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
 5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
@@ -111,11 +133,14 @@ catalog/targets/<name>/<name>.ts  a target or layer module definition
 catalog/targets/<name>/templates/ the files it copies into its target
 catalog/blocks/<block>/<block>.ts  a block: modules that add files and structured edits to targets
 catalog/blocks/<block>/<layer>/templates/  the files a block copies into one layer package
+catalog/blocks/<block>/replacements/  the files a block puts in the place of a target's
 catalog/targets/workspace/gitignore  copied as .gitignore; outside templates/ so it does not act on this repo
 catalog/targets/workspace/templates/.agents/skills/effect-ddd/  the vendored skill, byte-for-byte (the formatters ignore it)
 scripts/build.ts                pnpm build
+scripts/catalog-document.ts     builds dist/catalog.json
 scripts/verify.ts               pnpm verify
 scripts/verify/command.ts       a step's line, and running a command as a step
+scripts/verify/catalog-server.ts  serves the catalog to verify
 scripts/verify/browser.ts       what Chromium does with the web app
 ```
 

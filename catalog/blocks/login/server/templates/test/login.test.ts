@@ -18,6 +18,7 @@ import {
 import { EmailAddress } from "@repo/domain/email-address"
 import { LoginCode } from "@repo/domain/login-attempt"
 import { AuthenticatorCode, type TwoFactorCode, TwoFactorSecret } from "@repo/domain/two-factor"
+import { AppEnvironment } from "@repo/modules/app-environment"
 import { AuthenticatorCodes, AuthenticatorCodesLayer } from "@repo/modules/authenticator-codes"
 import {
   Array,
@@ -36,7 +37,7 @@ import { SecureRandom } from "effect/crypto"
 import { type Cookies, FetchHttpClient, HttpClient, HttpEffect, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
 import { TestClock, TestConsole } from "effect/testing"
-import { Identity } from "../src/identity.ts"
+import { IdentityLayer } from "../src/identity.ts"
 import { LoginControllerLayer } from "../src/login/login-controller.ts"
 import { SessionControllerLayer } from "../src/session/session-controller.ts"
 import { TwoFactorControllerLayer } from "../src/two-factor/two-factor-controller.ts"
@@ -46,7 +47,8 @@ const LoginBlockApi = HttpApi.make("api").add(LoginApi, SessionApi, TwoFactorApi
 
 const Routes = HttpApiBuilder.layer(LoginBlockApi).pipe(
   Layer.provide([LoginControllerLayer, SessionControllerLayer, TwoFactorControllerLayer]),
-  Layer.provide(Identity),
+  Layer.provide(IdentityLayer),
+  Layer.provide(Layer.succeed(AppEnvironment, "development")),
 )
 
 const baseUrl = "https://app.test"
@@ -55,8 +57,6 @@ const Settings = ConfigProvider.layerAdd(
   ConfigProvider.fromUnknown({
     BASE_URL: baseUrl,
     SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
-    EMAIL_URL: "console:",
-    EMAIL_FROM: "login@app.test",
   }),
   { asPrimary: true },
 )

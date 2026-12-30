@@ -2,8 +2,6 @@ import { defineRelations, sql } from "drizzle-orm"
 import { integer, serial, text } from "drizzle-orm/pg-core"
 import { check, foreignKey, index, pgTable, unique, uniqueIndex } from "../src/table.ts"
 
-// Tables of the tests only: `test/migrations` makes them, in a transaction that never commits.
-
 export const authorTable = pgTable(
   "author",
   { id: serial("id").primaryKey(), email: text("email").notNull() },

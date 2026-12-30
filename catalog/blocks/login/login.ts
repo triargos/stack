@@ -5,6 +5,7 @@ import { DbPackage } from "../../targets/db/db.ts"
 import { DomainPackage } from "../../targets/domain/domain.ts"
 import { Server } from "../../targets/server/server.ts"
 import { copyTemplates, replaceTemplate } from "../../templates.ts"
+import { Email } from "../email/email.ts"
 
 const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
 
@@ -86,7 +87,7 @@ const LoginDb = Catalog.module("login-db", {
 
 const LoginModules = Catalog.module("login-modules", {
   title: "Login: modules",
-  description: "LoginService, TwoFactorService, Sessions on Better Auth, and EmailSender",
+  description: "LoginService, TwoFactorService, and Sessions on Better Auth",
   visibility: "internal",
   on: [ModulesPackage],
   supportedRuntimes: ["node"],
@@ -97,11 +98,8 @@ const LoginModules = Catalog.module("login-modules", {
     exportFile("./login-service", "./src/login/application/login-service.ts"),
     exportFile("./two-factor-service", "./src/two-factor/application/two-factor-service.ts"),
     exportFile("./authenticator-codes", "./src/two-factor/application/authenticator-codes.ts"),
-    exportFile("./email-sender", "./src/email/application/email-sender.ts"),
     Catalog.packageJson().dependency("better-auth", "1.7.32"),
     Catalog.packageJson().dependency("better-auth-effect", "1.0.3"),
-    Catalog.packageJson().dependency("nodemailer", "11.4.1"),
-    Catalog.packageJson().devDependency("@types/nodemailer", "8.0.2"),
   ],
 })
 
@@ -111,6 +109,7 @@ export const Login = Catalog.module("login", {
   on: [Server],
   supportedRuntimes: ["node"],
   dependencies: [
+    Catalog.requiresModule(Email, { on: Server.named("") }),
     Catalog.requiresModule(LoginDomain, { on: DomainPackage }),
     Catalog.requiresModule(LoginContract, { on: ContractPackage }),
     Catalog.requiresModule(LoginDb, { on: DbPackage }),
@@ -124,18 +123,8 @@ export const Login = Catalog.module("login", {
     controller("./two-factor/two-factor-controller.ts", "TwoFactorControllerLayer"),
     Catalog.envExample("SESSION_SECRET", {
       group: "Login",
-      comment: "Signs the session cookies. In production: openssl rand -base64 32",
-      value: "only-for-development-0123456789abcdef",
-    }),
-    Catalog.envExample("EMAIL_URL", {
-      group: "Login",
-      comment: "The mail server, as smtps://user:password@host. `console:` prints emails to the terminal.",
-      value: "console:",
-    }),
-    Catalog.envExample("EMAIL_FROM", {
-      group: "Login",
-      comment: "The sender of the app's emails.",
-      value: "login@example.com",
+      comment: "Signs the session cookies: openssl rand -base64 32",
+      value: "",
     }),
   ],
 })

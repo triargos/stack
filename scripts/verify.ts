@@ -65,7 +65,11 @@ const verify = Effect.gen(function* () {
 
   const startServer = Effect.fn("startServer")(function* (...command: ReadonlyArray<string>) {
     const port = yield* freePort
-    yield* start("pnpm", command, { cwd, env: { PORT: port }, ready: /(Listening on)/ })
+    yield* start("pnpm", command, {
+      cwd,
+      env: { APP_ENVIRONMENT: "production", PORT: port },
+      ready: /(Listening on)/,
+    })
     return `http://127.0.0.1:${port}`
   })
 
@@ -142,10 +146,10 @@ const verify = Effect.gen(function* () {
   yield* Effect.gen(function* () {
     const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
     yield* inChromium("the notes page of `pnpm dev` creates a note", createNote(devUrl))
-    yield* inChromium("two-factor authentication guards a login", useTwoFactor(devUrl))
     yield* pnpm("dev", "run", "pnpm", "test")
     const builtUrl = yield* startServer("dev", "run", "pnpm", "start")
     yield* inChromium("the notes page of the built app creates a note", createNote(builtUrl))
+    yield* inChromium("two-factor authentication guards a login", useTwoFactor(builtUrl))
     const unknownPage = `${builtUrl}/no/such/page`
     yield* inChromium("an unknown path shows the not-found page", showsHeading(unknownPage, "Page not found"))
 

@@ -36,6 +36,7 @@ export const environment = Effect.gen(function* () {
 
   return {
     ...settings,
+    APP_ENVIRONMENT: "development",
     DATABASE_URL: yield* databaseUrl,
     BASE_URL: yield* baseUrl,
     NODE_EXTRA_CA_CERTS: rootCa,

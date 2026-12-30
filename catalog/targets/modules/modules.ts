@@ -3,6 +3,7 @@ import { ContractLayer, ContractPackage } from "../contract/contract.ts"
 import { DbLayer, DbPackage } from "../db/db.ts"
 import { DomainLayer, DomainPackage } from "../domain/domain.ts"
 import { Package } from "../package/package.ts"
+import { copyTemplates } from "../../templates.ts"
 
 export const ModulesPackage = Package.named("modules")
 
@@ -19,6 +20,8 @@ export const ModulesLayer = Catalog.module("modules-layer", {
     Catalog.requiresModule(DbLayer, { on: DbPackage }),
   ],
   contributions: [
+    copyTemplates("targets/modules"),
+    Catalog.packageJson().export("./app-environment", "./src/app-environment/app-environment.ts"),
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().workspace("@repo/contract"),
     Catalog.packageJson().workspace("@repo/db"),
