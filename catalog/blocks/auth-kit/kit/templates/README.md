@@ -2,23 +2,24 @@
 
 Parts to build this app's login from. It is a starting point: change the code as you like.
 
-|                | What it is                            | Declare (`packages/contract`) | Implement (`packages/modules`) |
-| -------------- | ------------------------------------- | ----------------------------- | ------------------------------ |
-| `AuthMethod`   | one way to prove who you are          | `.make`                       | `.layer`                       |
-| `AuthPolicy`   | one rule about who gets in            | `.make`                       | `.layer`                       |
-| `AuthFlow`     | the app's login: methods and policies | `.Service`                    | `.layer`                       |
-| `AuthSessions` | who is logged in now                  | `.Service`                    | `.layer`                       |
+|              | What it is                            | Declare (`packages/contract`) | Implement (`packages/modules`) |
+| ------------ | ------------------------------------- | ----------------------------- | ------------------------------ |
+| `AuthMethod` | one way to prove who you are          | `.make`, `.secondFactor`      | `.layer`, `.secondFactorLayer` |
+| `AuthPolicy` | one rule about who gets in            | `.make`                       | `.layer`                       |
+| `AuthFlow`   | the app's login: methods and policies | `.Service`                    | `.layer`                       |
 
-`examples/` has each of them, compiled and tested: email code, Linear, authenticator app, text message, policies, sessions, and how they connect (`login-service.ts`). Copy from there.
+`examples/` has each of them, compiled and tested: email code, Linear, authenticator app, policies, sessions, and how they connect (`login-service.ts`). Copy from there.
 
 ```text
 start    -> your start       sends the code, returns the challenge
-         -> AuthKit          saves the challenge encrypted, sets the __Host-login cookie
+         -> AuthKit          creates the LoginProcess, sets the __Host-login cookie
 
-confirm  -> AuthKit          finds the challenge, counts the try
+confirm  -> AuthKit          adds AuthenticationAttempted
          -> your confirm     compares, says who it is
+         -> AuthKit          adds Authenticated
          -> policies         in order; one that refuses ends the request with its error,
                              and the login stays open for another method
+         -> AuthKit          adds SessionCreated
          -> your onSuccess   once: creates the user and the session
 ```
 
@@ -45,7 +46,7 @@ export const LoginServiceLayer = AuthFlow.layer(LoginService, {
 })
 ```
 
-4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, and storage: Effect's `Persistence` for started logins and `RateLimiter` for counted tries, its store in `HashedRateLimiterStoreLayer` because keys hold email addresses, and a `SessionStore`. `UserService` is the app's own. One that is missing is a type error with its name, such as `PolicyLayer<"AllowedDomain">`.
+4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, a `LoginProcessRepository` and Effect's `RateLimiter`. `UserService` and `SessionService` are the app's own. One that is missing is a type error with its name, such as `PolicyLayer<"AllowedDomain">`.
 
 ## A method
 
@@ -56,12 +57,12 @@ export const EmailLogin = AuthMethod.make("Email", {
 })
 ```
 
-- **The challenge** is what the server remembers between the two steps: the right code, or an OAuth `state` and PKCE verifier. The browser only has a cookie that points to it. So `confirm` works only in the browser that called `start`, for a link in an email too.
+- **The challenge** is what the server remembers between the two steps: the right code, or an OAuth `state` and PKCE verifier. It is saved as it is, so it is plain JSON. The browser only has a cookie that points to it. So `confirm` works only in the browser that called `start`, for a link in an email too.
 - `confirm` returns `{ email }`. Return only an address that the method or the provider has verified: whoever has it is that user.
-- What else it found out goes in a `confirmation` schema. A policy reads it with `login.get(EmailLogin)`.
+- What else it found out goes in a `details` schema, and only what that declares is saved. A policy reads it with `findAuthentication(login, LinearLogin)`.
 - **Policies run at `confirm`, not at `start`.** So a stranger can make the app send an email to any address, within the limits. If only some addresses may get one, check that in your `start`.
 - **A method that sends something needs its own limit**, per address, with `RateLimiter.makeWithRateLimiter`. A stranger can use that limit up.
-- **A second factor** has `secondFactor: true`. Its handlers read `CurrentLogin` and return nothing: it never logs anyone in alone. It needs a policy that asks for it (`TwoFactorPolicy`), and the page goes on with it when it gets that policy's error. Its `start` is optional: `sms-login.ts` has one, `authenticator-login.ts` has none.
+- **A second factor** is an `AuthMethod.secondFactor`. It has only a `confirm`, which reads `CurrentLogin` and returns nothing: it never logs anyone in alone. It needs a policy that asks for it, and the page goes on with it when it gets that policy's error.
 - `EmailAddress` trims and lowercases what it decodes, so a policy can compare it.
 - What a layer reads from `Config` it reads in `Layer.unwrap`, so that a missing setting stops the server when it starts.
 
@@ -72,7 +73,9 @@ export const TwoFactorPolicyLayer = AuthPolicy.layer(
   TwoFactorPolicy,
   Effect.fnUntraced(function* (login) {
     const twoFactor = yield* TwoFactorService
-    const isMissing = !login.has(TwoFactorLogin) && (yield* twoFactor.isEnabled(login.email))
+    const isEnabled = yield* twoFactor.isEnabled(login.email)
+
+    const isMissing = isEnabled && !hasAuthenticatedWith(login, TwoFactorLogin)
 
     return yield* isMissing ? TwoFactorRequiredError.make({}) : Effect.void
   }),
@@ -80,6 +83,22 @@ export const TwoFactorPolicyLayer = AuthPolicy.layer(
 ```
 
 It gets the login so far. When it refuses, its error goes to the browser and the login stays open for another method.
+
+## What is saved
+
+A `LoginProcess` is everything that happened in one login. Steps are only added:
+
+```json
+[
+  { "_tag": "AuthenticationAttempted", "method": "Email", "at": "…" },
+  { "_tag": "Authenticated", "method": "Email", "email": "ada@example.com", "details": {}, "at": "…" },
+  { "_tag": "SessionCreated", "at": "…" }
+]
+```
+
+`SessionCreated` is added just before `onSuccess` runs, so that two requests cannot both create a session.
+
+`LoginProcessRepository` is a port with two methods. `test/memory-login-process-repository.ts` keeps them in memory. One for a database encrypts the `challenge`, which holds the login code, and adds a step in one statement.
 
 ## Protect an endpoint
 
@@ -89,20 +108,20 @@ export class AccountApi extends HttpApiGroup.make("account")
     HttpApiEndpoint.get("me", "/me", { success: Me }),
     HttpApiEndpoint.post("deleteAccount", "/me/delete").middleware(RecentLoginPolicy.Require),
   )
-  .middleware(SessionService.RequireLogin) {}
+  .middleware(RequireLogin) {}
 ```
 
-`RequireLogin` gives the handler `CurrentUser`, which is your type, and `CurrentLogin`. `Require` checks any policy against the login of the session.
+`RequireLogin` gives the handler `CurrentUser`, which is your type, and `CurrentLogin`: see `examples/session-service.ts`. `Require` checks any policy against the login of the session.
 
 ## In the browser
 
 The login's endpoints are part of `Api`, so the app's `HttpApiClient` has them, with every error typed: `api["Login.Email"].confirm({ payload: { code } })`. In `effect/ui`: `group: "Login.Email", endpoint: "confirm"`.
 
-| Error               | Status | Show                                   |
-| ------------------- | ------ | -------------------------------------- |
-| `NotLoggedInError`  | 401    | the login, then send the request again |
-| `LoginExpiredError` | 410    | start again                            |
-| `TooManyTriesError` | 429    | `retryAfter`                           |
+| Error                    | Status | Show                                   |
+| ------------------------ | ------ | -------------------------------------- |
+| `NotLoggedInError`       | 401    | the login, then send the request again |
+| `LoginExpiredError`      | 410    | start again                            |
+| `RateLimitExceededError` | 429    | `retryAfter`                           |
 
 Every error has a `message` that a page can show.
 
@@ -110,7 +129,12 @@ A 401 always means "log in, then ask again". So no error within a login may be o
 
 ## Limits
 
-They are in `src/limits.ts`, always on: 30 starts per network and 5 confirms per started login in 15 minutes, and 20 second factors per person a day. Right codes count too, because a try is counted before the code is looked at.
+Always on:
+
+- Five attempts and 15 minutes for the first factor, and again for the second. Then the login is over, and the person starts again.
+- 30 starts per network in 15 minutes, and 20 second factors per person a day (`src/login-rate-limits.ts`).
+
+Right codes count too, because an attempt is counted before the code is looked at.
 
 ## Test it
 

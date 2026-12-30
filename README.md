@@ -77,7 +77,7 @@ HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
 const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
 ```
 
-`--target server/:auth-kit` is for a login of your own: `packages/auth-kit` has `AuthMethod`, `AuthPolicy`, `AuthFlow` and `AuthSessions` to build it from, with examples and instructions in its README.
+`--target server/:auth-kit` is for a login of your own: `packages/auth-kit` has `AuthMethod`, `AuthPolicy` and `AuthFlow` to build it from, with examples and instructions in its README.
 
 ## Email
 

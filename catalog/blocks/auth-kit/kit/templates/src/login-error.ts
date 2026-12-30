@@ -9,12 +9,12 @@ export class LoginExpiredError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("LoginExpiredError", { message: message("This login is over. Start again.") }, { httpApiStatus: 410 }) {}
 
-export class TooManyTriesError extends Schema.TaggedError<
-  TooManyTriesError,
+export class RateLimitExceededError extends Schema.TaggedError<
+  RateLimitExceededError,
   { readonly brand: unique symbol }
 >()(
-  "TooManyTriesError",
-  { message: message("Too many tries. Try again later."), retryAfter: Schema.Duration },
+  "RateLimitExceededError",
+  { message: message("Too many requests. Try again later."), retryAfter: Schema.Duration },
   { httpApiStatus: 429 },
 ) {}
 

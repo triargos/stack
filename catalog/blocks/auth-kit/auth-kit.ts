@@ -9,7 +9,7 @@ const exportFile = (subpath: string, file: string) => Catalog.packageJson().expo
 
 const AuthKitCore = Catalog.module("auth-kit-core", {
   title: "AuthKit: core",
-  description: "AuthMethod, AuthPolicy, AuthFlow and AuthSessions, with examples of each",
+  description: "AuthMethod, AuthPolicy and AuthFlow, with examples of each",
   visibility: "internal",
   on: [AuthKitPackage],
   supportedRuntimes: ["node"],
@@ -18,10 +18,9 @@ const AuthKitCore = Catalog.module("auth-kit-core", {
     exportFile("./auth-flow", "./src/auth-flow.ts"),
     exportFile("./auth-method", "./src/auth-method.ts"),
     exportFile("./auth-policy", "./src/auth-policy.ts"),
-    exportFile("./auth-sessions", "./src/auth-sessions.ts"),
-    exportFile("./hashed-rate-limiter-store", "./src/hashed-rate-limiter-store.ts"),
     exportFile("./login", "./src/login.ts"),
     exportFile("./login-error", "./src/login-error.ts"),
+    exportFile("./login-process", "./src/login-process.ts"),
     Catalog.packageJson().dependency("effect", "4.2.2"),
     Catalog.packageJson().devDependency("@effect/platform-node", "4.2.2"),
   ],
@@ -29,7 +28,7 @@ const AuthKitCore = Catalog.module("auth-kit-core", {
 
 export const AuthKit = Catalog.module("auth-kit", {
   title: "AuthKit",
-  description: "The parts to build a login from: methods, policies, a flow and sessions",
+  description: "The parts to build a login from: methods, policies and a flow",
   on: [Server],
   supportedRuntimes: ["node"],
   dependencies: [Catalog.requiresModule(AuthKitCore, { on: AuthKitPackage })],

@@ -1,258 +1,200 @@
-import { type Cause, Context, Effect, Layer, Schema } from "effect"
+import { type Cause, Context, Effect, Layer, Option, Record, Schema, Struct } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApiSchema } from "effect/http-api"
-import { type Persistence, RateLimiter } from "effect/persistence"
-import { capture } from "./capture.ts"
-import { LOGIN_CONFIRMS, SECOND_FACTOR_CONFIRMS } from "./limits.ts"
-import { CurrentLogin, type Login, LoginIdentity } from "./login.ts"
-import { decodeSaved, PendingLogins, PendingLoginsLayer, tooManyTries } from "./pending-logins.ts"
+import type { RateLimiter } from "effect/persistence"
+import { getLayerServices } from "./layer-services.ts"
+import type { CurrentLogin, EmailAddress } from "./login.ts"
+import { LoginExpiredError } from "./login-error.ts"
+
+type Request = HttpServerRequest.HttpServerRequest
 
 export type AnySchema = Schema.Codec<unknown, unknown>
 
+export type AnyObject = Schema.Codec<object, unknown>
+
+/** Is saved as it is. */
+export type JsonObject = { readonly [key: string]: Schema.Json }
+
+export type AnyDetails = Schema.Codec<JsonObject, Schema.Json> & { readonly fields: Schema.Struct.Fields }
+
+export type AnyPayload = AnyObject["Type"]
+
 export type AnyError = Schema.Codec<Cause.YieldableError, unknown>
-
-type AnyStruct = Schema.Codec<object, unknown> & { readonly fields: Schema.Struct.Fields }
-
-export type Start<
-  P extends AnyStruct = AnyStruct,
-  S extends AnySchema = AnySchema,
-  E extends AnyError = AnyError,
-> = {
-  readonly payload: P
-  readonly success: S
-  readonly error: ReadonlyArray<E>
-}
-
-export type Confirm<
-  P extends AnyStruct = AnyStruct,
-  C extends AnyStruct = AnyStruct,
-  E extends AnyError = AnyError,
-> = {
-  readonly payload: P
-  readonly confirmation: C
-  readonly error: ReadonlyArray<E>
-}
-
-export type AnyPayload = AnyStruct["Type"]
 
 /** Comes from the layer of the method called `Name`. */
 export interface MethodLayer<Name extends string> {
   readonly method: Name
 }
 
-type Request = HttpServerRequest.HttpServerRequest
-
-// oxlint-disable-next-line enfect/prefer-option-over-null -- an author leaves `start` out; the types read it, which they cannot in an Option.
-type OrNone<S> = S | undefined
-
-type MethodHandlers = {
-  start(payload: AnyPayload): Effect.Effect<unknown, AnyError["Type"], Request>
-  confirm(payload: AnyPayload): Effect.Effect<Login, AnyError["Type"], Request>
-}
-
-type Handlers<Name extends string> = Context.Key<MethodLayer<Name>, MethodHandlers>
-
-/** Finds out who logs in. A second factor does not: it adds to what an earlier method has found out. */
-export interface AuthMethod<
-  Name extends string,
-  SecondFactor extends boolean,
-  S extends OrNone<Start>,
-  C extends Confirm,
+export interface Start<
+  Payload extends AnyObject = AnyObject,
+  Success extends AnySchema = AnySchema,
+  E extends AnyError = AnyError,
 > {
-  readonly name: Name
-  readonly secondFactor: SecondFactor
-  readonly start: S
-  readonly confirm: C
-  readonly handlers: Handlers<Name>
+  readonly payload: Payload
+  readonly success: Success
+  readonly error: ReadonlyArray<E>
 }
 
-export type AnyMethod = AuthMethod<string, boolean, OrNone<Start>, Confirm>
+export interface Confirm<
+  Payload extends AnyObject = AnyObject,
+  Details extends AnyDetails = AnyDetails,
+  E extends AnyError = AnyError,
+> {
+  readonly payload: Payload
+  /** What `confirm` finds out besides the email address. */
+  readonly details: Details
+  readonly error: ReadonlyArray<E>
+}
 
 type HandlerError<S extends Start | Confirm> = S["error"][number]["Type"] | RateLimiter.RateLimiterError
 
-type StartResult<Challenge, Success> = undefined extends Success
-  ? { readonly challenge: Challenge; readonly success?: Success }
-  : { readonly challenge: Challenge; readonly success: Success }
+type AnyHandlerError = HandlerError<Start>
 
-type SecondFactorResult<Confirmation> = {} extends Confirmation ? Confirmation | void : Confirmation
+type FirstFactorHandlers = {
+  start(
+    payload: AnyPayload,
+  ): Effect.Effect<{ readonly challenge: Schema.Json; readonly success?: unknown }, AnyHandlerError, Request>
+  confirm(
+    payload: AnyPayload,
+    challenge: Schema.Json,
+  ): Effect.Effect<{ readonly email: EmailAddress; readonly details: Schema.Json }, AnyHandlerError, Request>
+}
 
-type StorageServices = Persistence.Persistence | RateLimiter.RateLimiter
+type SecondFactorHandlers = {
+  confirm(payload: AnyPayload): Effect.Effect<void, AnyHandlerError, Request | CurrentLogin>
+}
 
 /** @effect-expect-leaking HttpServerRequest */
-const handlersKey = <Name extends string>(name: Name) =>
-  Context.Service<MethodLayer<Name>, MethodHandlers>(`@repo/auth-kit/method/${name}`)
+const handlersKey = <Name extends string, Handlers>(name: Name) =>
+  Context.Service<MethodLayer<Name>, Handlers>(`@repo/auth-kit/method/${name}`)
 
-/** The schema's own error would show the value, and so the code. */
-const encodeOrDie = (schema: AnySchema, value: AnySchema["Type"]) =>
-  Schema.encodeUnknownEffect(Schema.toCodecJson(schema))(value).pipe(
-    Effect.catch(() => Effect.die(new Error("A login handler returned a value that its schema refuses"))),
-  )
+/** Finds out who logs in: `start` keeps a challenge, and `confirm` compares it with what the person sends. */
+export interface AuthMethod<Name extends string, S extends Start, C extends Confirm> {
+  readonly name: Name
+  readonly factor: "first"
+  readonly start: S
+  readonly confirm: C
+  readonly handlers: Context.Key<MethodLayer<Name>, FirstFactorHandlers>
+}
+
+/** Confirms once more the person that a first factor has found out. */
+export interface SecondFactor<Name extends string, C extends Confirm> {
+  readonly name: Name
+  readonly factor: "second"
+  readonly confirm: C
+  readonly handlers: Context.Key<MethodLayer<Name>, SecondFactorHandlers>
+}
+
+export type AnyFirstFactor = AuthMethod<string, Start, Confirm>
+
+export type AnySecondFactor = SecondFactor<string, Confirm>
+
+export type AnyMethod = AnyFirstFactor | AnySecondFactor
 
 type NoFields = Schema.Struct<{}>
 
-type StartOptions = {
-  readonly payload?: AnyStruct
-  readonly success?: AnySchema
-  readonly error?: ReadonlyArray<AnyError>
-}
-
-type StartOf<O> = O extends StartOptions
-  ? Start<
-      O extends { readonly payload: infer P extends AnyStruct } ? P : NoFields,
-      O extends { readonly success: infer S extends AnySchema } ? S : HttpApiSchema.NoContent,
-      O extends { readonly error: ReadonlyArray<infer E extends AnyError> } ? E : never
-    >
-  : undefined
-
-type RequiresFirstStart<SecondFactor> = SecondFactor extends true ? {} : { readonly start: StartOptions }
+type ConfirmOptions<C extends Confirm> = Partial<C> & Pick<C, "payload">
 
 export function make<
   const Name extends string,
-  P extends AnyStruct,
-  C extends AnyStruct = NoFields,
-  E extends AnyError = never,
-  O extends OrNone<StartOptions> = undefined,
-  const SecondFactor extends boolean = false,
+  CP extends AnyObject,
+  SP extends AnyObject = NoFields,
+  SS extends AnySchema = HttpApiSchema.NoContent,
+  SE extends AnyError = never,
+  CC extends AnyDetails = NoFields,
+  CE extends AnyError = never,
 >(
   name: Name,
-  options: RequiresFirstStart<SecondFactor> & {
-    readonly secondFactor?: SecondFactor
-    readonly start?: O & { readonly [K in Exclude<keyof O, keyof StartOptions>]: never }
-    readonly confirm: {
-      readonly payload: P
-      readonly confirmation?: C
-      readonly error?: ReadonlyArray<E>
-    }
+  options: {
+    readonly start: Partial<Start<SP, SS, SE>>
+    readonly confirm: ConfirmOptions<Confirm<CP, CC, CE>>
   },
-): AuthMethod<Name, SecondFactor, StartOf<O>, Confirm<P, C, E>>
+): AuthMethod<Name, Start<SP, SS, SE>, Confirm<CP, CC, CE>>
 export function make(
   name: string,
-  {
-    secondFactor = false,
-    start,
-    confirm,
-  }: {
-    readonly secondFactor?: boolean
-    readonly start?: StartOptions
-    readonly confirm: Partial<Confirm> & Pick<Confirm, "payload">
-  },
-): AnyMethod {
+  { start, confirm }: { readonly start: Partial<Start>; readonly confirm: ConfirmOptions<Confirm> },
+): AnyFirstFactor {
   return {
     name,
-    secondFactor,
-    start: start && { payload: Schema.Struct({}), success: HttpApiSchema.NoContent, error: [], ...start },
-    confirm: { confirmation: Schema.Struct({}), error: [], ...confirm },
+    factor: "first",
+    start: { payload: Schema.Struct({}), success: HttpApiSchema.NoContent, error: [], ...start },
+    confirm: { details: Schema.Struct({}), error: [], ...confirm },
     handlers: handlersKey(name),
   }
 }
 
-type StartInput<S> = S extends Start ? [payload: S["payload"]["Type"]] : never
+export const secondFactor = <const Name extends string, P extends AnyObject, E extends AnyError = never>(
+  name: Name,
+  { confirm }: { readonly confirm: { readonly payload: P; readonly error?: ReadonlyArray<E> } },
+): SecondFactor<Name, Confirm<P, NoFields, E>> => ({
+  name,
+  factor: "second",
+  confirm: { details: Schema.Struct({}), error: [], ...confirm },
+  handlers: handlersKey(name),
+})
 
-type StartOutput<S, Challenge> = S extends Start ? StartResult<Challenge, S["success"]["Type"]> : never
+type Started<Challenge, Success> = undefined extends Success
+  ? { readonly challenge: Challenge; readonly success?: Success }
+  : { readonly challenge: Challenge; readonly success: Success }
 
-type StartError<S> = S extends Start ? HandlerError<S> : never
-
-// Only says what is required: TypeScript does not type a handler's payload through a condition.
-type RequiresStart<S> = S extends Start
-  ? { readonly challenge: unknown; readonly start: unknown }
-  : { readonly challenge?: never; readonly start?: never }
-
-type ConfirmInput<S, C extends Confirm, Challenge> = S extends Start
-  ? [payload: C["payload"]["Type"], challenge: Challenge]
-  : [payload: C["payload"]["Type"]]
-
-type ConfirmResult<SecondFactor, C extends Confirm> = SecondFactor extends true
-  ? SecondFactorResult<C["confirmation"]["Type"]>
-  : LoginIdentity & C["confirmation"]["Type"]
-
-type Provided<SecondFactor> = SecondFactor extends true ? Request | CurrentLogin : Request
-
-type LooseHandlers = {
-  readonly challenge: AnySchema
-  start(payload: AnyPayload): Effect.Effect<StartResult<unknown, unknown>, AnyError["Type"], Request>
-  confirm(
-    payload: AnyPayload,
-    challenge?: AnySchema["Type"],
-  ): Effect.Effect<LoginIdentity & object, AnyError["Type"], Request>
-}
-
-/** The signature of `layer` requires these. An absent `start` is never called. */
-function looseHandlers(handlersOfApp: Pick<LooseHandlers, "confirm">): LooseHandlers
-function looseHandlers(handlersOfApp: Pick<LooseHandlers, "confirm">) {
-  return handlersOfApp
-}
-
-export function layer<
+export const layer = <
   Name extends string,
-  SecondFactor extends boolean,
-  S extends OrNone<Start>,
+  S extends Start,
   C extends Confirm,
-  Challenge = never,
+  Challenge extends Schema.Json,
   R1 = never,
   R2 = never,
 >(
-  method: AuthMethod<Name, SecondFactor, S, C>,
-  handlers: RequiresStart<S> & {
-    readonly challenge?: Schema.Codec<Challenge, unknown>
-    readonly start?: (...input: StartInput<S>) => Effect.Effect<StartOutput<S, Challenge>, StartError<S>, R1>
+  method: AuthMethod<Name, S, C>,
+  handlers: {
+    /** What the server remembers until `confirm`. */
+    readonly challenge: Schema.Codec<Challenge, unknown>
+    readonly start: (
+      payload: S["payload"]["Type"],
+    ) => Effect.Effect<Started<NoInfer<Challenge>, S["success"]["Type"]>, HandlerError<S>, R1>
     readonly confirm: (
-      ...input: ConfirmInput<S, C, Challenge>
-    ) => Effect.Effect<ConfirmResult<SecondFactor, C>, HandlerError<C>, R2>
+      payload: C["payload"]["Type"],
+      challenge: Challenge,
+    ) => Effect.Effect<{ readonly email: EmailAddress } & C["details"]["Type"], HandlerError<C>, R2>
   },
-): Layer.Layer<MethodLayer<Name>, never, Exclude<R1 | R2, Provided<SecondFactor>> | StorageServices>
-export function layer(
-  { name, secondFactor, start, confirm, handlers }: AnyMethod,
-  handlersOfApp: Pick<LooseHandlers, "confirm">,
-): object {
-  const app = looseHandlers(handlersOfApp)
-
-  return Layer.effect(
-    handlers,
+): Layer.Layer<MethodLayer<Name>, never, Exclude<R1 | R2, Request>> =>
+  Layer.effect(
+    method.handlers,
     Effect.gen(function* () {
-      const pendingLogins = yield* PendingLogins
-      const run = yield* capture<Request, Request>()
-
-      const provideLogin = <A, E>(handler: Effect.Effect<A, E, Request>) =>
-        secondFactor ? Effect.provideServiceEffect(handler, CurrentLogin, pendingLogins.current) : handler
-
-      const findChallenge = Effect.gen(function* () {
-        const saved = yield* pendingLogins.findChallenge(name)
-        const challenge = yield* decodeSaved(Schema.toCodecJson(app.challenge), saved)
-        yield* pendingLogins.takeTryOfLogin(name, LOGIN_CONFIRMS)
-
-        return challenge
-      })
-
-      const takeSecondFactorTry = Effect.gen(function* () {
-        const login = yield* pendingLogins.current
-        yield* pendingLogins.takeTryOfIdentity(name, login, SECOND_FACTOR_CONFIRMS)
-
-        return login
-      })
+      const provideServices = yield* getLayerServices<Request, R1 | R2>()
 
       return {
-        start: Effect.fn(`${name}.start`)(function* (payload: AnyPayload) {
-          yield* pendingLogins.takeStart
-          const result = yield* app.start(payload).pipe(run, tooManyTries, provideLogin)
-          const challenge = yield* encodeOrDie(app.challenge, result.challenge)
-          yield* pendingLogins.saveChallenge(name, challenge)
+        start: (payload) => provideServices(handlers.start(payload)),
+        confirm: Effect.fnUntraced(function* (payload, json) {
+          // A deploy may have changed the schema since the start.
+          const challenge = yield* Effect.fromOption(
+            Option.liftPredicate(json, Schema.is(handlers.challenge)),
+            () => LoginExpiredError.make({}),
+          )
 
-          return result.success
-        }),
-        confirm: Effect.fn(`${name}.confirm`)(function* (payload: AnyPayload) {
-          const earlier = secondFactor ? yield* takeSecondFactorTry : undefined
-          const challenge = start === undefined ? undefined : yield* findChallenge
-          const found = yield* app.confirm(payload, challenge).pipe(run, tooManyTries, provideLogin)
+          const found = yield* provideServices(handlers.confirm(payload, challenge))
 
-          if (start !== undefined) {
-            yield* pendingLogins.claim(name)
-          }
+          // Saves only what the method declares: a provider may answer with more, such as an access token.
+          const details = Struct.pick(found, Record.keys(method.confirm.details.fields))
 
-          const details = yield* encodeOrDie(confirm.confirmation, found ?? {})
-
-          return yield* pendingLogins.addConfirmation(earlier ?? found, { method: name, details })
+          return { email: found.email, details }
         }),
       }
     }),
-  ).pipe(Layer.provide(PendingLoginsLayer))
-}
+  )
+
+export const secondFactorLayer = <Name extends string, C extends Confirm, R = never>(
+  method: SecondFactor<Name, C>,
+  {
+    confirm,
+  }: { readonly confirm: (payload: C["payload"]["Type"]) => Effect.Effect<void, HandlerError<C>, R> },
+): Layer.Layer<MethodLayer<Name>, never, Exclude<R, Request | CurrentLogin>> =>
+  Layer.effect(
+    method.handlers,
+    getLayerServices<Request | CurrentLogin, R>().pipe(
+      Effect.map((provideServices) => ({
+        confirm: (payload: C["payload"]["Type"]) => provideServices(confirm(payload)),
+      })),
+    ),
+  )

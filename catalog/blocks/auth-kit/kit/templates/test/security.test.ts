@@ -1,13 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Context, DateTime, Effect, Exit, Layer, Ref, Schema, String } from "effect"
+import { HttpClientRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { TwoFactorRequiredError } from "../examples/policies.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
 import * as AuthPolicy from "../src/auth-policy.ts"
-import { SmsRequiredError } from "../examples/sms-login.ts"
-import { LoginExpiredError, NotLoggedInError, TooManyTriesError } from "../src/login-error.ts"
+import { LoginExpiredError, NotLoggedInError, RateLimitExceededError } from "../src/login-error.ts"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import { CurrentLogin, EmailAddress, Login } from "../src/login.ts"
+import { Authenticated, CurrentLogin, EmailAddress, findAuthentication, Login } from "../src/login.ts"
 import {
   anna,
   appTest,
@@ -18,10 +18,10 @@ import {
   lastCode,
   linearState,
   openBrowser,
-  wrongCode,
+  wrongAuthenticatorCode,
 } from "./app.ts"
 
-const isTooManyTries = Schema.is(TooManyTriesError)
+const isRateLimitExceeded = Schema.is(RateLimitExceededError)
 
 class Domains extends Context.Service<Domains, string>()("@repo/auth-kit/test/security.test/Domains") {}
 
@@ -32,6 +32,13 @@ const DomainsPolicyLayer = AuthPolicy.layer(DomainsPolicy, () =>
     assert.strictEqual(domains, "given to the layer")
   }),
 ).pipe(Layer.provide(Layer.succeed(Domains, "given to the layer")))
+
+const annasLogin = Login.make({
+  email: anna,
+  authentications: [
+    Authenticated.make({ method: "Email", email: anna, details: {}, at: DateTime.makeUnsafe(0) }),
+  ],
+})
 
 const isRefused = (text: string) => Exit.isFailure(Schema.decodeExit(EmailAddress)(text))
 
@@ -62,19 +69,14 @@ describe("a login is safe:", () => {
   )
 
   appTest(
-    "a login ends 15 minutes after its first confirm",
+    "a login ends 15 minutes after its first confirm, whatever starts after it",
     Effect.gen(function* () {
-      const { login } = yield* openBrowser()
-      yield* login.Email.start({ payload: { email: anna } })
-      const code = yield* lastCode
-      yield* failsWith(login.Email.confirm({ payload: { code } }), TwoFactorRequiredError.make({}))
+      const { login, cookies } = yield* openBrowser()
+      yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
+      const kept = yield* Ref.get(cookies)
       yield* TestClock.adjust("14 minutes")
-      const { url } = yield* login.Linear.start({ payload: {} })
-      yield* failsWith(
-        login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
-        TwoFactorRequiredError.make({}),
-      )
-
+      yield* login.Linear.start({ payload: {} })
+      yield* Ref.set(cookies, kept)
       yield* TestClock.adjust("2 minutes")
       yield* failsWith(
         login.Authenticator.confirm({ payload: { code: authenticatorCode } }),
@@ -84,27 +86,25 @@ describe("a login is safe:", () => {
   )
 
   appTest(
-    "a second factor that sends a code never logs in alone",
+    "a refused second factor does not give more time",
     Effect.gen(function* () {
-      const { admin, account } = yield* openBrowser()
-      yield* failsWith(admin.Sms.start({ payload: {} }), LoginExpiredError.make({}))
-
-      yield* admin.Email.start({ payload: { email: bob } })
-      const code = yield* lastCode
-      yield* failsWith(admin.Email.confirm({ payload: { code } }), SmsRequiredError.make({}))
-      yield* admin.Sms.start({ payload: {} })
-      const textedCode = yield* lastCode
-      yield* failsWith(admin.Sms.confirm({ payload: { code: wrongCode } }), CodeInvalidError.make({}))
-      yield* failsWith(account.me(), NotLoggedInError.make({}))
-
-      yield* admin.Sms.confirm({ payload: { code: textedCode } })
-      const { confirmedBy } = yield* account.me()
-      assert.deepStrictEqual(confirmedBy, ["Email", "Sms"])
+      const { login } = yield* openBrowser()
+      yield* failsWith(confirmEmail(login, anna), TwoFactorRequiredError.make({}))
+      yield* TestClock.adjust("14 minutes")
+      yield* failsWith(
+        login.Authenticator.confirm({ payload: { code: wrongAuthenticatorCode } }),
+        CodeInvalidError.make({}),
+      )
+      yield* TestClock.adjust("2 minutes")
+      yield* failsWith(
+        login.Authenticator.confirm({ payload: { code: authenticatorCode } }),
+        LoginExpiredError.make({}),
+      )
     }),
   )
 
   appTest(
-    "a flow does not count a method it does not list",
+    "a login of one flow is unknown to another",
     Effect.gen(function* () {
       const { login, admin, account } = yield* openBrowser()
       const { url } = yield* login.Linear.start({ payload: {} })
@@ -113,10 +113,45 @@ describe("a login is safe:", () => {
         TwoFactorRequiredError.make({}),
       )
 
-      yield* admin.Sms.start({ payload: {} })
-      const code = yield* lastCode
-      yield* failsWith(admin.Sms.confirm({ payload: { code } }), LoginExpiredError.make({}))
+      yield* failsWith(
+        admin.Authenticator.confirm({ payload: { code: authenticatorCode } }),
+        LoginExpiredError.make({}),
+      )
       yield* failsWith(account.me(), NotLoggedInError.make({}))
+    }),
+  )
+
+  appTest(
+    "a challenge is answered only through the method that started it, and only once",
+    Effect.gen(function* () {
+      const { admin, login } = yield* openBrowser()
+      yield* admin.Email.start({ payload: { email: anna } })
+      yield* failsWith(admin.Careless.confirm({ payload: {} }), LoginExpiredError.make({}))
+
+      yield* login.Email.start({ payload: { email: anna } })
+      const code = yield* lastCode
+      yield* failsWith(login.Email.confirm({ payload: { code } }), TwoFactorRequiredError.make({}))
+      yield* failsWith(login.Email.confirm({ payload: { code } }), LoginExpiredError.make({}))
+    }),
+  )
+
+  appTest(
+    "an IPv6 network is one network, whichever of its addresses is used",
+    Effect.gen(function* () {
+      const { client } = yield* openBrowser()
+
+      const startFrom = (address: string) =>
+        HttpClientRequest.post("https://app.test/login/linear").pipe(
+          HttpClientRequest.setHeader("x-test-address", address),
+          HttpClientRequest.bodyJsonUnsafe({}),
+          client.execute,
+          Effect.map(({ status }) => status),
+        )
+
+      yield* Effect.forEach(Array.range(1, 30), (i) => startFrom(`2001:db8:1:1::${i}`), { concurrency: 1 })
+      const same = yield* startFrom("2001:db8:1:1::ffff")
+      const other = yield* startFrom("2001:db8:1:2::1")
+      assert.deepStrictEqual([same, other], [429, 200])
     }),
   )
 
@@ -131,7 +166,7 @@ describe("a login is safe:", () => {
       )
 
       const refused = yield* Effect.flip(login.Email.start({ payload: { email: bob } }))
-      assert(isTooManyTries(refused))
+      assert(isRateLimitExceeded(refused))
       yield* TestClock.adjust("15 minutes")
       yield* login.Email.start({ payload: { email: bob } })
     }),
@@ -156,7 +191,7 @@ describe("a login is safe:", () => {
 
       yield* DomainsPolicy.use(({ check }) => check).pipe(
         Effect.provide(policy),
-        Effect.provideService(CurrentLogin, Login.make({ email: anna, confirmations: [] })),
+        Effect.provideService(CurrentLogin, annasLogin),
         Effect.provideService(Domains, "around the request"),
       )
     }),
@@ -166,8 +201,13 @@ describe("a login is safe:", () => {
     Effect.gen(function* () {
       const at = yield* DateTime.now
       const details = { workspaceId: "our-workspace" }
-      const login = Login.make({ email: anna, confirmations: [{ method: "Linear", at, details }] })
-      const linear = yield* Effect.fromOption(login.get(LinearLogin))
+
+      const login = Login.make({
+        email: anna,
+        authentications: [Authenticated.make({ method: "Linear", email: anna, details, at })],
+      })
+
+      const linear = yield* Effect.fromOption(findAuthentication(login, LinearLogin))
       assert.deepStrictEqual(linear, { ...details, at })
     }),
   )

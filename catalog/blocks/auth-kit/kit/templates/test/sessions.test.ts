@@ -20,7 +20,7 @@ describe("a session", () => {
       const me = yield* account.me()
       assert.deepStrictEqual(me, {
         user: { id: `user of ${anna}`, email: anna, role: "admin", tenant: "acme" },
-        confirmedBy: ["Email", "Authenticator"],
+        authenticatedWith: ["Email", "Authenticator"],
       })
     }),
   )
