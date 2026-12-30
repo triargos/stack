@@ -61,7 +61,7 @@ export const EmailLogin = AuthMethod.make("Email", {
 - `confirm` returns `{ email }`. Return only an address that the method or the provider has verified: whoever has it is that user.
 - What else it found out goes in a `details` schema, and only what that declares is saved. A policy reads it with `findAuthentication(login, LinearLogin)`.
 - **Policies run at `confirm`, not at `start`.** So a stranger can make the app send an email to any address, within the limits. If only some addresses may get one, check that in your `start`.
-- **A method that sends something needs its own limit**, per address, with `RateLimiter.makeWithRateLimiter`. A stranger can use that limit up.
+- **A method that sends something needs its own two limits**, with `RateLimiter.makeWithRateLimiter`: a low one per address and network (`getClientNetwork`), and a higher one per address. With only the second, one stranger could use it up, and lock the person out.
 - **A second factor** is an `AuthMethod.secondFactor`. It has only a `confirm`, which reads `CurrentLogin` and returns nothing: it never logs anyone in alone. It needs a policy that asks for it, and the page goes on with it when it gets that policy's error.
 - `EmailAddress` trims and lowercases what it decodes, so a policy can compare it.
 - What a layer reads from `Config` it reads in `Layer.unwrap`, so that a missing setting stops the server when it starts.
@@ -132,7 +132,7 @@ A 401 always means "log in, then ask again". So no error within a login may be o
 Always on:
 
 - Five attempts and 15 minutes for the first factor, and again for the second. Then the login is over, and the person starts again.
-- 30 starts per network in 15 minutes, and 20 second factors per person a day (`src/login-rate-limits.ts`).
+- 300 starts per network in 15 minutes, as an office can be one network, and 20 second factors per person a day (`src/login-rate-limits.ts`).
 
 Right codes count too, because an attempt is counted before the code is looked at.
 
