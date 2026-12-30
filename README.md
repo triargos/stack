@@ -115,7 +115,7 @@ The server's defences are in `apps/server/src/security.ts`. Left to you: an audi
 
 ## Checks
 
-The app lints and formats through Vite+, configured in one root `vite.config.ts`. Its `pnpm check` runs `effect-tsgo vp check` (the format check, then lint: the vendored anti-slop rules, `tools/oxlint/boundaries`, `tools/oxlint/triargos` (rules from elternportal), the import restrictions and every Effect language-service rule, all errors) and then `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm lint`, `pnpm format` and `pnpm format:check` run one part. `pnpm test` runs vitest in every package. `pnpm integrity` fails a branch that weakens its own checks against `main`.
+The app lints and formats through Vite+, configured in one root `vite.config.ts`. Its `pnpm check` runs `effect-tsgo vp check` (the format check, then lint: the vendored anti-slop rules, `tools/oxlint/boundaries`, `tools/oxlint/triargos` (our own rules), the import restrictions and every Effect language-service rule, all errors) and then `typecheck` (`effect-tsgo tsrs -b` in every package): the fast checks, with no tests. `pnpm lint`, `pnpm format` and `pnpm format:check` run one part. `pnpm test` runs vitest in every package. `pnpm integrity` fails a branch that weakens its own checks against `main`.
 
 The app's Claude Code hooks (`.claude/settings.json`) and Pi extension (`.pi/extensions/lint.ts`, in a trusted project) run the package scripts: `pnpm format` after every edit, and `pnpm check` before the agent stops, handing back what fails.
 
