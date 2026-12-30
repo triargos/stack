@@ -19,6 +19,7 @@ const AuthKitCore = Catalog.module("auth-kit-core", {
     exportFile("./auth-flow", "./src/auth-flow.ts"),
     exportFile("./auth-method", "./src/auth-method.ts"),
     exportFile("./auth-policy", "./src/auth-policy.ts"),
+    exportFile("./client-network", "./src/client-network.ts"),
     exportFile("./login", "./src/login.ts"),
     exportFile("./login-error", "./src/login-error.ts"),
     exportFile("./login-process", "./src/login-process.ts"),

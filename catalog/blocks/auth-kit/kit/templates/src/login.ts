@@ -3,7 +3,8 @@ import { Array, Context, type DateTime, Option, Schema, SchemaTransformation } f
 export const EmailAddress = Schema.Trim.pipe(
   Schema.decodeTo(
     Schema.String.check(
-      Schema.isPattern(/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/),
+      // No dot in a part of the domain: with one, a long wrong address would take minutes to refuse.
+      Schema.isPattern(/^[^\s@,;<>"]+@[^\s@,;<>".]+(\.[^\s@,;<>".]+)+$/),
       Schema.isLowercased(),
       Schema.isMaxLength(254),
     ).pipe(Schema.brand("EmailAddress")),

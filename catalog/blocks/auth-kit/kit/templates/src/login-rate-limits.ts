@@ -1,22 +1,13 @@
-import { Effect, Result } from "effect"
-import { HttpServerRequest } from "effect/http"
-import { IpNetwork, NetAddress } from "effect/net"
+import { Effect } from "effect"
 import { RateLimiter } from "effect/persistence"
+import { getClientNetwork } from "./client-network.ts"
 import type { EmailAddress } from "./login.ts"
 import { RateLimitExceededError } from "./login-error.ts"
 
-/** One person has a whole /64 of IPv6 addresses, so those share a limit. */
-const getClientNetwork = Effect.map(HttpServerRequest.HttpServerRequest, ({ remoteAddress }) =>
-  Result.fromOption(remoteAddress, () => "unknown").pipe(
-    Result.flatMap(NetAddress.ipFromString),
-    Result.flatMap((ip) => IpNetwork.fromAddress(ip, NetAddress.isIpv4Address(ip) ? 32 : 64)),
-    Result.match({ onSuccess: IpNetwork.format, onFailure: () => "unknown" }),
-  ),
-)
-
 export const loginRateLimits = Effect.map(RateLimiter.RateLimiter, (rateLimiter) => ({
+  /** An office can be one network. */
   limitStarts: Effect.flatMap(getClientNetwork, (network) =>
-    rateLimiter.consume({ key: `login/start/${network}`, limit: 30, window: "15 minutes" }),
+    rateLimiter.consume({ key: `login/start/${network}`, limit: 300, window: "15 minutes" }),
   ),
 
   /** Right codes count too. */

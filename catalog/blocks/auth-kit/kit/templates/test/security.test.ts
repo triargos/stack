@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Context, DateTime, Effect, Exit, Layer, Ref, Schema, String } from "effect"
-import { HttpClientRequest } from "effect/http"
+import { type HttpClient, HttpClientRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { TwoFactorRequiredError } from "../examples/policies.ts"
 import { LinearLogin } from "../examples/linear-login.ts"
@@ -41,6 +41,14 @@ const annasLogin = Login.make({
 })
 
 const isRefused = (text: string) => Exit.isFailure(Schema.decodeExit(EmailAddress)(text))
+
+const startLinearFrom = (client: HttpClient.HttpClient) => (address: string) =>
+  HttpClientRequest.post("https://app.test/login/linear").pipe(
+    HttpClientRequest.setHeader("x-test-address", address),
+    HttpClientRequest.bodyJsonUnsafe({}),
+    client.execute,
+    Effect.map(({ status }) => status),
+  )
 
 describe("a login is safe:", () => {
   appTest(
@@ -139,16 +147,8 @@ describe("a login is safe:", () => {
     "an IPv6 network is one network, whichever of its addresses is used",
     Effect.gen(function* () {
       const { client } = yield* openBrowser()
-
-      const startFrom = (address: string) =>
-        HttpClientRequest.post("https://app.test/login/linear").pipe(
-          HttpClientRequest.setHeader("x-test-address", address),
-          HttpClientRequest.bodyJsonUnsafe({}),
-          client.execute,
-          Effect.map(({ status }) => status),
-        )
-
-      yield* Effect.forEach(Array.range(1, 30), (i) => startFrom(`2001:db8:1:1::${i}`), { concurrency: 1 })
+      const startFrom = startLinearFrom(client)
+      yield* Effect.forEach(Array.range(1, 300), (i) => startFrom(`2001:db8:1:1::${i}`), { concurrency: 1 })
       const same = yield* startFrom("2001:db8:1:1::ffff")
       const other = yield* startFrom("2001:db8:1:2::1")
       assert.deepStrictEqual([same, other], [429, 200])
@@ -156,11 +156,23 @@ describe("a login is safe:", () => {
   )
 
   appTest(
-    "one network starts 30 logins in 15 minutes",
+    "IPv4 addresses are not one network on a server that listens on IPv6",
+    Effect.gen(function* () {
+      const { client } = yield* openBrowser()
+      const startFrom = startLinearFrom(client)
+      yield* Effect.repeat(startFrom("::ffff:192.0.2.1"), { times: 299 })
+      const same = yield* startFrom("192.0.2.1")
+      const other = yield* startFrom("::ffff:192.0.2.2")
+      assert.deepStrictEqual([same, other], [429, 200])
+    }),
+  )
+
+  appTest(
+    "one network starts 300 logins in 15 minutes",
     Effect.gen(function* () {
       const { login } = yield* openBrowser()
       yield* Effect.forEach(
-        Array.range(1, 30),
+        Array.range(1, 300),
         (i) => login.Email.start({ payload: { email: EmailAddress.make(`p${i}@example.com`) } }),
         { concurrency: 1 },
       )
@@ -171,6 +183,10 @@ describe("a login is safe:", () => {
       yield* login.Email.start({ payload: { email: bob } })
     }),
   )
+
+  it("a long wrong address is refused at once", () => {
+    assert.isTrue(isRefused(`a@${String.repeat(".", 200_000)}@`))
+  })
 
   it("an address is one address", () => {
     const longName = String.repeat("a", 5000)

@@ -310,13 +310,13 @@ describe("tries", () => {
   )
 
   appTest(
-    "stop more than 5 emails to one address, from any browser",
+    "stop more than 5 emails to one address from one network",
     Effect.gen(function* () {
       yield* Effect.repeat(startEmail(anna), { times: 4 })
       const refused = yield* Effect.flip(startEmail(anna))
       assert.isTrue(isRateLimitExceeded(refused))
       yield* startEmail(bob)
-      yield* TestClock.adjust("15 minutes")
+      yield* TestClock.adjust("1 hour")
       yield* startEmail(anna)
     }),
   )
