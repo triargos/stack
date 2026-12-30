@@ -176,15 +176,15 @@ export class AccountApi extends HttpApiGroup.make("account")
 
 The login's endpoints are part of `Api`, so the app's `HttpApiClient` has them, with every error typed: `api["Login.Email"].confirm({ payload: { code } })`. In `effect/ui`: `group: "Login.Email", endpoint: "confirm"`.
 
-| Error                    | Status | Show                                   |
-| ------------------------ | ------ | -------------------------------------- |
-| `NotLoggedInError`       | 401    | the login, then send the request again |
-| `LoginExpiredError`      | 410    | start again                            |
-| `RateLimitExceededError` | 429    | `retryAfter`                           |
+| Error                    | Status | Show           |
+| ------------------------ | ------ | -------------- |
+| `NotLoggedInError`       | 401    | the login page |
+| `LoginExpiredError`      | 410    | start again    |
+| `RateLimitExceededError` | 429    | `retryAfter`   |
 
 Every error has a `message` that a page can show.
 
-A 401 always means "log in, then ask again". So no error within a login may be one: give yours a 403 or 422.
+A 401 always means "log in first". So no error within a login may be one: give yours a 403 or 422.
 
 ## Limits
 

@@ -211,16 +211,6 @@ dialog::backdrop {
   animation-timing-function: var(--spring);
 }
 
-/* The panel only changes its height: what stands on it has names of its own, and moves without being stretched. */
-::view-transition-old(login-dialog) {
-  display: none;
-}
-
-::view-transition-new(login-dialog) {
-  height: 100%;
-  animation: none;
-}
-
 ::view-transition-old(login-step) {
   animation: leave 0.08s ease-in both;
 }

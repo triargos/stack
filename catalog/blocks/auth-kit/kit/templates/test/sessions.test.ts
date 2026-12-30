@@ -49,7 +49,7 @@ describe("a session", () => {
       yield* account.deleteAccount()
 
       yield* TestClock.adjust("11 minutes")
-      yield* failsWith(account.deleteAccount(), LoginNotRecentError.make({ email: bob }))
+      yield* failsWith(account.deleteAccount(), LoginNotRecentError.make({}))
       yield* account.me()
     }),
   )

@@ -8,6 +8,7 @@ import {
   Effect,
   Formatter,
   Layer,
+  Match,
   Number,
   Option,
   Ref,
@@ -90,14 +91,13 @@ const LinearServiceLayer = Layer.effect(
       findUser: Effect.fnUntraced(function* (code) {
         yield* Ref.update(linearCalls, Number.increment)
 
-        switch (code) {
-          case "anna":
-            return Struct.assign({ email: anna, workspaceId: "our-workspace" }, { accessToken })
-          case "anna-elsewhere":
-            return { email: anna, workspaceId: "other-workspace" }
-          default:
-            return yield* CodeInvalidError.make({})
-        }
+        return yield* Match.value(code).pipe(
+          Match.when("anna", () =>
+            Effect.succeed(Struct.assign({ email: anna, workspaceId: "our-workspace" }, { accessToken })),
+          ),
+          Match.when("anna-elsewhere", () => Effect.succeed({ email: anna, workspaceId: "other-workspace" })),
+          Match.orElse(() => CodeInvalidError.make({})),
+        )
       }),
     }
   }),
