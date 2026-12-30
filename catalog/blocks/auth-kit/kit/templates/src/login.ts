@@ -13,42 +13,43 @@ export const EmailAddress = Schema.Trim.pipe(
 
 export type EmailAddress = typeof EmailAddress.Type
 
-/** Who logs in: what every first step of a login finds out. */
-export const LoginIdentity = Schema.Struct({ email: EmailAddress })
-
-export type LoginIdentity = typeof LoginIdentity.Type
-
-/** A method that has confirmed the identity, and what it found out besides. */
-export const Confirmation = Schema.Struct({
+/** A method has found out who the person is, and with `details` what else it learned. */
+export const Authenticated = Schema.TaggedStruct("Authenticated", {
   method: Schema.String,
-  at: Schema.DateTimeUtc,
+  email: EmailAddress,
   details: Schema.Json,
+  at: Schema.DateTimeUtcFromString,
 })
 
-export class Login extends Schema.Class<Login, { readonly brand: unique symbol }>("Login")({
-  ...LoginIdentity.fields,
-  confirmations: Schema.Array(Confirmation),
-}) {
-  has(method: { readonly name: string }): boolean {
-    return Array.some(this.confirmations, (confirmation) => confirmation.method === method.name)
-  }
+/** Who logs in, and every method that says so. */
+export const Login = Schema.Struct({
+  email: EmailAddress,
+  authentications: Schema.NonEmptyArray(Authenticated),
+})
 
-  get<A extends object>({
+export type Login = typeof Login.Type
+
+export const hasAuthenticatedWith = (login: Login, method: { readonly name: string }): boolean =>
+  Array.some(login.authentications, (authentication) => authentication.method === method.name)
+
+/** When the method authenticated the person, and the details that it declares. */
+export const findAuthentication = <Details extends object>(
+  login: Login,
+  {
     name,
     confirm,
   }: {
     readonly name: string
-    readonly confirm: { readonly confirmation: Schema.ConstraintCodec<A, unknown> }
-  }): Option.Option<A & { readonly at: DateTime.Utc }> {
-    return Array.findFirst(this.confirmations, ({ method }) => method === name).pipe(
-      Option.map(({ at, details }) => ({
-        // oxlint-disable-next-line effecttsgo/schema-sync -- throws for details that no longer fit: None would tell a policy that the method was not used.
-        ...Schema.decodeSync(Schema.toCodecJson(confirm.confirmation))(details),
-        at,
-      })),
-    )
-  }
-}
+    readonly confirm: { readonly details: Schema.ConstraintCodec<Details, Schema.Json> }
+  },
+): Option.Option<Details & { readonly at: DateTime.Utc }> =>
+  Array.findFirst(login.authentications, ({ method }) => method === name).pipe(
+    Option.map(({ at, details }) => ({
+      // oxlint-disable-next-line effecttsgo/schema-sync -- throws for details that no longer fit: None would tell a policy that the method was not used.
+      ...Schema.decodeUnknownSync(Schema.toType(confirm.details))(details),
+      at,
+    })),
+  )
 
 export class CurrentLogin extends Context.Service<CurrentLogin, Login>()(
   "@repo/auth-kit/login/CurrentLogin",

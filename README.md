@@ -88,7 +88,7 @@ Two settings say who gets in, whatever the login method: `LOGIN_EMAIL_DOMAINS` (
 
 For a login of your own, take the blocks that `login` is made of, and write the declaration yourself:
 
-- `--target server/:auth-kit`: `packages/auth-kit` with `AuthMethod`, `AuthPolicy`, `AuthFlow` and `AuthSessions`, examples and instructions; sessions, users, and the two settings.
+- `--target server/:auth-kit`: `packages/auth-kit` with `AuthMethod`, `AuthPolicy` and `AuthFlow`, examples and instructions; sessions, users, and the two settings.
 - `--target server/:two-factor`: `TwoFactorLogin` and `TwoFactorPolicy`, on an authenticator app and recovery codes.
 
 ## Email

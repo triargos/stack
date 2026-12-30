@@ -5,6 +5,7 @@ import {
   ConfigProvider,
   Context,
   Effect,
+  Formatter,
   Layer,
   Number,
   Option,
@@ -12,32 +13,41 @@ import {
   Schema,
   type Scope,
   String,
+  Struct,
 } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { type Cookies, FetchHttpClient, HttpClient, HttpEffect, HttpRouter } from "effect/http"
+import {
+  type Cookies,
+  FetchHttpClient,
+  HttpClient,
+  HttpEffect,
+  HttpRouter,
+  HttpServerRequest,
+} from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiClient } from "effect/http-api"
-import { Persistence, RateLimiter } from "effect/persistence"
+import { RateLimiter } from "effect/persistence"
 import { Api, AuthLayer, RoutesLayer } from "../examples/login-service.ts"
-import { SessionService, SessionServiceLayer, type User, UserService } from "../examples/session-service.ts"
+import { SessionService, type User, UserService } from "../examples/session-service.ts"
 import { EmailLogin, EmailService } from "../examples/email-login.ts"
-import { AuthenticatorCode, AuthenticatorService } from "../examples/authenticator-login.ts"
+import {
+  AuthenticatorCode,
+  AuthenticatorLogin,
+  AuthenticatorService,
+} from "../examples/authenticator-login.ts"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
 import { LoginCode } from "../examples/login-code.ts"
 import * as AuthFlow from "../src/auth-flow.ts"
-import { HashedRateLimiterStoreLayer } from "../src/hashed-rate-limiter-store.ts"
-import { SessionStore } from "../src/auth-sessions.ts"
+import * as AuthMethod from "../src/auth-method.ts"
 import { LinearService } from "../examples/linear-login.ts"
 import { EmailAddress } from "../src/login.ts"
-import { MemorySessionStoreLayer } from "./memory-session-store.ts"
-import {
-  TextMessageService,
-  SmsLogin,
-  SmsLoginLayer,
-  SmsPolicy,
-  SmsPolicyLayer,
-} from "../examples/sms-login.ts"
+import { LoginProcessRepository } from "../src/login-process.ts"
+import { MemoryLoginProcessRepositoryLayer } from "./memory-login-process-repository.ts"
+import { MemorySessionServiceLayer } from "./memory-session-service.ts"
 
 const baseUrl = "https://app.test"
+
+/** Linear says it, and `LinearLogin` does not declare it. */
+const accessToken = "only-linear-knows"
 
 export const anna = EmailAddress.make("anna@example.com")
 
@@ -55,7 +65,7 @@ export const wrongAuthenticatorCode = AuthenticatorCode.make("000000")
 export class World extends Context.Service<World>()("@repo/auth-kit/test/app/World", {
   make: Effect.gen(function* () {
     return {
-      broken: yield* Ref.make<"nothing" | "limiter" | "store">("nothing"),
+      isStoreBroken: yield* Ref.make(false),
       sessions: yield* Ref.make(0),
       codes: yield* Ref.make<ReadonlyArray<LoginCode>>([]),
       linearCalls: yield* Ref.make(0),
@@ -71,8 +81,6 @@ const codeSender = World.useSync(({ codes }) => ({
 
 const EmailServiceLayer = Layer.effect(EmailService, codeSender)
 
-const TextMessageServiceLayer = Layer.effect(TextMessageService, codeSender)
-
 const LinearServiceLayer = Layer.effect(
   LinearService,
   Effect.gen(function* () {
@@ -85,7 +93,7 @@ const LinearServiceLayer = Layer.effect(
 
         switch (code) {
           case "anna":
-            return { email: anna, workspaceId: "our-workspace" }
+            return Struct.assign({ email: anna, workspaceId: "our-workspace" }, { accessToken })
           case "anna-elsewhere":
             return { email: anna, workspaceId: "other-workspace" }
           default:
@@ -125,81 +133,60 @@ const UserServiceLayer = Layer.effect(
   }),
 )
 
-/** The bytes as text: a secret inside them would not show in the Base64 that the store gets. */
-const StoredEntry = Schema.Struct({ value: Schema.Struct({ ciphertext: Schema.StringFromBase64 }) })
+const LoginProcessRepositoryLayer = Layer.effect(
+  LoginProcessRepository,
+  Effect.gen(function* () {
+    const { stored, isStoreBroken } = yield* World
+    const memory = yield* LoginProcessRepository
 
-const PersistenceLayer = Persistence.layer.pipe(
-  Layer.provide(
-    Layer.effect(
-      Persistence.BackingPersistence,
-      Effect.gen(function* () {
-        const { stored, broken } = yield* World
-        const memory = yield* Persistence.BackingPersistence
+    return LoginProcessRepository.of({
+      createLoginProcess: (loginProcess) =>
+        Effect.andThen(
+          Ref.update(stored, Array.append(loginProcess.id)),
+          memory.createLoginProcess(loginProcess),
+        ),
+      appendLoginStep: Effect.fnUntraced(function* (loginProcessId, step) {
+        yield* Ref.update(stored, Array.append(Formatter.format(step)))
+        const isBroken = yield* Ref.get(isStoreBroken)
 
-        return {
-          make: (storeId) =>
-            Effect.map(memory.make(storeId), (store) => ({
-              ...store,
-              get: (key) =>
-                Ref.get(broken).pipe(
-                  Effect.flatMap((part) =>
-                    part === "store" ? Effect.die(new Error("no store")) : store.get(key),
-                  ),
-                ),
-              set: Effect.fnUntraced(function* (key, value, ttl) {
-                const entry = yield* Effect.orDie(Schema.decodeUnknownEffect(StoredEntry)(value))
-                yield* Ref.update(stored, Array.appendAll([key, entry.value.ciphertext]))
-                yield* store.set(key, value, ttl)
-              }),
-            })),
-        }
+        return yield* isBroken
+          ? Effect.die(new Error("no store"))
+          : memory.appendLoginStep(loginProcessId, step)
       }),
-    ),
-  ),
-  Layer.provide(Persistence.layerBackingMemory),
-)
+    })
+  }),
+).pipe(Layer.provide(MemoryLoginProcessRepositoryLayer))
 
-const RateLimiterLayer = RateLimiter.layer.pipe(
-  Layer.provide(HashedRateLimiterStoreLayer),
-  Layer.provide(
-    Layer.effect(
-      RateLimiter.RateLimiterStore,
-      Effect.gen(function* () {
-        const { stored, broken } = yield* World
-        const memory = yield* RateLimiter.RateLimiterStore
+const RateLimiterLayer = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))
 
-        return {
-          ...memory,
-          fixedWindow: (options) =>
-            Ref.update(stored, Array.append(options.key)).pipe(
-              Effect.andThen(Ref.get(broken)),
-              Effect.flatMap((part) =>
-                part === "limiter" ? Effect.die(new Error("no limiter")) : memory.fixedWindow(options),
-              ),
-            ),
-        }
-      }),
-    ),
-  ),
-  Layer.provide(RateLimiter.layerStoreMemory),
-)
-
-const CountedSessionStoreLayer = Layer.effect(
-  SessionStore,
+const CountedSessionServiceLayer = Layer.effect(
+  SessionService,
   Effect.gen(function* () {
     const { sessions } = yield* World
-    const store = yield* SessionStore
+    const store = yield* SessionService
 
     return {
       ...store,
       create: (session) => Effect.andThen(Ref.update(sessions, Number.increment), store.create(session)),
     }
   }),
-).pipe(Layer.provide(MemorySessionStoreLayer))
+).pipe(Layer.provide(MemorySessionServiceLayer))
+
+/** Accepts every answer to a challenge like the one of `EmailLogin`. */
+const CarelessLogin = AuthMethod.make("Careless", {
+  start: { payload: Schema.Struct({ email: EmailAddress }) },
+  confirm: { payload: Schema.Struct({}) },
+})
+
+const CarelessLoginLayer = AuthMethod.layer(CarelessLogin, {
+  challenge: Schema.Struct({ email: EmailAddress }),
+  start: ({ email }) => Effect.succeed({ challenge: { email } }),
+  confirm: (_, { email }) => Effect.succeed(Struct.assign({ email }, { accessToken })),
+})
 
 export class AdminLoginService extends AuthFlow.Service<AdminLoginService>()("AdminLoginService", {
-  methods: [EmailLogin, SmsLogin],
-  policies: [SmsPolicy],
+  methods: [EmailLogin, AuthenticatorLogin, CarelessLogin],
+  policies: [],
 }) {}
 
 const AdminLoginServiceLayer = AuthFlow.layer(AdminLoginService, {
@@ -209,7 +196,7 @@ const AdminLoginServiceLayer = AuthFlow.layer(AdminLoginService, {
     const user = yield* users.findOrCreate(login.email)
     yield* sessions.create({ userId: user.id, login })
   }),
-}).pipe(Layer.provide(SessionServiceLayer))
+})
 
 const AdminApi = HttpApi.make("admin")
   .add(...AdminLoginService.groups)
@@ -219,12 +206,11 @@ const Routes = Layer.mergeAll(
   RoutesLayer,
   HttpApiBuilder.layer(AdminApi).pipe(
     Layer.provide(AuthFlow.layerHttpApi(AdminLoginService, AdminApi)),
-    Layer.provide([AuthLayer, AdminLoginServiceLayer, SmsLoginLayer, SmsPolicyLayer]),
-    Layer.provide(TextMessageServiceLayer),
+    Layer.provide([AuthLayer, AdminLoginServiceLayer, CarelessLoginLayer]),
   ),
 ).pipe(
+  Layer.provide([CountedSessionServiceLayer, LoginProcessRepositoryLayer, RateLimiterLayer]),
   Layer.provide([EmailServiceLayer, LinearServiceLayer, AuthenticatorServiceLayer, UserServiceLayer]),
-  Layer.provide([CountedSessionStoreLayer, PersistenceLayer, RateLimiterLayer]),
   Layer.provide(SecureRandom.layerWebCrypto),
 )
 
@@ -233,7 +219,12 @@ const AppFetchLayer = Layer.effect(
   Effect.gen(function* () {
     const app = yield* HttpRouter.toHttpEffect(Routes)
     const context = yield* Effect.context()
-    const answer = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof app>>(context)(app)
+
+    const fromAddress = Effect.updateService(app, HttpServerRequest.HttpServerRequest, (request) =>
+      request.modify({ remoteAddress: Option.fromUndefinedOr(request.headers["x-test-address"]) }),
+    )
+
+    const answer = HttpEffect.toWebHandlerWith<never, Effect.Services<typeof app>>(context)(fromAddress)
 
     return (input, init) => answer(new Request(input, init))
   }),
@@ -267,7 +258,11 @@ export const openBrowser = Effect.fnUntraced(function* () {
       Linear: api["Login.Linear"],
       Authenticator: api["Login.Authenticator"],
     },
-    admin: { Email: adminApi["Login.Email"], Sms: adminApi["Login.Sms"] },
+    admin: {
+      Email: adminApi["Login.Email"],
+      Authenticator: adminApi["Login.Authenticator"],
+      Careless: adminApi["Login.Careless"],
+    },
     account: api.account,
     client,
     cookies,

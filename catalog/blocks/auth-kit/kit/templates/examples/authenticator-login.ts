@@ -9,8 +9,7 @@ export const AuthenticatorCode = Schema.String.check(Schema.isPattern(/^\d{6}$/)
 
 export type AuthenticatorCode = typeof AuthenticatorCode.Type
 
-export const AuthenticatorLogin = AuthMethod.make("Authenticator", {
-  secondFactor: true,
+export const AuthenticatorLogin = AuthMethod.secondFactor("Authenticator", {
   confirm: {
     payload: Schema.Struct({ code: AuthenticatorCode }),
     error: [CodeInvalidError],
@@ -26,7 +25,7 @@ export class AuthenticatorService extends Context.Service<
   }
 >()("@repo/auth-kit/examples/authenticator-login/AuthenticatorService") {}
 
-export const AuthenticatorLoginLayer = AuthMethod.layer(AuthenticatorLogin, {
+export const AuthenticatorLoginLayer = AuthMethod.secondFactorLayer(AuthenticatorLogin, {
   confirm: Effect.fnUntraced(function* ({ code }) {
     const { email } = yield* CurrentLogin
     const authenticators = yield* AuthenticatorService

@@ -2,7 +2,14 @@ import { Array, Effect, Layer, Schema } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import * as AuthFlow from "../src/auth-flow.ts"
 import { CurrentLogin } from "../src/login.ts"
-import { SessionService, SessionServiceLayer, CurrentUser, User, UserService } from "./session-service.ts"
+import {
+  CurrentUser,
+  RequireLogin,
+  RequireLoginLayer,
+  SessionService,
+  User,
+  UserService,
+} from "./session-service.ts"
 import { AuthenticatorLogin, AuthenticatorLoginLayer } from "./authenticator-login.ts"
 import { EmailLogin, EmailLoginLayer } from "./email-login.ts"
 import { LinearLogin, LinearLoginLayer } from "./linear-login.ts"
@@ -24,13 +31,13 @@ export class LoginService extends AuthFlow.Service<LoginService>()("LoginService
 export class AccountApi extends HttpApiGroup.make("account")
   .add(
     HttpApiEndpoint.get("me", "/me", {
-      success: Schema.Struct({ user: User, confirmedBy: Schema.Array(Schema.String) }),
+      success: Schema.Struct({ user: User, authenticatedWith: Schema.Array(Schema.String) }),
     }),
     HttpApiEndpoint.post("deleteAccount", "/me/delete").middleware(RecentLoginPolicy.Require),
     HttpApiEndpoint.post("logOut", "/log-out"),
     HttpApiEndpoint.post("logOutOthers", "/log-out-others"),
   )
-  .middleware(SessionService.RequireLogin) {}
+  .middleware(RequireLogin) {}
 
 export const Api = HttpApi.make("api")
   .add(AccountApi)
@@ -54,9 +61,9 @@ export const AccountHandlersLayer = HttpApiBuilder.group(
     return handlers.handleAll({
       me: Effect.fnUntraced(function* () {
         const user = yield* CurrentUser
-        const { confirmations } = yield* CurrentLogin
+        const { authentications } = yield* CurrentLogin
 
-        return { user, confirmedBy: Array.map(confirmations, ({ method }) => method) }
+        return { user, authenticatedWith: Array.map(authentications, ({ method }) => method) }
       }),
       deleteAccount: () => Effect.void,
       logOut: () => sessions.end,
@@ -73,7 +80,8 @@ export const AuthLayer = Layer.mergeAll(
   AllowedDomainPolicyLayer,
   TwoFactorPolicyLayer,
   RecentLoginPolicyLayer,
-).pipe(Layer.provideMerge(SessionServiceLayer))
+  RequireLoginLayer,
+)
 
 export const RoutesLayer = HttpApiBuilder.layer(Api).pipe(
   Layer.provide([AuthFlow.layerHttpApi(LoginService, Api), AccountHandlersLayer]),

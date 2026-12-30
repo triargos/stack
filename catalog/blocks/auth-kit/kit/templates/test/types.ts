@@ -1,18 +1,12 @@
 /** Compiled by `pnpm typecheck`, never run: what an app author may not write, and the types the author sees. */
 import { Config, Effect, Layer, type Option, Schema } from "effect"
 import type { SecureRandom } from "effect/crypto"
-import type { HttpServerRequest } from "effect/http"
 import { HttpApi, type HttpApiClient, type HttpApiEndpoint } from "effect/http-api"
 import { expectTypeOf } from "vitest"
-import type { Persistence, RateLimiter } from "effect/persistence"
+import type { RateLimiter } from "effect/persistence"
+import type { LoginProcessRepository } from "../src/login-process.ts"
 import { Api, LoginService, LoginServiceLayer } from "../examples/login-service.ts"
-import {
-  SessionService,
-  SessionServiceLayer,
-  CurrentUser,
-  type User,
-  type UserService,
-} from "../examples/session-service.ts"
+import type { SessionService, UserService } from "../examples/session-service.ts"
 import {
   AuthenticatorLogin,
   AuthenticatorLoginLayer,
@@ -31,13 +25,11 @@ import {
 import * as AuthFlow from "../src/auth-flow.ts"
 import * as AuthMethod from "../src/auth-method.ts"
 import * as AuthPolicy from "../src/auth-policy.ts"
-import * as AuthSessions from "../src/auth-sessions.ts"
-import { CurrentLogin, type EmailAddress, type Login } from "../src/login.ts"
+import { CurrentLogin, type EmailAddress, type Login, findAuthentication } from "../src/login.ts"
 import type { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import type { LoginExpiredError, NotLoggedInError, TooManyTriesError } from "../src/login-error.ts"
+import type { LoginExpiredError, RateLimitExceededError } from "../src/login-error.ts"
 import type { MethodLayer } from "../src/auth-method.ts"
 import type { PolicyLayer } from "../src/auth-policy.ts"
-import type { SessionStore } from "../src/auth-sessions.ts"
 
 declare const client: HttpApiClient.ForApi<typeof Api>
 
@@ -53,7 +45,7 @@ type ConfirmErrors =
   | DomainNotAllowedError
   | TwoFactorRequiredError
   | LoginExpiredError
-  | TooManyTriesError
+  | RateLimitExceededError
 
 expectTypeOf<HttpApiEndpoint.Errors<Endpoints<"Login.Email">["confirm"]>>().toEqualTypeOf<ConfirmErrors>()
 
@@ -62,10 +54,12 @@ expectTypeOf<
 >().toEqualTypeOf<ConfirmErrors>()
 
 expectTypeOf<HttpApiEndpoint.Errors<Endpoints<"Login.Email">["start"]>>().toEqualTypeOf<
-  EmailNotSentError | TooManyTriesError
+  EmailNotSentError | RateLimitExceededError
 >()
 
-expectTypeOf<HttpApiEndpoint.Errors<Endpoints<"Login.Linear">["start"]>>().toEqualTypeOf<TooManyTriesError>()
+expectTypeOf<
+  HttpApiEndpoint.Errors<Endpoints<"Login.Linear">["start"]>
+>().toEqualTypeOf<RateLimitExceededError>()
 
 export const refusedCalls = [
   // @ts-expect-error -- the payload declares another field
@@ -113,23 +107,21 @@ AuthMethod.layer(LinearLogin, {
 
 // @ts-expect-error -- an error that the method does not declare
 // @effect-diagnostics-next-line missingEffectError:off -- the same mistake, reported twice.
-AuthMethod.layer(AuthenticatorLogin, { confirm: () => DomainNotAllowedError.make({}) })
+AuthMethod.secondFactorLayer(AuthenticatorLogin, { confirm: () => DomainNotAllowedError.make({}) })
 
 // @ts-expect-error -- it has no start
-AuthMethod.layer(AuthenticatorLogin, { start: () => Effect.void, confirm: () => Effect.void })
+AuthMethod.secondFactorLayer(AuthenticatorLogin, { start: () => Effect.void, confirm: () => Effect.void })
 
 // @ts-expect-error -- a policy reads its config when the app starts, not at a login
 // oxlint-disable-next-line effecttsgo/missing-effect-error, typescript/no-unsafe-class-instance-assignment -- the same mistake, reported three times.
 AuthPolicy.layer(TwoFactorPolicy, () => Effect.asVoid(Config.String("DOMAIN")))
 
 // What a handler asks for is what its layer needs.
-type Storage = Persistence.Persistence | RateLimiter.RateLimiter
-
 expectTypeOf<Needs<typeof EmailLoginLayer>>().toEqualTypeOf<
-  EmailService | SecureRandom.SecureRandom | Storage
+  EmailService | SecureRandom.SecureRandom | RateLimiter.RateLimiter
 >()
 
-expectTypeOf<Needs<typeof AuthenticatorLoginLayer>>().toEqualTypeOf<AuthenticatorService | Storage>()
+expectTypeOf<Needs<typeof AuthenticatorLoginLayer>>().toEqualTypeOf<AuthenticatorService>()
 
 expectTypeOf<Needs<typeof TwoFactorPolicyLayer>>().toEqualTypeOf<AuthenticatorService>()
 
@@ -143,6 +135,20 @@ const StartsWithCurrentLogin = AuthMethod.layer(LinearLogin, {
 })
 
 expectTypeOf<Extract<Needs<typeof StartsWithCurrentLogin>, CurrentLogin>>().toEqualTypeOf<CurrentLogin>()
+
+AuthMethod.layer(LinearLogin, {
+  // @ts-expect-error -- a challenge is saved as it is, so it is JSON
+  challenge: Schema.Struct({ state: Schema.String, sentAt: Schema.DateTimeUtc }),
+  start: startLinear,
+  confirm: () => Effect.succeed({ email, workspaceId: "" }),
+})
+
+AuthMethod.layer(LinearLogin, {
+  challenge: Schema.Struct({ state: Schema.String, verifier: Schema.String }),
+  // @ts-expect-error -- `verifier` is missing
+  start: startLinear,
+  confirm: confirmLinear,
+})
 
 // @ts-expect-error -- `payload` takes a Schema.Struct, not its fields
 AuthMethod.make("Fields", { confirm: { payload: { code: Schema.String } } })
@@ -159,7 +165,7 @@ AuthMethod.make("StartTypo", { start: { errors: [] }, confirm: { payload: Schema
 // A login tells what a method found out, only for a method that finds something out.
 declare const found: Login
 
-const linear = found.get(LinearLogin)
+const linear = findAuthentication(found, LinearLogin)
 
 expectTypeOf<Option.Option.Value<typeof linear>["workspaceId"]>().toEqualTypeOf<string>()
 
@@ -173,7 +179,7 @@ type Everything =
   | MethodLayer<"Authenticator">
   | PolicyLayer<"AllowedDomain">
   | PolicyLayer<"TwoFactor">
-  | Persistence.Persistence
+  | LoginProcessRepository
   | RateLimiter.RateLimiter
 
 const HttpApiHandlers = AuthFlow.layerHttpApi(LoginService, Api)
@@ -197,37 +203,3 @@ expectTypeOf<Effect.Error<typeof twoFactorCheck>>().toEqualTypeOf<TwoFactorRequi
 expectTypeOf<Effect.Services<typeof twoFactorCheck>>().toEqualTypeOf<
   CurrentLogin | PolicyLayer<"TwoFactor">
 >()
-
-// Sessions: the app's user comes through as it is.
-const currentSession = Effect.flatMap(SessionService, ({ current }) =>
-  Effect.flatMap(current, Effect.fromOption),
-)
-
-expectTypeOf<Effect.Success<typeof currentSession>>().toEqualTypeOf<{
-  readonly user: User
-  readonly login: Login
-}>()
-
-expectTypeOf<
-  Extract<Effect.Services<typeof currentSession>, HttpServerRequest.HttpServerRequest>
->().toEqualTypeOf<HttpServerRequest.HttpServerRequest>()
-
-expectTypeOf<Needs<typeof SessionServiceLayer>>().toEqualTypeOf<UserService | SessionStore>()
-
-type AccountError = (typeof Api)["groups"]["account"]["endpoints"]["me"]["~Middleware"]
-
-expectTypeOf<
-  AccountError extends {
-    readonly "~effect/http-api/HttpApiMiddleware": { readonly error: infer E extends Schema.Top }
-  }
-    ? E["Type"]
-    : never
->().toEqualTypeOf<NotLoggedInError>()
-
-// @ts-expect-error -- another user than CurrentUser holds
-AuthSessions.layer(SessionService, { findUser: (id: string) => Effect.succeedSome({ id }) })
-
-// @ts-expect-error -- `user` takes a service
-export const WrongSessions = AuthSessions.Service<SessionService>()("Wrong", { user: Schema.String })
-
-expectTypeOf<(typeof CurrentUser)["Service"]>().toEqualTypeOf<User>()

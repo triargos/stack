@@ -13,7 +13,7 @@ export const LinearLogin = AuthMethod.make("Linear", {
   start: { success: Schema.Struct({ url: Schema.String }) },
   confirm: {
     payload: Schema.Struct({ state: Schema.String, code: Schema.String }),
-    confirmation: Schema.Struct({ workspaceId: Schema.String }),
+    details: Schema.Struct({ workspaceId: Schema.String }),
     error: [CodeInvalidError, WorkspaceNotAllowedError],
   },
 })
