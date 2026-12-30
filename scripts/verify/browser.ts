@@ -91,6 +91,16 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   await page.getByRole("button", { name: "Log in" }).click()
   await page.getByText(`You are logged in as ${email}.`).waitFor()
 
+  // The session ends elsewhere, and someone else logs in on the page that is still open.
+  await page.evaluate(() => Object.assign(globalThis, { leftInMemory: true }))
+  await page.context().clearCookies()
+  await page.getByRole("button", { name: "Log out others" }).click()
+  const nextEmail = `bob-${Date.now()}@example.com`
+  await confirmEmail(page, nextEmail)
+  await page.getByText(`You are logged in as ${nextEmail}.`).waitFor()
+  if (page.url() !== `${url}/security`) throw new Error(`the login led to ${page.url()}`)
+  if (await page.evaluate(() => "leftInMemory" in globalThis)) throw new Error("the login kept the memory")
+
   if (violations.length > 0) throw new Error(violations.join("\n"))
 }
 
@@ -121,5 +131,6 @@ export const createNote = (url: string) => async (page: Page) => {
 
 export const showsHeading = (url: string, name: string) => async (page: Page) => {
   await page.goto(url)
+  await confirmEmail(page, `eve-${Date.now()}@example.com`)
   await page.getByRole("heading", { name, exact: true }).waitFor()
 }

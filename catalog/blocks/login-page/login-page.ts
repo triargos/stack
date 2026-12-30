@@ -8,7 +8,7 @@ import { Web } from "../web/web.ts"
 export const LoginPage = Catalog.module("login-page", {
   title: "Login page",
   description:
-    "The /login page, which a request that needs a login leads to, and a /security page for two-factor authentication",
+    "Shows the app to who is logged in and the login page to everyone else, and a /security page for two-factor authentication",
   on: [Web],
   supportedRuntimes: ["node"],
   dependencies: [
@@ -17,10 +17,10 @@ export const LoginPage = Catalog.module("login-page", {
   ],
   contributions: [
     copyTemplates("blocks/login-page"),
-    replaceTemplate("src/http-client.ts", { from: "blocks/login-page/replacements", over: "blocks/web/web" }),
+    replaceTemplate("src/main.ts", { from: "blocks/login-page/replacements", over: "blocks/web/web" }),
     ...addPage({
       route: "Login",
-      url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String), returnTo: Schema.optionalKey(Schema.String) } })',
+      url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String) } })',
       urlUsesSchema: true,
       name: "LoginPage",
       from: "./login/login-page.ts",

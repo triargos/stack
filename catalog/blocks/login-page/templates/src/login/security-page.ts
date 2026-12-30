@@ -12,15 +12,8 @@ import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
 import { AppRoute } from "../routes.ts"
+import { CurrentUser } from "./current-user.ts"
 import { cleanCode } from "./login-form.ts"
-
-export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
-  api: Api,
-  client: ApiClient,
-  group: "session",
-  endpoint: "getCurrentUser",
-  staleTime: "1 minute",
-}) {}
 
 export class GetAuthenticator extends UiHttpApi.QueryService<GetAuthenticator>()("login/GetAuthenticator", {
   api: Api,
@@ -99,8 +92,8 @@ export const SecurityPageNoDeps = Html.component({
     error: Schema.String,
   }),
   message: SecurityPageMessage,
+  reads: { user: CurrentUser },
   queries: {
-    user: { query: GetCurrentUser, args: () => ({}) },
     authenticator: { query: GetAuthenticator, args: () => ({}) },
   },
 }).make({
@@ -173,22 +166,19 @@ export const SecurityPageNoDeps = Html.component({
         setupUri === "" &&
         Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(error)),
       h.div.class("stagger divide-y border-y").children(
-        h.section.class("flex items-center justify-between gap-4 py-4").children(
-          h.div.class("flex flex-col gap-0.5").children(
-            h.h2("Account"),
-            AsyncResult.match(h.queries.user, {
-              onInitial: () => h.p.class("text-muted-foreground").children("Loading…"),
-              onFailure: () =>
-                h.p
-                  .class("text-muted-foreground")
-                  .attr("role", "alert")
-                  .children("Your account could not be loaded. Please reload the page and log in."),
-              onSuccess: ({ value: user }) =>
-                h.p.class("text-muted-foreground").children(`You are logged in as ${user.email}.`),
-            }),
+        h.section
+          .class("flex items-center justify-between gap-4 py-4")
+          .children(
+            h.div
+              .class("flex flex-col gap-0.5")
+              .children(
+                h.h2("Account"),
+                h.p.class("text-muted-foreground").children(`You are logged in as ${h.reads.user.email}.`),
+              ),
+            Button(h, { variant: "outline", onPress: SecurityPageMessage.ClickedLogOut() }).children(
+              "Log out",
+            ),
           ),
-          Button(h, { variant: "outline", onPress: SecurityPageMessage.ClickedLogOut() }).children("Log out"),
-        ),
         h.section.class("flex items-center justify-between gap-4 py-4").children(
           h.div
             .class("flex flex-col gap-0.5")
@@ -332,7 +322,6 @@ export const SecurityPageNoDeps = Html.component({
 export const SecurityPage = SecurityPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
-      GetCurrentUser.layer,
       GetAuthenticator.layer,
       LogOut.layer,
       LogOutOtherBrowsers.layer,

@@ -1,38 +1,33 @@
-import { Option, Schema } from "effect"
-import { Command, Head, Router, UiSchema } from "effect/ui"
+import { Effect, Schema } from "effect"
+import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { LoginForm } from "./login-form.ts"
 
+/** A full page load, so that nothing an earlier person saw is left in memory. */
+export class RestartApp extends Command.Service<RestartApp>()("login/RestartApp", { args: {} }) {}
+
+export const RestartAppLayer = RestartApp.toLayer(
+  Effect.map(Router.Router, (router) => () => {
+    const { route, url } = router.location()
+
+    return router.load(AppRoute.guards.Login(route) ? AppRoute.Index.href() : url)
+  }),
+)
+
 const LoginPageMessage = UiSchema.TaggedEnum({ LoggedInLoginForm: {} })
 
-/** Anyone can write a link to the login page. A printed route is always a path of this app. */
-export const getReturnPath = (returnTo: string) =>
-  AppRoute.parse(returnTo).pipe(
-    Option.map(AppRoute.print),
-    Option.getOrElse(() => AppRoute.Index.href()),
-  )
-
-export const LoginPage = Html.component({
+export const LoginPageNoDeps = Html.component({
   name: "LoginPage",
-  props: Schema.Struct({
-    code: Schema.optionalKey(Schema.String),
-    returnTo: Schema.optionalKey(Schema.String),
-  }),
+  props: Schema.Struct({ code: Schema.optionalKey(Schema.String) }),
   model: Schema.Null,
   message: LoginPageMessage,
 }).make({
   init: () => null,
-  update: {
-    LoggedInLoginForm: ($) => {
-      const { returnTo = "/" } = $.props
-
-      return $.run(Router.Load.make({ href: getReturnPath(returnTo) }).pipe(Command.asNoop))
-    },
-  },
+  update: { LoggedInLoginForm: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)) },
   head: () => [Head.title("Log in")],
   view: (h) => {
-    const { code, returnTo } = h.props
+    const { code } = h.props
 
     return h.section.class("mx-auto flex max-w-sm flex-col gap-6").children(
       h.header
@@ -41,11 +36,7 @@ export const LoginPage = Html.component({
           h.h1("Log in"),
           h.p
             .class("text-muted-foreground")
-            .children(
-              returnTo === undefined
-                ? "We'll email you a code, so there is no password."
-                : "Please log in to continue. We'll email you a code, so there is no password.",
-            ),
+            .children("Please log in to continue. We'll email you a code, so there is no password."),
         ),
       LoginForm(h, {
         props: code === undefined ? {} : { code },
@@ -58,3 +49,5 @@ export const LoginPage = Html.component({
     )
   },
 })
+
+export const LoginPage = LoginPageNoDeps.pipe(Component.provide(RestartAppLayer))

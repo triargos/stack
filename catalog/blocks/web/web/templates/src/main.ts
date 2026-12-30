@@ -1,9 +1,9 @@
 import { BrowserRuntime } from "@effect/platform-browser"
 import { Effect, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { Router } from "effect/ui"
 import { BrowserHost, BrowserRouter } from "effect/ui/html"
 import { App } from "./app.ts"
-import { HttpClientLayer } from "./http-client.ts"
 import { AppRoute } from "./routes.ts"
 
 const Mounted = Effect.fromNullishOr(document.getElementById("app")).pipe(
@@ -11,6 +11,6 @@ const Mounted = Effect.fromNullishOr(document.getElementById("app")).pipe(
   Layer.unwrap,
 )
 
-const Platform = HttpClientLayer.pipe(Layer.provideMerge(BrowserRouter.layer({ routes: AppRoute })))
+const Platform = Layer.mergeAll(BrowserRouter.layer({ routes: AppRoute }), FetchHttpClient.layer)
 
 Layer.launch(Mounted.pipe(Layer.provide(Platform))).pipe(BrowserRuntime.runMain)

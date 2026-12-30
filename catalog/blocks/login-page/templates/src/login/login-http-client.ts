@@ -1,30 +1,24 @@
-import { Effect, Layer } from "effect"
+import { Context, Effect, Layer, PubSub } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
-import { Router } from "effect/ui"
-import { AppRoute } from "../routes.ts"
 
-/** A refused request loads the login page, and so drops everything this page still holds. */
+/** Every request that the server refused because it needs a login. */
+export class RefusedRequests extends Context.Service<RefusedRequests>()(
+  "{{stack:packageName}}/login/login-http-client/RefusedRequests",
+  { make: PubSub.unbounded<void>() },
+) {}
+
+const RefusedRequestsLayer = Layer.effect(RefusedRequests, RefusedRequests.make)
+
 export const LoginHttpClientLayerNoDeps = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
-    const router = yield* Router.Router
+    const refusedRequests = yield* RefusedRequests
 
-    const loadLoginPage = Effect.suspend(() => {
-      const { route, url } = router.location()
-
-      if (AppRoute.guards.Login(route)) {
-        return Effect.void
-      }
-
-      return router.load(AppRoute.Login.href({ search: { returnTo: url } })).pipe(
-        // The page is on its way out: an error would only flash.
-        Effect.flatMap((outcome) => (outcome === "navigated" ? Effect.never : Effect.void)),
-      )
-    })
-
-    return HttpClient.tap(client, ({ status }) => (status === 401 ? loadLoginPage : Effect.void))
+    return HttpClient.tap(client, ({ status }) =>
+      status === 401 ? PubSub.publish(refusedRequests, undefined) : Effect.void,
+    )
   }),
-)
+).pipe(Layer.provideMerge(RefusedRequestsLayer))
 
 export const LoginHttpClientLayer = LoginHttpClientLayerNoDeps.pipe(Layer.provide(FetchHttpClient.layer))
