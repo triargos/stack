@@ -7,7 +7,6 @@ export const Web = Catalog.target({
   kind: "web",
   title: "Web",
   description: "The effect/ui web app, served by the server",
-  // `web/` on the CLI uses placement; a dependency on `Web.named("")` uses defaultName. Both give apps/web.
   defaultName: "web",
   placement: { root: "apps", defaultDirectory: "web" },
   supportedRuntimes: ["node"],

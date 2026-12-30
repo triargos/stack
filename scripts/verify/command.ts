@@ -3,12 +3,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
 
-/** Everything the run's commands print. */
 export const logPath = fileURLToPath(new URL("../../dist/verify.log", import.meta.url))
 
 export class StepFailed extends Schema.TaggedError<StepFailed>()("StepFailed", { message: Schema.String }) {}
 
-/** Prints one line when `effect` is done: what it did and how long it took, or why it failed. */
 export const step = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
   Effect.timed(effect).pipe(
     Effect.tap(([took]) => Console.log(`PASS ${name} (${Duration.toSeconds(took).toFixed(1)} s)`)),
@@ -53,7 +51,6 @@ const spawn = Effect.fn("spawn")(function* (
   return { exitCode, output: all.pipe(Stream.decodeText(), Stream.tap(log)) }
 })
 
-/** Runs a command that must exit 0 and returns what it printed. */
 export const capture = Effect.fn("capture")(function* (
   executable: string,
   args: ReadonlyArray<string>,
@@ -65,11 +62,9 @@ export const capture = Effect.fn("capture")(function* (
   return code === 0 ? output.trim() : yield* exited(code, output)
 }, Effect.scoped)
 
-/** `capture`, as a step named by the command. */
 export const run = (executable: string, args: ReadonlyArray<string>, options: CommandOptions) =>
   step(label(executable, args), capture(executable, args, options))
 
-/** Starts a command that runs until the scope closes, and returns the group of `ready` once it prints that. */
 export const start = (
   executable: string,
   args: ReadonlyArray<string>,

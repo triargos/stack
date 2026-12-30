@@ -17,7 +17,13 @@ export class UnauthenticatedHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "UnauthenticatedHttpError",
-  { message: Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed("Log in to continue."))) },
+  {
+    message: Schema.String.pipe(
+      Schema.withConstructorDefault(
+        Effect.succeed("You are not logged in and cannot continue. Please log in first."),
+      ),
+    ),
+  },
   { httpApiStatus: 401 },
 ) {}
 

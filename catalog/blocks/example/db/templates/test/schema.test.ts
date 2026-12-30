@@ -30,8 +30,6 @@ const constraintsOf = (table: PgTable) => {
   return Array.map(Array.flatten(names), (constraint) => `${name}: ${constraint}`)
 }
 
-// `Db` names constraints from the tables in `schema.ts`. A table missing there, or a constraint that only the
-// database has, would make those names wrong.
 layer(DbLayer)("schema.ts", (it) => {
   it.effect("declares the same constraints as the migrated database", () =>
     Effect.gen(function* () {

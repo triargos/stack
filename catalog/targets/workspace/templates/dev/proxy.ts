@@ -3,16 +3,12 @@ import * as os from "node:os"
 import { app, folder, name, shortLabel } from "./names.ts"
 import { capture, checked, DevError } from "./stage.ts"
 
-/** The machine's proxy state: its routes, its Caddyfile and its certificate authority, shared by every checkout. */
 export const proxyHome = `${os.homedir()}/.local/state/dev-proxy`
 
-/** Caddy's local CA, made when Caddy first starts and kept in `proxyHome` across recreated containers. */
 export const rootCa = `${proxyHome}/data/caddy/pki/authorities/local/root.crt`
 
-/** One route file per checkout. Any Compose proxy that mounts this folder serves them, whichever project started it. */
 export const composeRoutes = `${proxyHome}/compose-routes`
 
-/** The containers of the running proxy. On Linux, on the host's network, two projects' proxies can run at once. */
 export const runningProxies = capture("docker", [
   "ps",
   "--quiet",
@@ -27,7 +23,6 @@ const defaultBranches = new Set(["main", "master"])
 
 const label = (value: string) => shortLabel(value, 63)
 
-/** `<branch>.<app>.localhost`; `<app>.localhost` on the default branch; the checkout's folder when detached. */
 const hostname = Effect.gen(function* () {
   const branch = yield* capture("git", ["rev-parse", "--abbrev-ref", "HEAD"]).pipe(
     Effect.orElseSucceed(() => "HEAD"),
@@ -51,7 +46,6 @@ const upstreamHost = process.platform === "linux" ? "127.0.0.1" : "host.docker.i
 const reverseProxy = (path: string, port: number) =>
   Array.join([`\treverse_proxy ${path} ${upstreamHost}:${port} {`, "\t\tlb_try_duration 5s", "\t}"], "\n")
 
-/** The loopback ports behind a host: `server` answers `/api`, `web` every other path, as the server does in production. */
 interface Ports {
   readonly server: number
   readonly web: number
@@ -103,7 +97,6 @@ const claimedElsewhere = (host: string) =>
     )
   })
 
-/** Routes this checkout's host to the app on `ports`. */
 export const register = Effect.fn("register")(function* (ports: Ports) {
   const fs = yield* FileSystem.FileSystem
   const host = yield* hostname
@@ -121,7 +114,6 @@ export const register = Effect.fn("register")(function* (ports: Ports) {
   return yield* reload.pipe(Effect.tapError(() => fs.remove(routeFile).pipe(Effect.ignore)))
 })
 
-/** Removes this checkout's route from the proxy. */
 export const unregister = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   yield* fs.remove(routeFile, { force: true })

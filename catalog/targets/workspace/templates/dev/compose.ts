@@ -2,7 +2,6 @@ import { Array, Effect, FileSystem } from "effect"
 import { composeRoutes, proxyHome, runningProxies } from "./proxy.ts"
 import { checked, exclusive, repoRoot, type Env } from "./stage.ts"
 
-// No `.env` file is read: every value a Compose file names comes from this CLI.
 const compose = (project: string, files: ReadonlyArray<string>) => [
   "compose",
   "--env-file",
@@ -12,7 +11,6 @@ const compose = (project: string, files: ReadonlyArray<string>) => [
   ...Array.flatMap(files, (file) => ["--file", `${repoRoot}/dev/${file}`]),
 ]
 
-/** The machine's PostgreSQL, one for every checkout of every app made from this template. */
 export const services = compose("dev-postgres", ["services.yaml"])
 
 const proxy = compose(
@@ -32,7 +30,6 @@ const up = (project: ReadonlyArray<string>, env: Env = {}) =>
 const locked = <A, E, R>(change: Effect.Effect<A, E, R>) =>
   exclusive(`${proxyHome}/deploy.pid`).pipe(Effect.andThen(change), Effect.scoped)
 
-/** Starts the machine's PostgreSQL when it is not running. */
 export const startPostgres = locked(up(services))
 
 // Docker would create a missing bind-mount source as root; on Linux Caddy runs as this user and could not write it.
@@ -46,7 +43,6 @@ const prepareProxyHome = Effect.gen(function* () {
   yield* fs.copyFile(`${repoRoot}/dev/Caddyfile`, `${proxyHome}/Caddyfile`)
 })
 
-/** Starts the machine's HTTPS proxy, unless one that serves the routes folder runs already. */
 export const startProxy = Effect.gen(function* () {
   const running = yield* runningProxies
 
@@ -55,8 +51,6 @@ export const startProxy = Effect.gen(function* () {
   }
 })
 
-/** Removes the machine's PostgreSQL and every checkout's database on it. */
 export const servicesDown = locked(checked("docker", [...services, "down", "--volumes"]))
 
-/** Removes the proxy that `proxy.yaml` started; a proxy another Compose project or tool started stays. */
 export const proxyDown = locked(checked("docker", [...proxy, "down"], { env: proxyEnv }))
