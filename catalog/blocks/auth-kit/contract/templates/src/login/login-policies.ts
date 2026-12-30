@@ -32,7 +32,6 @@ export class LoginNotRecentHttpError extends Schema.TaggedError<LoginNotRecentHt
     message: errorMessage(
       "You logged in too long ago to do this. Please log in again to confirm that it is you.",
     ),
-    email: Schema.String,
   },
   { httpApiStatus: 401 },
 ) {}

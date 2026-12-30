@@ -261,7 +261,7 @@ layer(testLayer())("Login", (it) => {
       yield* TestClock.adjust("10 minutes")
       yield* browser.session.getCurrentUser()
       const refusal = yield* Effect.flip(browser.authenticator.setUpAuthenticator())
-      assert.deepStrictEqual(refusal, LoginNotRecentHttpError.make({ email }))
+      assert.deepStrictEqual(refusal, LoginNotRecentHttpError.make({}))
 
       yield* logIn(browser, email)
       yield* browser.authenticator.setUpAuthenticator()

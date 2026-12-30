@@ -1,8 +1,8 @@
 import { Api } from "@repo/contract/api"
 import { AuthenticatorCode } from "@repo/domain/two-factor"
-import { Array, Effect, Layer, Option, Schema } from "effect"
+import { Array, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui"
+import { Command, Component, Head, Router, UiHttpApi, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { renderSVG } from "uqr"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
@@ -11,6 +11,7 @@ import { Button } from "../components/ui/button.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
+import { AppRoute } from "../routes.ts"
 import { cleanCode } from "./login-form.ts"
 
 export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
@@ -68,9 +69,6 @@ export class DisableAuthenticator extends UiHttpApi.CommandService<DisableAuthen
   },
 ) {}
 
-/** Loads the app anew: nothing the person saw stays in the page for whoever logs in next. */
-const RestartApp = Command.make("RestartApp", {}, () => Effect.sync(() => window.location.assign("/")))
-
 const SecurityPageMessage = UiSchema.TaggedEnum({
   ClickedLogOut: {},
   SucceededLogOut: {},
@@ -114,7 +112,8 @@ export const SecurityPageNoDeps = Html.component({
           Command.match({ onSuccess: () => SecurityPageMessage.SucceededLogOut(), onFailure }),
         ),
       ),
-    SucceededLogOut: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)),
+    // A full load: nothing the person saw stays in the page for whoever logs in next.
+    SucceededLogOut: ($) => $.run(Router.Load.make({ href: AppRoute.Index.href() }).pipe(Command.asNoop)),
     ClickedLogOutOtherBrowsers: ($) =>
       $.set(initial).run(
         LogOutOtherBrowsers.make({}).pipe(

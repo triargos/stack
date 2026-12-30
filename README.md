@@ -65,7 +65,7 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 Requests act for a `CurrentUser { id, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `auth-kit` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
-- `--target web/:login-page` (brings the `ui` block): the dialog that asks the person to log in when a request needs it, and `/security`.
+- `--target web/:login-page` (brings the `ui` block): the pages `/login` and `/security`. A request that is refused with a 401 loads `/login`, which leads back to where the person was. Both ways are full page loads, so nothing of an earlier login stays in the page. Unsaved input is lost too.
 
 The app's login is one declaration, in code it owns. Another method or rule is one more entry:
 

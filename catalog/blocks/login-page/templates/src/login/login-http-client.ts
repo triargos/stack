@@ -1,40 +1,30 @@
-import { Effect, Layer, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
-import { LoginPrompt, LoginPromptLayer } from "./login-prompt.ts"
+import { Effect, Layer } from "effect"
+import { FetchHttpClient, HttpClient } from "effect/http"
+import { Router } from "effect/ui"
+import { AppRoute } from "../routes.ts"
 
-const readEmail = (response: HttpClientResponse.HttpClientResponse) =>
-  response.pipe(
-    HttpClientResponse.schemaBodyJson(Schema.Struct({ email: Schema.String })),
-    Effect.map(({ email }) => email),
-    Effect.option,
-  )
-
+/** A refused request loads the login page, and so drops everything this page still holds. */
 export const LoginHttpClientLayerNoDeps = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
-    const loginPrompt = yield* LoginPrompt
+    const router = yield* Router.Router
 
-    return HttpClient.transform(client, (send) => {
-      const sendLoggedIn: typeof send = Effect.gen(function* () {
-        const response = yield* send
+    const loadLoginPage = Effect.suspend(() => {
+      const { route, url } = router.location()
 
-        if (response.status !== 401) {
-          return response
-        }
+      if (AppRoute.guards.Login(route)) {
+        return Effect.void
+      }
 
-        const email = yield* readEmail(response)
-        const loggedIn = yield* loginPrompt.requestLogin(email)
-
-        return loggedIn ? yield* sendLoggedIn : response
-      })
-
-      return sendLoggedIn
+      return router.load(AppRoute.Login.href({ search: { returnTo: url } })).pipe(
+        // The page is on its way out: an error would only flash.
+        Effect.flatMap((outcome) => (outcome === "navigated" ? Effect.never : Effect.void)),
+      )
     })
+
+    return HttpClient.tap(client, ({ status }) => (status === 401 ? loadLoginPage : Effect.void))
   }),
 )
 
-export const LoginHttpClientLayer = LoginHttpClientLayerNoDeps.pipe(
-  Layer.provide(FetchHttpClient.layer),
-  Layer.provideMerge(LoginPromptLayer),
-)
+export const LoginHttpClientLayer = LoginHttpClientLayerNoDeps.pipe(Layer.provide(FetchHttpClient.layer))

@@ -11,6 +11,6 @@ const Mounted = Effect.fromNullishOr(document.getElementById("app")).pipe(
   Layer.unwrap,
 )
 
-const Platform = Layer.mergeAll(BrowserRouter.layer({ routes: AppRoute }), HttpClientLayer)
+const Platform = HttpClientLayer.pipe(Layer.provideMerge(BrowserRouter.layer({ routes: AppRoute })))
 
 Layer.launch(Mounted.pipe(Layer.provide(Platform))).pipe(BrowserRuntime.runMain)

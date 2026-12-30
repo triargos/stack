@@ -1,40 +1,51 @@
-import { Schema } from "effect"
-import { Command, Component, Head, Router, UiSchema } from "effect/ui"
+import { Option, Schema } from "effect"
+import { Command, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
-import { CloseLoginPrompt, CloseLoginPromptLayer } from "./login-dialog.ts"
 import { LoginForm } from "./login-form.ts"
 
-const AppNavigation = Router.navigable(AppRoute)
+const LoginPageMessage = UiSchema.TaggedEnum({ LoggedInLoginForm: {} })
 
-const LoginPageMessage = UiSchema.TaggedEnum({ LoggedInLoginForm: {}, CompletedCloseLoginPrompt: {} })
+/** Anyone can write a link to the login page. A printed route is always a path of this app. */
+export const getReturnPath = (returnTo: string) =>
+  AppRoute.parse(returnTo).pipe(
+    Option.map(AppRoute.print),
+    Option.getOrElse(() => AppRoute.Index.href()),
+  )
 
-export const LoginPageNoDeps = Html.component({
+export const LoginPage = Html.component({
   name: "LoginPage",
-  props: Schema.Struct({ code: Schema.optionalKey(Schema.String) }),
+  props: Schema.Struct({
+    code: Schema.optionalKey(Schema.String),
+    returnTo: Schema.optionalKey(Schema.String),
+  }),
   model: Schema.Null,
   message: LoginPageMessage,
 }).make({
   init: () => null,
   update: {
-    LoggedInLoginForm: ($) =>
-      $.run(
-        CloseLoginPrompt.make({ loggedIn: true }).pipe(
-          Command.map(() => LoginPageMessage.CompletedCloseLoginPrompt()),
-        ),
-      ),
-    CompletedCloseLoginPrompt: ($) => $.run(AppNavigation.Index.replace().pipe(Command.asNoop)),
+    LoggedInLoginForm: ($) => {
+      const { returnTo = "/" } = $.props
+
+      return $.run(Router.Load.make({ href: getReturnPath(returnTo) }).pipe(Command.asNoop))
+    },
   },
   head: () => [Head.title("Log in")],
   view: (h) => {
-    const { code } = h.props
+    const { code, returnTo } = h.props
 
     return h.section.class("mx-auto flex max-w-sm flex-col gap-6").children(
       h.header
         .class("flex flex-col gap-1")
         .children(
           h.h1("Log in"),
-          h.p.class("text-muted-foreground").children("We'll email you a code, so there is no password."),
+          h.p
+            .class("text-muted-foreground")
+            .children(
+              returnTo === undefined
+                ? "We'll email you a code, so there is no password."
+                : "Please log in to continue. We'll email you a code, so there is no password.",
+            ),
         ),
       LoginForm(h, {
         props: code === undefined ? {} : { code },
@@ -47,5 +58,3 @@ export const LoginPageNoDeps = Html.component({
     )
   },
 })
-
-export const LoginPage = LoginPageNoDeps.pipe(Component.provide(CloseLoginPromptLayer))

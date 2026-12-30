@@ -43,15 +43,12 @@ const readLoginCode = async (email: string, except?: string): Promise<string> =>
 }
 
 const confirmEmail = async (page: Page, email: string, previousCode?: string) => {
-  const newLogin = page.getByRole("textbox", { name: "Email" })
-  const sendCode = page.getByRole("button", { name: "Email me a code" })
-  await sendCode.waitFor()
-  if (await newLogin.isVisible()) await newLogin.fill(email)
-  await sendCode.click()
+  await page.getByRole("textbox", { name: "Email" }).fill(email)
+  await page.getByRole("button", { name: "Email me a code" }).click()
   await page.getByRole("textbox", { name: "Code from the email" }).waitFor()
   const code = await readLoginCode(email, previousCode)
   await page.getByRole("textbox", { name: "Code from the email" }).fill(code)
-  await page.getByRole("dialog").getByRole("button", { name: "Log in" }).click()
+  await page.getByRole("button", { name: "Log in" }).click()
   return code
 }
 
@@ -91,7 +88,7 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   await page.goto(`${url}/security`)
   await confirmEmail(page, email, code)
   await page.getByRole("textbox", { name: "recovery code" }).fill(recoveryCode)
-  await page.getByRole("dialog").getByRole("button", { name: "Log in" }).click()
+  await page.getByRole("button", { name: "Log in" }).click()
   await page.getByText(`You are logged in as ${email}.`).waitFor()
 
   if (violations.length > 0) throw new Error(violations.join("\n"))

@@ -8,7 +8,7 @@ import { Web } from "../web/web.ts"
 export const LoginPage = Catalog.module("login-page", {
   title: "Login page",
   description:
-    "Asks the person to log in when a request needs it, and a /security page for two-factor authentication",
+    "The /login page, which a request that needs a login leads to, and a /security page for two-factor authentication",
   on: [Web],
   supportedRuntimes: ["node"],
   dependencies: [
@@ -20,7 +20,7 @@ export const LoginPage = Catalog.module("login-page", {
     replaceTemplate("src/http-client.ts", { from: "blocks/login-page/replacements", over: "blocks/web/web" }),
     ...addPage({
       route: "Login",
-      url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String) } })',
+      url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String), returnTo: Schema.optionalKey(Schema.String) } })',
       urlUsesSchema: true,
       name: "LoginPage",
       from: "./login/login-page.ts",
@@ -33,10 +33,6 @@ export const LoginPage = Catalog.module("login-page", {
       from: "./login/security-page.ts",
       view: "() => SecurityPage(h, {})",
     }),
-    Catalog.typescript(Catalog.targetPath("src/app.ts"), {
-      from: "./login/login-dialog.ts",
-      named: ["LoginDialog"],
-    }).callArgument({ target: "App", call: "h.main", argument: "LoginDialog(h, {})" }),
     Catalog.packageJson().workspace("@repo/auth-kit"),
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().dependency("uqr", "0.1.3"),

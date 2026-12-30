@@ -88,17 +88,14 @@ const focus = (input: typeof EmailInput) => HtmlCommand.focus(input, () => Compo
 
 export const LoginFormNoDeps = Html.component({
   name: "LoginForm",
-  props: Schema.Struct({
-    email: Schema.optionalKey(Schema.String),
-    code: Schema.optionalKey(Schema.String),
-  }),
+  props: Schema.Struct({ code: Schema.optionalKey(Schema.String) }),
   model: LoginFormModel,
   message: LoginFormMessage,
   events: LoginFormEvents,
 }).make({
   init: ($) => {
-    const { email = "", code = "" } = $.props
-    const model = { step: "Email" as const, email, code: "", error: "" }
+    const { code = "" } = $.props
+    const model = { step: "Email" as const, email: "", code: "", error: "" }
 
     return Option.match(Schema.decodeOption(LoginCode)(code), {
       onNone: () => $.set(model),
@@ -157,24 +154,21 @@ export const LoginFormNoDeps = Html.component({
         .style({ viewTransitionName: "login-step" })
         .on("submit", LoginFormMessage.SubmittedEmail())
         .children(
-          h.props.email === undefined
-            ? FieldPrimitive(h, {
-                props: { invalid: error !== "" },
-                view: (field) =>
-                  Field(h, { field }).children(
-                    FieldLabel(h, { field }).children("Email"),
-                    Input(h, {
-                      element: field.control(h.input),
-                      props: { value: email },
-                      onUpdate: ({ value }) => LoginFormMessage.UpdatedEmail({ email: value }),
-                    })
-                      .ref(EmailInput)
-                      .attrs({ type: "email", autocomplete: "email", placeholder: "you@example.com" }),
-                    FieldError(h, { field })?.children(error),
-                  ),
-              })
-            : h.p.class("text-sm").children(`We'll send a code to ${email}.`),
-          h.props.email !== undefined && error !== "" && FieldError(h).children(error),
+          FieldPrimitive(h, {
+            props: { invalid: error !== "" },
+            view: (field) =>
+              Field(h, { field }).children(
+                FieldLabel(h, { field }).children("Email"),
+                Input(h, {
+                  element: field.control(h.input),
+                  props: { value: email },
+                  onUpdate: ({ value }) => LoginFormMessage.UpdatedEmail({ email: value }),
+                })
+                  .ref(EmailInput)
+                  .attrs({ type: "email", autocomplete: "email", placeholder: "you@example.com" }),
+                FieldError(h, { field })?.children(error),
+              ),
+          }),
           Button(h, { props: { type: "submit", disabled: running } })
             .attr("aria-busy", running ? "true" : undefined)
             .children("Email me a code"),
