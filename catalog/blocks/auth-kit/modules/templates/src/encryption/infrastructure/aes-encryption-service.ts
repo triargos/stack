@@ -9,6 +9,9 @@ const encoder = new TextEncoder()
 
 const decoder = new TextDecoder()
 
+const toJsonText = <A>(schema: Schema.Codec<A, unknown>) =>
+  schema.pipe(Schema.toCodecJson, Schema.fromJsonString)
+
 const make = Effect.gen(function* () {
   const aead = yield* Aead.Aead
   const secureRandom = yield* SecureRandom.SecureRandom
@@ -16,10 +19,10 @@ const make = Effect.gen(function* () {
 
   return EncryptionService.of({
     encrypt: Effect.fn("AesEncryptionService.encrypt")(function* <A>(
-      schema: Schema.Codec<A, Schema.Json>,
+      schema: Schema.Codec<A, unknown>,
       value: A,
     ) {
-      const text = yield* Schema.encodeEffect(Schema.fromJsonString(schema))(value)
+      const text = yield* Schema.encodeEffect(toJsonText(schema))(value)
       const nonce = yield* secureRandom.randomBytes(algorithm.nonceLength)
 
       const ciphertext = yield* aead.encrypt(key, encoder.encode(text), { nonce })
@@ -28,7 +31,7 @@ const make = Effect.gen(function* () {
     }, Effect.orDie),
 
     decrypt: Effect.fn("AesEncryptionService.decrypt")(function* <A>(
-      schema: Schema.Codec<A, Schema.Json>,
+      schema: Schema.Codec<A, unknown>,
       encrypted: string,
     ) {
       const bytes = yield* Effect.fromResult(Base64.decode(encrypted))
@@ -37,7 +40,7 @@ const make = Effect.gen(function* () {
 
       const text = yield* aead.decrypt(key, ciphertext, { nonce })
 
-      return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(decoder.decode(text))
+      return yield* Schema.decodeEffect(toJsonText(schema))(decoder.decode(text))
     }, Effect.orDie),
   })
 })

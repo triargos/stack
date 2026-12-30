@@ -11,7 +11,7 @@ const DAYS_KEPT = 30
 /** Far more than a login needs. Without an end, a browser could make its row grow forever. */
 const MAX_STEPS = 50
 
-const Steps = Schema.Array(LoginStep)
+const Steps = LoginStep.pipe(Schema.Array, Schema.toCodecJson)
 
 const make = Effect.gen(function* () {
   const db = yield* Db

@@ -12,11 +12,13 @@ import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from "effe
 import { SqlClient } from "effect/sql"
 import { SessionService } from "../application/session-service.ts"
 
+const LoginJson = Schema.toCodecJson(Login)
+
 const NewSession = Schema.Struct({ userId: Schema.String, login: Schema.Json })
 
 const FoundSession = Schema.Struct({
   user: Schema.Struct({ id: UserId, email: Schema.String, name: Schema.String }),
-  session: Schema.Struct({ login: Login }),
+  session: Schema.Struct({ login: LoginJson }),
 })
 
 /** `SERVER_ONLY`: no URL reaches these. */
@@ -126,7 +128,7 @@ const make = Effect.gen(function* () {
 
   return SessionService.of({
     create: Effect.fn("SessionService.create")(function* ({ userId, login }) {
-      const body = { userId, login: yield* Effect.orDie(Schema.encodeEffect(Login)(login)) }
+      const body = { userId, login: yield* Effect.orDie(Schema.encodeEffect(LoginJson)(login)) }
       yield* end
       yield* deleteExpiredSessions
       yield* changeSession((api, headers) => api.createSession({ headers, body, returnHeaders: true }))

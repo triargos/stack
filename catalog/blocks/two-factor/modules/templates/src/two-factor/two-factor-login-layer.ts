@@ -11,26 +11,34 @@ import { Effect, Layer } from "effect"
 import { AuthenticatorTwoFactorServiceLayer } from "./application/authenticator-two-factor-service.ts"
 import { TwoFactorService } from "./application/two-factor-service.ts"
 
-export const TwoFactorLoginLayerNoDeps = AuthMethod.secondFactorLayer(TwoFactorLogin, {
-  confirm: Effect.fnUntraced(function* ({ code }) {
-    const { email } = yield* CurrentLogin
+export const TwoFactorLoginLayerNoDeps = AuthMethod.secondFactorLayer(
+  TwoFactorLogin,
+  Effect.gen(function* () {
     const twoFactor = yield* TwoFactorService
 
-    yield* twoFactor
-      .useCode(email, code)
-      .pipe(Effect.catchTag("TwoFactorCodeInvalidError", () => TwoFactorCodeInvalidHttpError.make({})))
+    return {
+      confirm: Effect.fnUntraced(function* ({ code }) {
+        const { email } = yield* CurrentLogin
+
+        yield* twoFactor
+          .useCode(email, code)
+          .pipe(Effect.catchTag("TwoFactorCodeInvalidError", () => TwoFactorCodeInvalidHttpError.make({})))
+      }),
+    } satisfies AuthMethod.SecondFactorHandlers<typeof TwoFactorLogin>
   }),
-})
+)
 
 export const TwoFactorPolicyLayerNoDeps = AuthPolicy.layer(
   TwoFactorPolicy,
-  Effect.fnUntraced(function* (login) {
+  Effect.gen(function* () {
     const twoFactor = yield* TwoFactorService
 
-    const isMissing =
-      !hasAuthenticatedWith(login, TwoFactorLogin) && (yield* twoFactor.isEnabled(login.email))
+    return Effect.fnUntraced(function* (login) {
+      const isMissing =
+        !hasAuthenticatedWith(login, TwoFactorLogin) && (yield* twoFactor.isEnabled(login.email))
 
-    return yield* isMissing ? TwoFactorRequiredHttpError.make({}) : Effect.void
+      return yield* isMissing ? TwoFactorRequiredHttpError.make({}) : Effect.void
+    })
   }),
 )
 

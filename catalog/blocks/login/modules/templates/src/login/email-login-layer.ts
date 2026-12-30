@@ -26,24 +26,25 @@ It works once, for 15 minutes. Give the code to nobody. If you didn't ask for it
 `,
 })
 
-export const EmailLoginLayerNoDeps = Layer.unwrap(
+const EmailChallenge = Schema.Struct({ email: EmailAddress, code: LoginCode })
+
+export const EmailLoginLayerNoDeps = AuthMethod.layer(
+  EmailLogin,
+  EmailChallenge,
   Effect.gen(function* () {
     const baseUrl = yield* Config.String("BASE_URL")
+    const users = yield* UserService
+    const emails = yield* EmailService
+    const secureRandom = yield* SecureRandom.SecureRandom
+    const withRateLimit = yield* RateLimiter.makeWithRateLimiter
 
-    return AuthMethod.layer(EmailLogin, {
-      challenge: Schema.Struct({ email: EmailAddress, code: LoginCode }),
-
+    return {
       start: Effect.fnUntraced(function* ({ email }) {
-        const users = yield* UserService
-        const emails = yield* EmailService
-        const secureRandom = yield* SecureRandom.SecureRandom
-        const withRateLimit = yield* RateLimiter.makeWithRateLimiter
-        const network = yield* getClientNetwork
-
         yield* users
           .requireAllowedDomain(email)
           .pipe(Effect.catchTag("DomainNotAllowedError", () => DomainNotAllowedHttpError.make({})))
 
+        const network = yield* getClientNetwork
         const number = yield* secureRandom.intBetween(0, 99_999_999)
         const code = LoginCode.make(String.padStart(8, "0")(`${number}`))
 
@@ -62,7 +63,7 @@ export const EmailLoginLayerNoDeps = Layer.unwrap(
         code === challenge.code
           ? Effect.succeed({ email: challenge.email })
           : Effect.fail(LoginCodeInvalidHttpError.make({})),
-    })
+    } satisfies AuthMethod.Handlers<typeof EmailLogin, typeof EmailChallenge>
   }),
 )
 

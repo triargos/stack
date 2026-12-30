@@ -36,26 +36,35 @@ const TestLogin = AuthMethod.make("Test", {
   confirm: { payload: Schema.Struct({ code: Code }), error: [CodeInvalidError] },
 })
 
-const TestLoginLayer = AuthMethod.layer(TestLogin, {
-  challenge: Schema.Struct({ email: EmailAddress }),
-  start: ({ email }) => Effect.succeed({ challenge: { email } }),
-  confirm: ({ code }, { email }) =>
-    code === "right" ? Effect.succeed({ email }) : Effect.fail(CodeInvalidError.make({})),
-})
+const TestLoginLayer = AuthMethod.layer(
+  TestLogin,
+  Schema.Struct({ email: EmailAddress }),
+  Effect.succeed({
+    start: ({ email }) => Effect.succeed({ challenge: { email } }),
+    confirm: ({ code }, { email }) =>
+      code === "right" ? Effect.succeed({ email }) : Effect.fail(CodeInvalidError.make({})),
+  }),
+)
 
 class TestLoginService extends AuthFlow.Service<TestLoginService>()("TestLoginService", {
   methods: [TestLogin],
   policies: [],
 }) {}
 
-const TestLoginServiceLayer = AuthFlow.layer(TestLoginService, {
-  onSuccess: Effect.fnUntraced(function* (login) {
+const TestLoginServiceLayer = Layer.effect(
+  TestLoginService,
+  Effect.gen(function* () {
     const users = yield* UserService
     const sessions = yield* SessionService
-    const user = yield* users.findOrCreate(login.email)
-    yield* sessions.create({ userId: user.id, login })
+
+    return {
+      onSuccess: Effect.fnUntraced(function* (login) {
+        const user = yield* users.findOrCreate(login.email)
+        yield* sessions.create({ userId: user.id, login })
+      }),
+    }
   }),
-})
+)
 
 const Me = Schema.Struct({ email: Schema.String, methods: Schema.Array(Schema.String) })
 
