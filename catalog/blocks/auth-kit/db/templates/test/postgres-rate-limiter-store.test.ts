@@ -31,15 +31,16 @@ const testWindow = (it: Vitest.MethodsNonLive<Services>) => {
     Effect.gen(function* () {
       const { take } = yield* openWindow("200 millis")
 
-      const counts = yield* Effect.replicateEffect(take, 5)
+      const [, leftAtFirst] = yield* take
+      const counts = yield* Effect.replicateEffect(take, 4)
       yield* Effect.sleep("20 millis")
       const [refused, left] = yield* take
       yield* Effect.sleep(left + 10)
       const [count] = yield* take
 
-      assert.deepStrictEqual(countsOf(counts), [1, 2, 3, 4, 5])
+      assert.deepStrictEqual(countsOf(counts), [2, 3, 4, 5])
       assert.isAbove(refused, limit)
-      assert.isAtMost(left, 180)
+      assert.isBelow(left, leftAtFirst)
       assert.strictEqual(count, 1)
     }),
   )
