@@ -46,6 +46,8 @@ export default defineConfig({
       "effecttsgo/experimental-api-usage": "off",
       // Asks every exported multi-argument function for a data-last overload (anti-slop turns it off too).
       "effecttsgo/missing-pipeable-signature": "off",
+      // The `_tag` already keeps two errors with the same fields apart.
+      "effecttsgo/schema-class-missing-brand": "off",
       // boundaries/no-process-env reports the same line, and also destructuring and globalThis.process.
       "effecttsgo/process-env": "off",
       "effecttsgo/process-env-in-effect": "off",

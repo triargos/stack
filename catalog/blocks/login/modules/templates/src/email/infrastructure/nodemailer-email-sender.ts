@@ -2,10 +2,9 @@ import { Config, Console, Effect, Layer, Redacted, Schema } from "effect"
 import { createTransport } from "nodemailer"
 import { type Email, EmailSender } from "../application/email-sender.ts"
 
-class EmailNotSentError extends Schema.TaggedError<EmailNotSentError, { readonly brand: unique symbol }>()(
-  "EmailNotSentError",
-  { cause: Schema.Defect() },
-) {}
+class EmailNotSentError extends Schema.TaggedError<EmailNotSentError>()("EmailNotSentError", {
+  cause: Schema.Defect(),
+}) {}
 
 /** `EMAIL_URL` for development: emails go to the terminal. */
 const consoleUrl = "console:"

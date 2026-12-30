@@ -22,7 +22,7 @@ export const repoRoot = parent(import.meta.dirname)
 
 const local = `${repoRoot}/.dev`
 
-export class DevError extends Schema.TaggedError<DevError, { readonly brand: unique symbol }>()("DevError", {
+export class DevError extends Schema.TaggedError<DevError>()("DevError", {
   message: Schema.String,
 }) {
   override get [CliError.userMessage]() {
@@ -135,7 +135,7 @@ type PidFile = Data.TaggedEnum<{
 
 const PidFile = Data.taggedEnum<PidFile>()
 
-class HeldError extends Schema.TaggedError<HeldError, { readonly brand: unique symbol }>()("HeldError", {
+class HeldError extends Schema.TaggedError<HeldError>()("HeldError", {
   pid: Schema.String,
 }) {}
 

@@ -7,10 +7,7 @@ import { Db, DbLayer } from "../src/db.ts"
 import { migrateDatabase } from "../src/migrations.ts"
 import { authorTable, postTable } from "./tables.ts"
 
-class RolledBack extends Schema.TaggedError<RolledBack, { readonly brand: unique symbol }>()(
-  "RolledBack",
-  {},
-) {}
+class RolledBack extends Schema.TaggedError<RolledBack>()("RolledBack", {}) {}
 
 const migrateTestTables = migrateDatabase("test/migrations")
 
