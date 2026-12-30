@@ -79,7 +79,9 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   const code = await confirmEmail(page, email)
   await page.getByRole("button", { name: "Turn on" }).click()
   const secret = await page.locator("code").innerText()
-  await page.getByRole("textbox", { name: "Code from the app" }).fill(authenticatorCode(secret))
+  await page
+    .getByRole("textbox", { name: "Code from the app" })
+    .fill(authenticatorCode(secret).replace(/^.../, "$& "))
   await page.getByRole("button", { name: "Confirm" }).click()
   const recoveryCodes = page.getByRole("region", { name: "Recovery codes" }).getByRole("listitem")
   const recoveryCode = await recoveryCodes.first().innerText()

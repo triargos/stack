@@ -28,7 +28,6 @@ const loginRequests = Subscription.make(
   ),
 )
 
-/** What `LoginPrompt` asks, over whatever page is open: nothing typed there is lost. */
 export const LoginDialogNoDeps = Html.component({
   name: "LoginDialog",
   model: Schema.Struct({ request: Schema.Option(LoginRequest) }),

@@ -56,6 +56,16 @@ With the `ui` block, build pages from the shadcn-effect components in `src/compo
 - Each file's comments show how to use its component. Import it as `../components/ui/button.ts`.
 - Lint and format skip these files, and nobody edits them: `ui:add` stops at an edited one, with the rest not added. Change how they look in `src/style.css`, as its last rules do, or with a `class`.
 
+## HTTP errors
+
+A service fails with domain errors, which know nothing of HTTP. Only the edge names an `…HttpError` and its status: a controller, or the layer of an AuthKit method or policy. It turns each one over with `catchTag`:
+
+```ts
+useCode(email, code).pipe(
+  Effect.catchTag("TwoFactorCodeInvalidError", () => TwoFactorCodeInvalidHttpError.make({})),
+)
+```
+
 People read the `message` of an `…HttpError`. It says what happened, what that means for them, and what to do next, and the page has to offer that next step:
 
 > This login has expired and cannot be used to proceed. Please start again.

@@ -16,3 +16,46 @@ export const replaceTemplate = (
   Catalog.copy(`${from}/templates/${file}`, Catalog.targetPath(file), {
     previousContents: Catalog.template(`${over}/templates/${file}`),
   })
+
+export const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
+
+export const addToApi = (name: string, from: string, argument = name) =>
+  Catalog.typescript(Catalog.targetPath("src/api.ts"), { from, named: [name] }).callArgument({
+    target: "Api",
+    call: 'HttpApi.make("api").add',
+    argument,
+  })
+
+export const addTable = (field: string, name: string, from: string) =>
+  Catalog.typescript(Catalog.targetPath("src/schema.ts"), { from, named: [name] }).objectField({
+    target: "relations",
+    call: "defineRelations",
+    field,
+    value: name,
+  })
+
+const routes = Catalog.targetPath("src/routes.ts")
+
+const effectSchema = Catalog.typescript(routes, { from: "effect", named: ["Schema"] })
+
+export const addPage = (page: {
+  readonly route: string
+  readonly url: string
+  readonly urlUsesSchema?: true
+  readonly name: string
+  readonly from: string
+  readonly view: string
+}) => [
+  (page.urlUsesSchema ? effectSchema : Catalog.typescript(routes)).objectField({
+    target: "AppRoute",
+    call: "Route.union",
+    field: page.route,
+    value: page.url,
+  }),
+  Catalog.typescript(Catalog.targetPath("src/app.ts"), { from: page.from, named: [page.name] }).objectField({
+    target: "App",
+    call: "AppRoute.match",
+    field: page.route,
+    value: page.view,
+  }),
+]

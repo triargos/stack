@@ -1,0 +1,95 @@
+import * as Catalog from "@stack-effect/author"
+import { ContractPackage } from "../../targets/contract/contract.ts"
+import { DbPackage } from "../../targets/db/db.ts"
+import { DomainPackage } from "../../targets/domain/domain.ts"
+import { ModulesPackage } from "../../targets/modules/modules.ts"
+import { Server } from "../../targets/server/server.ts"
+import { addTable, addToApi, copyTemplates, exportFile } from "../../templates.ts"
+import { AuthKit } from "../auth-kit/auth-kit.ts"
+import { Email } from "../email/email.ts"
+
+const TwoFactorDomain = Catalog.module("two-factor-domain", {
+  title: "Two-factor: domain",
+  description: "Authenticator secrets, the codes, recovery codes, and the AuthenticatorRepository port",
+  visibility: "internal",
+  on: [DomainPackage],
+  supportedRuntimes: ["node"],
+  contributions: [
+    copyTemplates("blocks/two-factor/domain"),
+    exportFile("./two-factor", "./src/two-factor/two-factor.ts"),
+    exportFile("./two-factor-error", "./src/two-factor/two-factor-error.ts"),
+    exportFile("./authenticator-repository", "./src/two-factor/authenticator-repository.ts"),
+  ],
+})
+
+const TwoFactorContract = Catalog.module("two-factor-contract", {
+  title: "Two-factor: contract",
+  description:
+    "TwoFactorLogin and TwoFactorPolicy for a login, and the endpoints that set up an authenticator",
+  visibility: "internal",
+  on: [ContractPackage],
+  supportedRuntimes: ["node"],
+  contributions: [
+    copyTemplates("blocks/two-factor/contract"),
+    exportFile("./two-factor-login", "./src/two-factor/two-factor-login.ts"),
+    exportFile("./authenticator-api", "./src/two-factor/authenticator-api.ts"),
+    addToApi("AuthenticatorApi", "./two-factor/authenticator-api.ts"),
+  ],
+})
+
+const TwoFactorDb = Catalog.module("two-factor-db", {
+  title: "Two-factor: db",
+  description: "The authenticator table and its migration",
+  visibility: "internal",
+  on: [DbPackage],
+  supportedRuntimes: ["node"],
+  contributions: [
+    copyTemplates("blocks/two-factor/db"),
+    exportFile("./authenticator-table", "./src/authenticator-table.ts"),
+    addTable("authenticator", "authenticatorTable", "./authenticator-table.ts"),
+  ],
+})
+
+const TwoFactorModules = Catalog.module("two-factor-modules", {
+  title: "Two-factor: modules",
+  description: "The TwoFactorService port, and its layer on authenticator apps",
+  visibility: "internal",
+  on: [ModulesPackage],
+  supportedRuntimes: ["node"],
+  contributions: [
+    copyTemplates("blocks/two-factor/modules"),
+    exportFile("./authenticator-service", "./src/two-factor/application/authenticator-service.ts"),
+    exportFile("./authenticator-codes", "./src/two-factor/application/authenticator-codes.ts"),
+  ],
+})
+
+export const TwoFactor = Catalog.module("two-factor", {
+  title: "Two-factor",
+  description: "An authenticator app or a recovery code as the second step of a login, for who turns it on",
+  on: [Server],
+  supportedRuntimes: ["node"],
+  dependencies: [
+    Catalog.requiresModule(AuthKit, { on: Server.named("") }),
+    Catalog.requiresModule(Email, { on: Server.named("") }),
+    Catalog.requiresModule(TwoFactorDomain, { on: DomainPackage }),
+    Catalog.requiresModule(TwoFactorContract, { on: ContractPackage }),
+    Catalog.requiresModule(TwoFactorDb, { on: DbPackage }),
+    Catalog.requiresModule(TwoFactorModules, { on: ModulesPackage }),
+  ],
+  contributions: [
+    copyTemplates("blocks/two-factor/server"),
+    Catalog.mergeLayer(Catalog.targetPath("src/main.ts"), {
+      into: "Controllers",
+      from: "./two-factor/authenticator-controller.ts",
+      name: "AuthenticatorControllerLayer",
+    }),
+  ],
+})
+
+export const twoFactorDefinitions = [
+  TwoFactorDomain,
+  TwoFactorContract,
+  TwoFactorDb,
+  TwoFactorModules,
+  TwoFactor,
+]

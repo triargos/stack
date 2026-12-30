@@ -1,26 +1,17 @@
 import type { UserId } from "@repo/domain/user"
-import { Context, type DateTime, Effect, Schema } from "effect"
+import { Context, Schema } from "effect"
 import { HttpApiMiddleware } from "effect/http-api"
+import { errorMessage } from "./error-message.ts"
 
-export class CurrentUser extends Context.Service<
-  CurrentUser,
-  {
-    readonly userId: UserId
-    readonly email: string
-    readonly name: string
-    readonly loggedInAt: DateTime.Utc
-  }
->()("@repo/contract/identity/CurrentUser") {}
+export type User = { readonly id: UserId; readonly email: string; readonly name: string }
+
+export class CurrentUser extends Context.Service<CurrentUser, User>()(
+  "@repo/contract/identity/CurrentUser",
+) {}
 
 export class UnauthenticatedHttpError extends Schema.TaggedError<UnauthenticatedHttpError>()(
   "UnauthenticatedHttpError",
-  {
-    message: Schema.String.pipe(
-      Schema.withConstructorDefault(
-        Effect.succeed("You are not logged in and cannot continue. Please log in first."),
-      ),
-    ),
-  },
+  { message: errorMessage("You are not logged in and cannot continue. Please log in first.") },
   { httpApiStatus: 401 },
 ) {}
 
