@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
+import { getErrorMessage } from "../error-message.ts"
 
 export class ListNotes extends UiHttpApi.QueryService<ListNotes>()("notes/ListNotes", {
   api: Api,
@@ -46,7 +47,7 @@ export const NotesPageNoDeps = Html.component({
         CreateNote.make({ payload: { text: $.model.text } }).pipe(
           Command.match({
             onSuccess: ({ noteId }) => NotesPageMessage.CreatedNote({ noteId }),
-            onFailure: ({ message }) => NotesPageMessage.FailedToCreateNote({ reason: message }),
+            onFailure: (error) => NotesPageMessage.FailedToCreateNote({ reason: getErrorMessage(error) }),
           }),
         ),
       ),
@@ -100,7 +101,9 @@ export const NotesPageNoDeps = Html.component({
           ),
         onFailure: () =>
           Alert(h, { variant: "destructive" }).children(
-            AlertDescription(h).children("The notes couldn't be loaded."),
+            AlertDescription(h).children(
+              "Your notes could not be loaded. Please reload the page to try again.",
+            ),
           ),
         onSuccess: ({ value: notes }) =>
           notes.length === 0

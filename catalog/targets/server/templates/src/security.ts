@@ -36,19 +36,11 @@ const addResponseHeaders = HttpEffect.appendPreResponseHandler((_, response) =>
 // A link from another site is a GET, and has to work. So a GET must not change anything.
 const safeMethods: ReadonlyArray<string> = ["GET", "HEAD", "OPTIONS"]
 
-/**
- * Stops cross-site request forgery: a page on `blog.example.com` posts to `app.example.com`, and the browser adds the
- * app's cookies, because `SameSite` counts both as one site. Browsers say in `sec-fetch-site` who asks, and no page can
- * change that. Without the header it is no browser, such as a webhook, and has nobody's cookies.
- */
+/** Another app on a sister subdomain gets our cookies with its requests, as `SameSite` allows it. */
 const isFromOtherSite = ({ headers, method }: HttpServerRequest.HttpServerRequest) =>
   !safeMethods.includes(method) && !["same-origin", "none"].includes(headers["sec-fetch-site"] ?? "none")
 
-/**
- * Behind a proxy, every request comes from the proxy's address, and all people would share one login limit. The real
- * address is in `x-forwarded-for`, which anyone can send: believed from everyone, a new made-up address would escape the
- * limit each time. The proxy in front of the server reaches it over a private network; nobody on the internet does.
- */
+/** Anyone can send `x-forwarded-for`, and escape the login limits with a made-up address: only our proxy is believed. */
 const isOwnProxy = (address: NetAddress.IpAddress) =>
   NetAddress.isLoopback(address) ||
   (NetAddress.isIpv4Address(address) ? NetAddress.isPrivate(address) : NetAddress.isUniqueLocal(address))

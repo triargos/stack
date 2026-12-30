@@ -14,7 +14,6 @@ class RolledBack extends Schema.TaggedError<RolledBack, { readonly brand: unique
 
 const migrateTestTables = migrateDatabase("test/migrations")
 
-/** Runs `test` with the tables of `test/migrations`, in a transaction that rolls back: the database keeps nothing. */
 const withTestTables = Effect.fn("withTestTables")(function* <A, E, R>(test: Effect.Effect<A, E, R>) {
   const db = yield* Db
 

@@ -16,7 +16,6 @@ const make = Effect.gen(function* () {
   const db = yield* Db
 
   return NoteRepository.of({
-    // The id is a fresh uuidv7, so no insert expects a clash: every failure dies.
     insertNote: Effect.fn("DrizzleNoteRepository.insertNote")(function* ({ after }: InsertNoteInput) {
       yield* db.insert(noteTable).values(noteRowFromNote(after)).pipe(Effect.orDie)
     }),

@@ -3,7 +3,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
-// The part of Pi's extension API this uses (docs/extensions.md); the package isn't a dependency of this repository.
 interface Context {
   readonly cwd: string
   readonly signal?: AbortSignal
@@ -43,8 +42,6 @@ const pnpm = (pi: Pi, context: Context, ...args: ReadonlyArray<string>) =>
 const contents = (file: string) => readFileSync(file, "utf8")
 
 export default function (pi: Pi) {
-  // After every edit: format the edited file. Pi's `edit` matches exact text, so the model is told when formatting
-  // changed the file it just wrote.
   pi.on("tool_result", async (event, context) => {
     if (
       event.isError ||
