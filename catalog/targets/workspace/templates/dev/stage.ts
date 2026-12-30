@@ -153,14 +153,15 @@ const holdPidFile = (file: string) =>
       ),
     )
 
-    const claim = Effect.flatMap(
-      found,
-      PidFile.$match({
+    const claim = Effect.gen(function* () {
+      const existing = yield* found
+
+      yield* PidFile.$match(existing, {
         Absent: () => Effect.void,
         Stale: () => fs.writeFileString(file, self),
-        Running: ({ pid }) => Effect.fail(HeldError.make({ pid })),
-      }),
-    )
+        Running: ({ pid }) => HeldError.make({ pid }),
+      })
+    })
 
     yield* fs.makeDirectory(parent(file), { recursive: true })
     yield* Effect.acquireRelease(claim, () => fs.remove(file).pipe(Effect.ignore))

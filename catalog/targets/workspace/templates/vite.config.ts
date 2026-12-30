@@ -190,6 +190,7 @@ export default defineConfig({
 
       "triargos/no-comment-banners": "error",
       "triargos/no-ignored-map-error": "error",
+      "triargos/no-unnecessary-fail": "error",
     },
     overrides: [
       {
