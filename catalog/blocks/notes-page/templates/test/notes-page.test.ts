@@ -54,7 +54,9 @@ layer(TestHost.layer())("NotesPage", (it) => {
       yield* play.type(textInput, "   ")
       yield* play.click("Create")
 
-      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Write some text for the note.")
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("The note is empty and cannot be saved. Please write some text first.")
       yield* play.expect(textInput).toHaveValue("   ")
     }),
   )

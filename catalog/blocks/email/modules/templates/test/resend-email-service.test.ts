@@ -14,7 +14,6 @@ const sent = () => Response.json({ data: [] })
 
 const refuseSecond = () => Response.json({ data: [], errors: [{ index: 1, message: "Invalid `to`" }] })
 
-/** Sends `count` emails at once, through a Resend that gives `answers` in turn. */
 const sendThrough = Effect.fn("sendThrough")(function* (
   count: number,
   answers: ReadonlyArray<() => Response>,

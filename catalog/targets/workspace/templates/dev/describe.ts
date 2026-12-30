@@ -1,7 +1,6 @@
 import { Array, Console, Effect, Option, Predicate, String } from "effect"
 import { CliConfig, Command, CommandSpec } from "effect/cli"
 
-// `<name>` when required, `[name]` when not; `…` when it takes many.
 const usageOf = ({ name, variadic, required }: CommandSpec.Argument) => {
   const many = variadic === undefined ? "" : "…"
 
@@ -56,7 +55,6 @@ const lines = (root: Command.Command.Any, { builtIns }: CommandSpec.ResolveOptio
   return walk(root, [root.name], "")
 }
 
-/** Prints `stage`, the checkout's state in one line, then every command. `root` is a thunk: it contains this command. */
 export const describe = <E, R>(root: () => Command.Command.Any, stage: Effect.Effect<string, E, R>) =>
   Command.make("describe", {}, () =>
     Effect.gen(function* () {

@@ -46,7 +46,6 @@ type NamedViolation<C extends Constraint> = C extends {
   ? Types.ExtractTag<ConstraintViolation, Tag & string> & { readonly constraint: Name }
   : never
 
-/** Effect's own SQL errors, with its catch-all `ConstraintError` split by kind, and the constraints `C` by name. */
 export type DatabaseError<C extends Constraint = Constraint> =
   | Exclude<SqlErrorReason, UniqueViolation>
   | NotNullViolation
@@ -88,7 +87,6 @@ export const withDatabaseErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.catchIf(effect, isQueryFailure<E>, (error) => {
     const source = sqlErrorFrom(error)
 
-    // A query that failed without a SQL error is a bug, not something to recover from.
     return isSqlError(source) ? source.reason.pipe(databaseErrorFromReason, Effect.fail) : Effect.die(error)
   })
 
@@ -105,10 +103,6 @@ type HandlerEffect<Handlers> = {
   [Name in keyof Handlers]: ReturnType<Extract<Handlers[Name], Handler>>
 }[keyof Handlers]
 
-/**
- * Turns violations of the named constraints into errors of your own, and dies on every other database error.
- * Only constraints the effect can violate are accepted.
- */
 export function catchConstraints<E, Handlers extends { readonly [Name in ConstraintName<E>]?: Handler }>(
   handlers: Handlers & { readonly [Name in Exclude<keyof Handlers, ConstraintName<E>>]: never },
 ): <A, R>(
