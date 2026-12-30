@@ -13,10 +13,7 @@ export class RecentlyLoggedInUser extends Context.Service<
 >()("@repo/contract/session/recent-login/RecentlyLoggedInUser") {}
 
 /** Like every 401, it asks the person to log in and the client to send the request again (RFC 9470). */
-export class RecentLoginRequiredHttpError extends Schema.TaggedError<
-  RecentLoginRequiredHttpError,
-  { readonly brand: unique symbol }
->()(
+export class RecentLoginRequiredHttpError extends Schema.TaggedError<RecentLoginRequiredHttpError>()(
   "RecentLoginRequiredHttpError",
   {
     message: Schema.String.pipe(
