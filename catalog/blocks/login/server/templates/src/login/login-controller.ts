@@ -31,17 +31,17 @@ const readLoginCookie = HttpServerRequest.schemaCookies(Schema.Struct({ login: L
   Effect.catchTag("SchemaError", () => LoginAttemptExpiredError.make({})),
 )
 
-const refuseLimitExceeded = () => Effect.fail(LoginAttemptLimitExceededHttpError.make({}))
+const refuseLimitExceeded = () => LoginAttemptLimitExceededHttpError.make({})
 
-const refuseCodeInvalid = () => Effect.fail(LoginCodeInvalidHttpError.make({}))
+const refuseCodeInvalid = () => LoginCodeInvalidHttpError.make({})
 
-const refuseAttemptExpired = () => Effect.fail(LoginAttemptExpiredHttpError.make({}))
+const refuseAttemptExpired = () => LoginAttemptExpiredHttpError.make({})
 
-const refuseTwoFactorCodeRequired = () => Effect.fail(TwoFactorCodeRequiredHttpError.make({}))
+const refuseTwoFactorCodeRequired = () => TwoFactorCodeRequiredHttpError.make({})
 
-const refuseTwoFactorCodeInvalid = () => Effect.fail(TwoFactorCodeInvalidHttpError.make({}))
+const refuseTwoFactorCodeInvalid = () => TwoFactorCodeInvalidHttpError.make({})
 
-const refuseTwoFactorTryLimitExceeded = () => Effect.fail(TwoFactorTryLimitExceededHttpError.make({}))
+const refuseTwoFactorTryLimitExceeded = () => TwoFactorTryLimitExceededHttpError.make({})
 
 export const LoginControllerLayerNoDeps = HttpApiBuilder.group(
   Api,

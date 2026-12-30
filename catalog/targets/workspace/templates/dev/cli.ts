@@ -31,11 +31,9 @@ const stop = Command.make("stop", {}, () =>
       Effect.timeoutOrElse({
         duration: "30 seconds",
         orElse: () =>
-          Effect.fail(
-            DevError.make({
-              message: `\`pnpm dev\` (process ${pid}) still runs 30 s after Ctrl-C: kill -9 ${pid}`,
-            }),
-          ),
+          DevError.make({
+            message: `\`pnpm dev\` (process ${pid}) still runs 30 s after Ctrl-C: kill -9 ${pid}`,
+          }),
       }),
     )
     yield* Console.log(`Stopped \`pnpm dev\` (process ${pid}); the machine's services keep running.`)

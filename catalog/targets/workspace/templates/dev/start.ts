@@ -67,8 +67,7 @@ const announce = Effect.gen(function* () {
     Effect.retry({ schedule: Schedule.spaced("1 second") }),
     Effect.timeoutOrElse({
       duration: healthTimeout,
-      orElse: () =>
-        Effect.fail(DevError.make({ message: `${health} did not answer within ${healthTimeout}` })),
+      orElse: () => DevError.make({ message: `${health} did not answer within ${healthTimeout}` }),
     }),
   )
   yield* Console.log(`${app} answers at ${url}`)

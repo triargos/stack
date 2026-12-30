@@ -87,12 +87,10 @@ export const attached = (command: string, args: ReadonlyArray<string>, options: 
   }).pipe(
     Effect.scoped,
     Effect.catchTag("PlatformError", (error) =>
-      Effect.fail(
-        cannotRun(
-          command,
-          args,
-          Predicate.isTagged(error.reason, "NotFound") ? "no such command or directory" : error.message,
-        ),
+      cannotRun(
+        command,
+        args,
+        Predicate.isTagged(error.reason, "NotFound") ? "no such command or directory" : error.message,
       ),
     ),
   )
@@ -121,7 +119,7 @@ export const capture = (command: string, args: ReadonlyArray<string>, options: R
     )
 
     return String.trim(output)
-  }).pipe(Effect.catchTag("PlatformError", (error) => Effect.fail(cannotRun(command, args, error.message))))
+  }).pipe(Effect.catchTag("PlatformError", (error) => cannotRun(command, args, error.message)))
 
 // Signal 0 only checks that the process exists; it throws once the process is gone.
 const isAlive = (pid: number) =>
@@ -173,8 +171,7 @@ export const exclusive = (file: string) =>
     Effect.retry({ while: Predicate.isTagged("HeldError"), schedule: Schedule.spaced("500 millis") }),
     Effect.timeoutOrElse({
       duration: "3 minutes",
-      orElse: () =>
-        Effect.fail(DevError.make({ message: `${file} is held by another process for 3 minutes` })),
+      orElse: () => DevError.make({ message: `${file} is held by another process for 3 minutes` }),
     }),
   )
 
@@ -193,10 +190,8 @@ export const runningPid = Effect.gen(function* () {
 
 export const holdStage = holdPidFile(pidFile).pipe(
   Effect.catchTag("HeldError", ({ pid }) =>
-    Effect.fail(
-      DevError.make({
-        message: `\`pnpm dev\` already runs in this checkout (process ${pid}): stop it first.`,
-      }),
-    ),
+    DevError.make({
+      message: `\`pnpm dev\` already runs in this checkout (process ${pid}): stop it first.`,
+    }),
   ),
 )
