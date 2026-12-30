@@ -4,6 +4,7 @@ import {
   Array,
   ConfigProvider,
   Context,
+  DateTime,
   Effect,
   Formatter,
   Layer,
@@ -175,25 +176,34 @@ const CarelessLogin = AuthMethod.make("Careless", {
   confirm: { payload: Schema.Struct({}) },
 })
 
-const CarelessLoginLayer = AuthMethod.layer(CarelessLogin, {
-  challenge: Schema.Struct({ email: EmailAddress }),
-  start: ({ email }) => Effect.succeed({ challenge: { email } }),
-  confirm: (_, { email }) => Effect.succeed(Struct.assign({ email }, { accessToken })),
-})
+const CarelessLoginLayer = AuthMethod.layer(
+  CarelessLogin,
+  Schema.Struct({ email: EmailAddress, startedAt: Schema.DateTimeUtc }),
+  Effect.succeed({
+    start: ({ email }) => Effect.map(DateTime.now, (startedAt) => ({ challenge: { email, startedAt } })),
+    confirm: (_, { email }) => Effect.succeed(Struct.assign({ email }, { accessToken })),
+  }),
+)
 
 export class AdminLoginService extends AuthFlow.Service<AdminLoginService>()("AdminLoginService", {
   methods: [EmailLogin, AuthenticatorLogin, CarelessLogin],
   policies: [],
 }) {}
 
-const AdminLoginServiceLayer = AuthFlow.layer(AdminLoginService, {
-  onSuccess: Effect.fnUntraced(function* (login) {
+const AdminLoginServiceLayer = Layer.effect(
+  AdminLoginService,
+  Effect.gen(function* () {
     const users = yield* UserService
     const sessions = yield* SessionService
-    const user = yield* users.findOrCreate(login.email)
-    yield* sessions.create({ userId: user.id, login })
+
+    return {
+      onSuccess: Effect.fnUntraced(function* (login) {
+        const user = yield* users.findOrCreate(login.email)
+        yield* sessions.create({ userId: user.id, login })
+      }),
+    }
   }),
-})
+)
 
 const AdminApi = HttpApi.make("admin")
   .add(...AdminLoginService.groups)

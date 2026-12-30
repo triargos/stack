@@ -1,8 +1,7 @@
-import { type Cause, Context, Effect, Layer, Option, Record, Schema, Struct } from "effect"
+import { type Cause, Context, Effect, Layer, Record, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApiSchema } from "effect/http-api"
 import type { RateLimiter } from "effect/persistence"
-import { getLayerServices } from "./layer-services.ts"
 import type { CurrentLogin, EmailAddress } from "./login.ts"
 import { LoginExpiredError } from "./login-error.ts"
 
@@ -12,9 +11,7 @@ export type AnySchema = Schema.Codec<unknown, unknown>
 
 export type AnyObject = Schema.Codec<object, unknown>
 
-export type JsonObject = { readonly [key: string]: Schema.Json }
-
-export type AnyDetails = Schema.Codec<JsonObject, Schema.Json> & { readonly fields: Schema.Struct.Fields }
+export type AnyDetails = AnyObject & { readonly fields: Schema.Struct.Fields }
 
 export type AnyPayload = AnyObject["Type"]
 
@@ -48,7 +45,7 @@ type HandlerError<S extends Start | Confirm> = S["error"][number]["Type"] | Rate
 
 type AnyHandlerError = HandlerError<Start>
 
-type FirstFactorHandlers = {
+type FirstFactorService = {
   start(
     payload: AnyPayload,
   ): Effect.Effect<{ readonly challenge: Schema.Json; readonly success?: unknown }, AnyHandlerError, Request>
@@ -58,27 +55,27 @@ type FirstFactorHandlers = {
   ): Effect.Effect<{ readonly email: EmailAddress; readonly details: Schema.Json }, AnyHandlerError, Request>
 }
 
-type SecondFactorHandlers = {
+type SecondFactorService = {
   confirm(payload: AnyPayload): Effect.Effect<void, AnyHandlerError, Request | CurrentLogin>
 }
 
 /** @effect-expect-leaking HttpServerRequest */
-const handlersKey = <Name extends string, Handlers>(name: Name) =>
-  Context.Service<MethodLayer<Name>, Handlers>(`@repo/auth-kit/method/${name}`)
+const handlersKey = <Name extends string, Service>(name: Name) =>
+  Context.Service<MethodLayer<Name>, Service>(`@repo/auth-kit/method/${name}`)
 
 export interface AuthMethod<Name extends string, S extends Start, C extends Confirm> {
   readonly name: Name
   readonly factor: "first"
   readonly start: S
   readonly confirm: C
-  readonly handlers: Context.Key<MethodLayer<Name>, FirstFactorHandlers>
+  readonly handlers: Context.Key<MethodLayer<Name>, FirstFactorService>
 }
 
 export interface SecondFactor<Name extends string, C extends Confirm> {
   readonly name: Name
   readonly factor: "second"
   readonly confirm: C
-  readonly handlers: Context.Key<MethodLayer<Name>, SecondFactorHandlers>
+  readonly handlers: Context.Key<MethodLayer<Name>, SecondFactorService>
 }
 
 export type AnyFirstFactor = AuthMethod<string, Start, Confirm>
@@ -133,61 +130,77 @@ type Started<Challenge, Success> = undefined extends Success
   ? { readonly challenge: Challenge; readonly success?: Success }
   : { readonly challenge: Challenge; readonly success: Success }
 
+/** What `layer` needs from a method: `Handlers<typeof EmailLogin, typeof EmailChallenge>`. */
+export type Handlers<M extends AnyFirstFactor, Challenge extends AnySchema> = {
+  readonly start: (
+    payload: M["start"]["payload"]["Type"],
+  ) => Effect.Effect<
+    Started<Challenge["Type"], M["start"]["success"]["Type"]>,
+    HandlerError<M["start"]>,
+    Request
+  >
+  readonly confirm: (
+    payload: M["confirm"]["payload"]["Type"],
+    challenge: Challenge["Type"],
+  ) => Effect.Effect<
+    { readonly email: EmailAddress } & M["confirm"]["details"]["Type"],
+    HandlerError<M["confirm"]>,
+    Request
+  >
+}
+
+/** What `secondFactorLayer` needs from a method: `SecondFactorHandlers<typeof TwoFactorLogin>`. */
+export type SecondFactorHandlers<M extends AnySecondFactor> = {
+  readonly confirm: (
+    payload: M["confirm"]["payload"]["Type"],
+  ) => Effect.Effect<void, HandlerError<M["confirm"]>, Request | CurrentLogin>
+}
+
 export const layer = <
   Name extends string,
   S extends Start,
   C extends Confirm,
-  Challenge extends Schema.Json,
-  R1 = never,
-  R2 = never,
+  Challenge extends AnySchema,
+  LayerError = never,
+  R = never,
 >(
   method: AuthMethod<Name, S, C>,
-  handlers: {
-    readonly challenge: Schema.Codec<Challenge, unknown>
-    readonly start: (
-      payload: S["payload"]["Type"],
-    ) => Effect.Effect<Started<NoInfer<Challenge>, S["success"]["Type"]>, HandlerError<S>, R1>
-    readonly confirm: (
-      payload: C["payload"]["Type"],
-      challenge: Challenge,
-    ) => Effect.Effect<{ readonly email: EmailAddress } & C["details"]["Type"], HandlerError<C>, R2>
-  },
-): Layer.Layer<MethodLayer<Name>, never, Exclude<R1 | R2, Request>> =>
-  Layer.effect(
+  challengeSchema: Challenge,
+  handlers: Effect.Effect<Handlers<AuthMethod<Name, S, C>, Challenge>, LayerError, R>,
+) => {
+  const ChallengeJson = Schema.toCodecJson(challengeSchema)
+  const DetailsJson = Schema.toCodecJson(method.confirm.details)
+
+  return Layer.effect(
     method.handlers,
     Effect.gen(function* () {
-      const provideServices = yield* getLayerServices<Request, R1 | R2>()
+      const { start, confirm } = yield* handlers
 
       return {
-        start: (payload) => provideServices(handlers.start(payload)),
-        confirm: Effect.fnUntraced(function* (payload, json) {
-          const challenge = yield* Effect.fromOption(
-            Option.liftPredicate(json, Schema.is(handlers.challenge)),
-            () => LoginExpiredError.make({}),
+        start: Effect.fnUntraced(function* (payload) {
+          const { challenge, success } = yield* start(payload)
+
+          return { challenge: yield* Effect.orDie(Schema.encodeEffect(ChallengeJson)(challenge)), success }
+        }),
+        confirm: Effect.fnUntraced(function* (payload, savedChallenge) {
+          const challenge = yield* Schema.decodeEffect(ChallengeJson)(savedChallenge).pipe(
+            Effect.catchTag("SchemaError", () => LoginExpiredError.make({})),
           )
 
-          const found = yield* provideServices(handlers.confirm(payload, challenge))
+          const found = yield* confirm(payload, challenge)
 
-          // Saves only what the method declares: a provider may answer with more, such as an access token.
-          const details = Struct.pick(found, Record.keys(method.confirm.details.fields))
+          // A provider may answer with more, such as an access token, and a schema without fields lets all of it through.
+          const declared = Record.filter(found, (_, key) => Record.has(method.confirm.details.fields, key))
+          const details = yield* Effect.orDie(Schema.encodeEffect(DetailsJson)(declared))
 
           return { email: found.email, details }
         }),
       }
     }),
   )
+}
 
-export const secondFactorLayer = <Name extends string, C extends Confirm, R = never>(
+export const secondFactorLayer = <Name extends string, C extends Confirm, LayerError = never, R = never>(
   method: SecondFactor<Name, C>,
-  {
-    confirm,
-  }: { readonly confirm: (payload: C["payload"]["Type"]) => Effect.Effect<void, HandlerError<C>, R> },
-): Layer.Layer<MethodLayer<Name>, never, Exclude<R, Request | CurrentLogin>> =>
-  Layer.effect(
-    method.handlers,
-    getLayerServices<Request | CurrentLogin, R>().pipe(
-      Effect.map((provideServices) => ({
-        confirm: (payload: C["payload"]["Type"]) => provideServices(confirm(payload)),
-      })),
-    ),
-  )
+  handlers: Effect.Effect<SecondFactorHandlers<SecondFactor<Name, C>>, LayerError, R>,
+) => Layer.effect(method.handlers, handlers)

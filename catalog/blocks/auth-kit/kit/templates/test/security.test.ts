@@ -1,13 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Context, DateTime, Effect, Exit, Layer, Ref, Schema, String } from "effect"
+import { Array, DateTime, Effect, Exit, Option, Ref, Schema, String } from "effect"
 import { type HttpClient, HttpClientRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { TwoFactorRequiredError } from "../examples/policies.ts"
-import { LinearLogin } from "../examples/linear-login.ts"
-import * as AuthPolicy from "../src/auth-policy.ts"
+import * as AuthMethod from "../src/auth-method.ts"
 import { LoginExpiredError, NotLoggedInError, RateLimitExceededError } from "../src/login-error.ts"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import { Authenticated, CurrentLogin, EmailAddress, findAuthentication, Login } from "../src/login.ts"
+import { Authenticated, EmailAddress, findAuthentication, Login } from "../src/login.ts"
 import {
   anna,
   appTest,
@@ -22,23 +21,6 @@ import {
 } from "./app.ts"
 
 const isRateLimitExceeded = Schema.is(RateLimitExceededError)
-
-class Domains extends Context.Service<Domains, string>()("@repo/auth-kit/test/security.test/Domains") {}
-
-const DomainsPolicy = AuthPolicy.make("Domains", { error: [] })
-
-const DomainsPolicyLayer = AuthPolicy.layer(DomainsPolicy, () =>
-  Effect.map(Domains, (domains) => {
-    assert.strictEqual(domains, "given to the layer")
-  }),
-).pipe(Layer.provide(Layer.succeed(Domains, "given to the layer")))
-
-const annasLogin = Login.make({
-  email: anna,
-  authentications: [
-    Authenticated.make({ method: "Email", email: anna, details: {}, at: DateTime.makeUnsafe(0) }),
-  ],
-})
 
 const isRefused = (text: string) => Exit.isFailure(Schema.decodeExit(EmailAddress)(text))
 
@@ -202,30 +184,23 @@ describe("a login is safe:", () => {
     assert.isTrue(Array.every(texts, isRefused))
   })
 
-  it.effect("a policy uses the service its own layer was given", () =>
-    Effect.gen(function* () {
-      const policy = yield* Layer.build(DomainsPolicyLayer)
-
-      yield* DomainsPolicy.use(({ check }) => check).pipe(
-        Effect.provide(policy),
-        Effect.provideService(CurrentLogin, annasLogin),
-        Effect.provideService(Domains, "around the request"),
-      )
-    }),
-  )
-
   it.effect("a login tells what a method found out, and when", () =>
     Effect.gen(function* () {
       const at = yield* DateTime.now
-      const details = { workspaceId: "our-workspace" }
+      const details = { joinedAt: "2026-01-31T00:00:00.000Z" }
+
+      const Method = AuthMethod.make("Method", {
+        start: {},
+        confirm: { payload: Schema.Struct({}), details: Schema.Struct({ joinedAt: Schema.DateTimeUtc }) },
+      })
 
       const login = Login.make({
         email: anna,
-        authentications: [Authenticated.make({ method: "Linear", email: anna, details, at })],
+        authentications: [Authenticated.make({ method: "Method", email: anna, details, at })],
       })
 
-      const linear = yield* Effect.fromOption(findAuthentication(login, LinearLogin))
-      assert.deepStrictEqual(linear, { ...details, at })
+      const found = yield* findAuthentication(login, Method)
+      assert.deepStrictEqual(found, Option.some({ joinedAt: DateTime.makeUnsafe(details.joinedAt), at }))
     }),
   )
 })

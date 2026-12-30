@@ -1,7 +1,6 @@
 import { Context, Effect, Layer } from "effect"
 import { HttpApiMiddleware } from "effect/http-api"
 import type { AnyError } from "./auth-method.ts"
-import { getLayerServices } from "./layer-services.ts"
 import { CurrentLogin, type Login } from "./login.ts"
 
 export interface PolicyLayer<Name extends string> {
@@ -42,20 +41,18 @@ export const make = <const Name extends string, E extends AnyError>(
     Require: requireMiddleware(name, error),
   })
 
-export const layer = <Name extends string, E extends AnyError, R>(
+export const layer = <Name extends string, E extends AnyError, LayerError = never, R = never>(
   policy: AuthPolicy<Name, E>,
-  check: (login: Login) => Effect.Effect<void, NoInfer<E>["Type"], R>,
+  check: Effect.Effect<(login: Login) => Effect.Effect<void, NoInfer<E>["Type"]>, LayerError, R>,
 ) => {
   const RequireLayer = Layer.effect(
     policy.Require,
     policy.pipe(Effect.map((built) => (endpoint) => Effect.andThen(built.check, endpoint))),
   )
 
-  const PolicyLayer = Layer.effect(
-    policy,
-    getLayerServices<CurrentLogin, R | CurrentLogin>().pipe(
-      Effect.map((provideServices) => ({ check: provideServices(CurrentLogin.use(check)) })),
-    ),
+  const PolicyLayer = check.pipe(
+    Effect.map((checkLogin) => ({ check: CurrentLogin.use(checkLogin) })),
+    Layer.effect(policy),
   )
 
   return RequireLayer.pipe(Layer.provideMerge(PolicyLayer))

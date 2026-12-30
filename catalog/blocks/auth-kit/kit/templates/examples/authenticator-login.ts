@@ -25,12 +25,18 @@ export class AuthenticatorService extends Context.Service<
   }
 >()("@repo/auth-kit/examples/authenticator-login/AuthenticatorService") {}
 
-export const AuthenticatorLoginLayer = AuthMethod.secondFactorLayer(AuthenticatorLogin, {
-  confirm: Effect.fnUntraced(function* ({ code }) {
-    const { email } = yield* CurrentLogin
+export const AuthenticatorLoginLayer = AuthMethod.secondFactorLayer(
+  AuthenticatorLogin,
+  Effect.gen(function* () {
     const authenticators = yield* AuthenticatorService
-    const isValid = yield* authenticators.acceptsCode(email, code)
 
-    return yield* isValid ? Effect.void : CodeInvalidError.make({})
+    return {
+      confirm: Effect.fnUntraced(function* ({ code }) {
+        const { email } = yield* CurrentLogin
+        const isValid = yield* authenticators.acceptsCode(email, code)
+
+        return yield* isValid ? Effect.void : CodeInvalidError.make({})
+      }),
+    } satisfies AuthMethod.SecondFactorHandlers<typeof AuthenticatorLogin>
   }),
-})
+)

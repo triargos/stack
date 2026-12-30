@@ -1,4 +1,4 @@
-import { Array, Context, type DateTime, Option, Schema, SchemaTransformation } from "effect"
+import { Array, Context, Effect, Option, Schema, SchemaTransformation } from "effect"
 
 export const EmailAddress = Schema.Trim.pipe(
   Schema.decodeTo(
@@ -18,7 +18,7 @@ export const Authenticated = Schema.TaggedStruct("Authenticated", {
   method: Schema.String,
   email: EmailAddress,
   details: Schema.Json,
-  at: Schema.DateTimeUtcFromString,
+  at: Schema.DateTimeUtc,
 })
 
 export const Login = Schema.Struct({
@@ -31,23 +31,24 @@ export type Login = typeof Login.Type
 export const hasAuthenticatedWith = (login: Login, method: { readonly name: string }): boolean =>
   Array.some(login.authentications, (authentication) => authentication.method === method.name)
 
-export const findAuthentication = <Details extends object>(
+export const findAuthentication = Effect.fn("findAuthentication")(function* <Details extends object>(
   login: Login,
-  {
-    name,
-    confirm,
-  }: {
+  method: {
     readonly name: string
-    readonly confirm: { readonly details: Schema.ConstraintCodec<Details, Schema.Json> }
+    readonly confirm: { readonly details: Schema.Codec<Details, unknown> }
   },
-): Option.Option<Details & { readonly at: DateTime.Utc }> =>
-  Array.findFirst(login.authentications, ({ method }) => method === name).pipe(
-    Option.map(({ at, details }) => ({
-      // oxlint-disable-next-line effecttsgo/schema-sync -- throws for details that no longer fit: None would tell a policy that the method was not used.
-      ...Schema.decodeUnknownSync(Schema.toType(confirm.details))(details),
-      at,
-    })),
+) {
+  const authentication = Array.findFirst(login.authentications, ({ method: name }) => name === method.name)
+
+  return yield* authentication.pipe(
+    Option.map(({ at, details }) =>
+      Schema.decodeEffect(Schema.toCodecJson(method.confirm.details))(details).pipe(
+        Effect.map((found) => ({ ...found, at })),
+      ),
+    ),
+    Effect.transposeOption,
   )
+}, Effect.orDie)
 
 export class CurrentLogin extends Context.Service<CurrentLogin, Login>()(
   "@repo/auth-kit/login/CurrentLogin",

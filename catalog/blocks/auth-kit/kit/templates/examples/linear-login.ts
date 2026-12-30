@@ -1,4 +1,4 @@
-import { Config, Context, Effect, Layer, Schema } from "effect"
+import { Config, Context, Effect, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import * as AuthMethod from "../src/auth-method.ts"
 import type { EmailAddress } from "../src/login.ts"
@@ -29,27 +29,28 @@ export class LinearService extends Context.Service<
   }
 >()("@repo/auth-kit/examples/linear-login/LinearService") {}
 
-export const LinearLoginLayer = Layer.unwrap(
+const LinearChallenge = Schema.Struct({ state: Schema.String })
+
+export const LinearLoginLayer = AuthMethod.layer(
+  LinearLogin,
+  LinearChallenge,
   Effect.gen(function* () {
     const allowedWorkspaceId = yield* Config.String("LOGIN_LINEAR_WORKSPACE_ID")
+    const linear = yield* LinearService
+    const secureRandom = yield* SecureRandom.SecureRandom
 
-    return AuthMethod.layer(LinearLogin, {
-      challenge: Schema.Struct({ state: Schema.String }),
-
-      start: Effect.fnUntraced(function* () {
-        const linear = yield* LinearService
-        const secureRandom = yield* SecureRandom.SecureRandom
-        const state = yield* secureRandom.uuidV4()
-
-        return { challenge: { state }, success: { url: linear.loginUrl(state) } }
-      }),
+    return {
+      start: () =>
+        Effect.map(secureRandom.uuidV4(), (state) => ({
+          challenge: { state },
+          success: { url: linear.loginUrl(state) },
+        })),
 
       confirm: Effect.fnUntraced(function* ({ state, code }, challenge) {
-        const linear = yield* LinearService
         const user = yield* state === challenge.state ? linear.findUser(code) : CodeInvalidError.make({})
 
         return user.workspaceId === allowedWorkspaceId ? user : yield* WorkspaceNotAllowedError.make({})
       }),
-    })
+    } satisfies AuthMethod.Handlers<typeof LinearLogin, typeof LinearChallenge>
   }),
 )

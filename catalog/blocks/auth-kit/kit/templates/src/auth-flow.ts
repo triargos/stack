@@ -11,7 +11,6 @@ import {
 import type { RateLimiter } from "effect/persistence"
 import type { AnyError, AnyFirstFactor, AnyMethod, AnySchema, AnySecondFactor, Start } from "./auth-method.ts"
 import type { AnyPolicy } from "./auth-policy.ts"
-import { getLayerServices } from "./layer-services.ts"
 import type { Login } from "./login.ts"
 import { LoginExpiredError, RateLimitExceededError } from "./login-error.ts"
 import { createLoginHandlers } from "./login-handlers.ts"
@@ -128,21 +127,6 @@ export function Service() {
       ),
     })
 }
-
-export const layer = <Self, Name extends string, M extends AnyMethod, P extends AnyPolicy, R>(
-  flow: AuthFlow<Self, Name, M, P>,
-  {
-    onSuccess,
-  }: {
-    readonly onSuccess: (login: Login) => Effect.Effect<void, never, R>
-  },
-): Layer.Layer<Self, never, Exclude<R, Request>> =>
-  Layer.effect(
-    flow,
-    getLayerServices<Request, R>().pipe(
-      Effect.map((provideServices) => ({ onSuccess: (login: Login) => provideServices(onSuccess(login)) })),
-    ),
-  )
 
 type FirstFactorApi = HttpApi.HttpApi<string, ReturnType<typeof createFirstFactorGroup>>
 

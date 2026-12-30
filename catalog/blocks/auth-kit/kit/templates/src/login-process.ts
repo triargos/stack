@@ -3,11 +3,11 @@ import { Authenticated, Login } from "./login.ts"
 
 export const AuthenticationAttempted = Schema.TaggedStruct("AuthenticationAttempted", {
   method: Schema.String,
-  at: Schema.DateTimeUtcFromString,
+  at: Schema.DateTimeUtc,
 })
 
 /** The end. Written just before the session is created, so that two requests cannot both create one. */
-export const SessionCreated = Schema.TaggedStruct("SessionCreated", { at: Schema.DateTimeUtcFromString })
+export const SessionCreated = Schema.TaggedStruct("SessionCreated", { at: Schema.DateTimeUtc })
 
 export const LoginStep = Schema.Union([AuthenticationAttempted, Authenticated, SessionCreated])
 
@@ -17,7 +17,7 @@ export const LoginProcess = Schema.Struct({
   id: Schema.String,
   method: Schema.String,
   challenge: Schema.Json,
-  startedAt: Schema.DateTimeUtcFromString,
+  startedAt: Schema.DateTimeUtc,
   steps: Schema.Array(LoginStep),
 })
 
