@@ -80,28 +80,28 @@ Call one rule directly. For several checks, `Result.gen` makes the order visible
 
 Return a value directly when the decision always succeeds. Use a typed error for a refusal a caller can act on. Keep HTTP status codes and database errors outside the domain.
 
-Define one class per refusal with `Schema.TaggedError`. Its fields carry what the caller needs to explain it. The `brand` keeps two errors with the same fields apart. Never call a field `name` or `message` for something else: it would replace the error's own.
+Define one class per refusal with `Schema.TaggedError`. Its fields carry what the caller needs to explain it. Its tag keeps two errors with the same fields apart. Never call a field `name` or `message` for something else: it would replace the error's own.
 
 ```ts
-export class AbsenceReasonForbiddenError extends Schema.TaggedError<
-  AbsenceReasonForbiddenError,
-  { readonly brand: unique symbol }
->()('AbsenceReasonForbiddenError', { action: Schema.Literal('manage'), actorId: UserId }) {}
+export class AbsenceReasonForbiddenError extends Schema.TaggedError<AbsenceReasonForbiddenError>()(
+  'AbsenceReasonForbiddenError',
+  { action: Schema.Literal('manage'), actorId: UserId },
+) {}
 
-export class AbsenceReasonNotFoundError extends Schema.TaggedError<
-  AbsenceReasonNotFoundError,
-  { readonly brand: unique symbol }
->()('AbsenceReasonNotFoundError', { absenceReasonId: AbsenceReasonId }) {}
+export class AbsenceReasonNotFoundError extends Schema.TaggedError<AbsenceReasonNotFoundError>()(
+  'AbsenceReasonNotFoundError',
+  { absenceReasonId: AbsenceReasonId },
+) {}
 
-export class AbsenceReasonAlreadyArchivedError extends Schema.TaggedError<
-  AbsenceReasonAlreadyArchivedError,
-  { readonly brand: unique symbol }
->()('AbsenceReasonAlreadyArchivedError', { absenceReasonId: AbsenceReasonId }) {}
+export class AbsenceReasonAlreadyArchivedError extends Schema.TaggedError<AbsenceReasonAlreadyArchivedError>()(
+  'AbsenceReasonAlreadyArchivedError',
+  { absenceReasonId: AbsenceReasonId },
+) {}
 
-export class AbsenceReasonAlreadyExistsError extends Schema.TaggedError<
-  AbsenceReasonAlreadyExistsError,
-  { readonly brand: unique symbol }
->()('AbsenceReasonAlreadyExistsError', { reasonName: AbsenceReasonName }) {}
+export class AbsenceReasonAlreadyExistsError extends Schema.TaggedError<AbsenceReasonAlreadyExistsError>()(
+  'AbsenceReasonAlreadyExistsError',
+  { reasonName: AbsenceReasonName },
+) {}
 ```
 
 Fail with an instance: `Result.fail(….make({ … }))` in a decision, `yield* ….make({ … })` in a workflow.

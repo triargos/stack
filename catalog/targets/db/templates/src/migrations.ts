@@ -6,10 +6,10 @@ import { Db, type Transaction } from "./db.ts"
 
 export type Migration = Effect.Effect<void, DatabaseError, Db | Transaction>
 
-class MigrationImportError extends Schema.TaggedError<
-  MigrationImportError,
-  { readonly brand: unique symbol }
->()("MigrationImportError", { file: Schema.String, cause: Schema.Defect() }) {}
+class MigrationImportError extends Schema.TaggedError<MigrationImportError>()("MigrationImportError", {
+  file: Schema.String,
+  cause: Schema.Defect(),
+}) {}
 
 const MigrationModule = Schema.Struct({
   default: Schema.declare((value): value is Migration => Effect.isEffect(value)),

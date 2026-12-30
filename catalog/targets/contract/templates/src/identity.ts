@@ -12,10 +12,7 @@ export class CurrentUser extends Context.Service<
   }
 >()("@repo/contract/identity/CurrentUser") {}
 
-export class UnauthenticatedHttpError extends Schema.TaggedError<
-  UnauthenticatedHttpError,
-  { readonly brand: unique symbol }
->()(
+export class UnauthenticatedHttpError extends Schema.TaggedError<UnauthenticatedHttpError>()(
   "UnauthenticatedHttpError",
   {
     message: Schema.String.pipe(
