@@ -75,7 +75,6 @@ export interface AuthFlow<
 > extends Context.ServiceClass<Self, Name, FlowHandlers> {
   readonly methods: Array.NonEmptyReadonlyArray<M>
   readonly policies: ReadonlyArray<P>
-  /** For the app's own `HttpApi`: `.add(...LoginService.groups)`. */
   readonly groups: Array.NonEmptyReadonlyArray<Group<M, P>>
 }
 
@@ -135,7 +134,6 @@ export const layer = <Self, Name extends string, M extends AnyMethod, P extends 
   {
     onSuccess,
   }: {
-    /** Runs once, after every policy has passed. */
     readonly onSuccess: (login: Login) => Effect.Effect<void, never, R>
   },
 ): Layer.Layer<Self, never, Exclude<R, Request>> =>

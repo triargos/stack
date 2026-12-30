@@ -37,7 +37,6 @@ declare const email: EmailAddress
 
 declare const code: LoginCode
 
-// The errors of every step, exactly.
 type Endpoints<Name extends keyof (typeof Api)["groups"]> = (typeof Api)["groups"][Name]["endpoints"]
 
 type ConfirmErrors =
@@ -70,10 +69,8 @@ export const refusedCalls = [
   client["Login.Email"].start(),
 ]
 
-// An authenticator cannot start a login.
 expectTypeOf<keyof Endpoints<"Login.Authenticator">>().toEqualTypeOf<"confirm">()
 
-// What a handler gets and gives.
 const LinearChallenge = Schema.Struct({ state: Schema.String })
 
 const startLinear = () => Effect.succeed({ challenge: { state: "" }, success: { url: "" } })
@@ -116,7 +113,6 @@ AuthMethod.secondFactorLayer(AuthenticatorLogin, { start: () => Effect.void, con
 // oxlint-disable-next-line effecttsgo/missing-effect-error, typescript/no-unsafe-class-instance-assignment -- the same mistake, reported three times.
 AuthPolicy.layer(TwoFactorPolicy, () => Effect.asVoid(Config.String("DOMAIN")))
 
-// What a handler asks for is what its layer needs.
 expectTypeOf<Needs<typeof EmailLoginLayer>>().toEqualTypeOf<
   EmailService | SecureRandom.SecureRandom | RateLimiter.RateLimiter
 >()
@@ -127,7 +123,6 @@ expectTypeOf<Needs<typeof TwoFactorPolicyLayer>>().toEqualTypeOf<AuthenticatorSe
 
 expectTypeOf<Needs<typeof LoginServiceLayer>>().toEqualTypeOf<UserService | SessionService>()
 
-// Only a method that starts a login can go without knowing who it is.
 const StartsWithCurrentLogin = AuthMethod.layer(LinearLogin, {
   challenge: LinearChallenge,
   start: () => Effect.flatMap(CurrentLogin, startLinear),
@@ -162,14 +157,12 @@ AuthMethod.make("Typo", { confirm: { payload: Schema.Struct({}), errors: [] } })
 // @ts-expect-error -- a misspelled option of the start
 AuthMethod.make("StartTypo", { start: { errors: [] }, confirm: { payload: Schema.Struct({}) } })
 
-// A login tells what a method found out, only for a method that finds something out.
 declare const found: Login
 
 const linear = findAuthentication(found, LinearLogin)
 
 expectTypeOf<Option.Option.Value<typeof linear>["workspaceId"]>().toEqualTypeOf<string>()
 
-// A forgotten layer is a compile error that names it.
 type Needs<L> = L extends Layer.Layer<infer _A, infer _E, infer R> ? R : never
 
 type Everything =
@@ -195,7 +188,6 @@ expectTypeOf<Extract<Needs<typeof WithoutTwoFactor>, PolicyLayer<string>>>().toE
 // @ts-expect-error -- an Api without the login's endpoints
 AuthFlow.layerHttpApi(LoginService, HttpApi.make("api"))
 
-// A policy's errors, and nothing else.
 const twoFactorCheck = Effect.flatMap(TwoFactorPolicy, ({ check }) => check)
 
 expectTypeOf<Effect.Error<typeof twoFactorCheck>>().toEqualTypeOf<TwoFactorRequiredError>()

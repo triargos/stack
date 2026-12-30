@@ -39,10 +39,6 @@ type DrizzleDatabase<C extends Constraint, Relations extends AnyRelations> = PgE
 
 type RelationTables<Relations extends AnyRelations> = { [Key in keyof Relations]: Relations[Key]["table"] }
 
-/**
- * Drizzle's database, failing with a `DatabaseError` that names the constraints a query can violate.
- * Raw SQL, and a `with` that may contain writes, can violate any in the schema.
- */
 export interface TypedDatabase<
   Relations extends AnyRelations,
   AnyConstraint extends Constraint = SchemaConstraints<RelationTables<Relations>>,
@@ -88,14 +84,9 @@ export interface TypedDatabase<
     never,
     QueryEffect<BlockingForeignKeys<ForeignKeys, "onDelete", Table["_"]["name"]>>
   >
-  /**
-   * Runs an effect in a transaction, or in a savepoint when one is already open: `effect.pipe(db.transaction)`.
-   * Every query the effect runs joins it, however deep in the call stack.
-   */
   readonly transaction: <A, E, R>(
     effect: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E | DatabaseError<never>, Exclude<R, Transaction>>
-  /** Runs an effect once the open transaction commits, never if it rolls back, and at once outside of one. */
   readonly afterCommit: PgClient.PgClient["afterCommit"]
 }
 
@@ -106,7 +97,6 @@ export const requireTransaction = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R | Transaction> => Effect.andThen(Transaction, effect)
 
-/** Drizzle's types cannot say which error a query has, so the overload does. */
 function makeTypedDatabase<Relations extends AnyRelations>(
   db: PgDrizzle.EffectPgDatabase<Relations>,
   client: PgClient.PgClient,

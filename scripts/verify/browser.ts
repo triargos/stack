@@ -6,10 +6,8 @@ import { setTimeout } from "node:timers/promises"
 import { chromium, type Page } from "playwright"
 import { logPath, step, StepFailed } from "./command.ts"
 
-/** What signs the certificates of the machine's HTTPS proxy. */
 const proxyIssuer = `${homedir()}/.local/state/dev-proxy/data/caddy/pki/authorities/local/intermediate.crt`
 
-/** The Chromium flag that trusts the proxy's certificates, and no other unknown one. */
 const trustingTheProxy = async () => {
   const key = new X509Certificate(await readFile(proxyIssuer)).publicKey.export({
     type: "spki",
@@ -18,7 +16,6 @@ const trustingTheProxy = async () => {
   return `--ignore-certificate-errors-spki-list=${createHash("sha256").update(key).digest("base64")}`
 }
 
-/** A step in a Chromium of its own. */
 export const inChromium = (name: string, use: (page: Page) => Promise<void>) =>
   step(
     `in Chromium, ${name}`,
@@ -33,7 +30,6 @@ export const inChromium = (name: string, use: (page: Page) => Promise<void>) =>
     ),
   )
 
-/** The code of the last email to `email`, which the app prints. */
 const readLoginCode = async (email: string, except?: string): Promise<string> => {
   for (let tries = 0; tries < 100; tries++) {
     const log = await readFile(logPath, "utf8")
@@ -46,7 +42,6 @@ const readLoginCode = async (email: string, except?: string): Promise<string> =>
   throw new Error(`The app printed no login code for ${email}`)
 }
 
-/** Does what the open login dialog asks, up to the code from the email. Returns that code. */
 const confirmEmail = async (page: Page, email: string, previousCode?: string) => {
   const newLogin = page.getByRole("textbox", { name: "Email" })
   const sendCode = page.getByRole("button", { name: "Email me a code" })
@@ -60,7 +55,6 @@ const confirmEmail = async (page: Page, email: string, previousCode?: string) =>
   return code
 }
 
-/** What an authenticator app shows for `secret` right now. */
 const authenticatorCode = (secret: string) => {
   const bits = [...secret].map((character) =>
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(character).toString(2).padStart(5, "0"),
@@ -104,7 +98,6 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   if (violations.length > 0) throw new Error(violations.join("\n"))
 }
 
-/** Logs in when the page asks to, is refused an empty note, creates one, and sees it listed, also after a reload. */
 export const createNote = (url: string) => async (page: Page) => {
   const errors: Array<string> = []
   page.on("pageerror", (error) => errors.push(error.message))
@@ -115,7 +108,7 @@ export const createNote = (url: string) => async (page: Page) => {
   await page.goto(`${url}/notes`)
   await confirmEmail(page, `grace-${Date.now()}@example.com`)
   await create.click()
-  await page.getByRole("alert").filter({ hasText: "Write some text for the note." }).waitFor()
+  await page.getByRole("alert").filter({ hasText: "The note is empty and cannot be saved." }).waitFor()
 
   await page.getByRole("textbox", { name: "New note" }).fill(text)
   await create.click()

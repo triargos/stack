@@ -51,7 +51,6 @@ export class LoginNotRecentError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("LoginNotRecentError", { email: EmailAddress }, { httpApiStatus: 401 }) {}
 
-/** For a dangerous endpoint, with `.middleware(RecentLoginPolicy.Require)`. In a flow every login is recent. */
 export const RecentLoginPolicy = AuthPolicy.make("RecentLogin", { error: [LoginNotRecentError] })
 
 export const RecentLoginPolicyLayer = AuthPolicy.layer(

@@ -12,7 +12,6 @@ export type AnySchema = Schema.Codec<unknown, unknown>
 
 export type AnyObject = Schema.Codec<object, unknown>
 
-/** Is saved as it is. */
 export type JsonObject = { readonly [key: string]: Schema.Json }
 
 export type AnyDetails = Schema.Codec<JsonObject, Schema.Json> & { readonly fields: Schema.Struct.Fields }
@@ -21,7 +20,6 @@ export type AnyPayload = AnyObject["Type"]
 
 export type AnyError = Schema.Codec<Cause.YieldableError, unknown>
 
-/** Comes from the layer of the method called `Name`. */
 export interface MethodLayer<Name extends string> {
   readonly method: Name
 }
@@ -42,7 +40,6 @@ export interface Confirm<
   E extends AnyError = AnyError,
 > {
   readonly payload: Payload
-  /** What `confirm` finds out besides the email address. */
   readonly details: Details
   readonly error: ReadonlyArray<E>
 }
@@ -69,7 +66,6 @@ type SecondFactorHandlers = {
 const handlersKey = <Name extends string, Handlers>(name: Name) =>
   Context.Service<MethodLayer<Name>, Handlers>(`@repo/auth-kit/method/${name}`)
 
-/** Finds out who logs in: `start` keeps a challenge, and `confirm` compares it with what the person sends. */
 export interface AuthMethod<Name extends string, S extends Start, C extends Confirm> {
   readonly name: Name
   readonly factor: "first"
@@ -78,7 +74,6 @@ export interface AuthMethod<Name extends string, S extends Start, C extends Conf
   readonly handlers: Context.Key<MethodLayer<Name>, FirstFactorHandlers>
 }
 
-/** Confirms once more the person that a first factor has found out. */
 export interface SecondFactor<Name extends string, C extends Confirm> {
   readonly name: Name
   readonly factor: "second"
@@ -148,7 +143,6 @@ export const layer = <
 >(
   method: AuthMethod<Name, S, C>,
   handlers: {
-    /** What the server remembers until `confirm`. */
     readonly challenge: Schema.Codec<Challenge, unknown>
     readonly start: (
       payload: S["payload"]["Type"],
@@ -167,7 +161,6 @@ export const layer = <
       return {
         start: (payload) => provideServices(handlers.start(payload)),
         confirm: Effect.fnUntraced(function* (payload, json) {
-          // A deploy may have changed the schema since the start.
           const challenge = yield* Effect.fromOption(
             Option.liftPredicate(json, Schema.is(handlers.challenge)),
             () => LoginExpiredError.make({}),

@@ -8,7 +8,6 @@ export const Server = Catalog.target({
   kind: "server",
   title: "Server",
   description: "The Effect HttpApi server",
-  // `server/` on the CLI uses placement; a dependency on `Server.named("")` uses defaultName. Both give apps/server.
   defaultName: "server",
   placement: { root: "apps", defaultDirectory: "server" },
   supportedRuntimes: ["node"],

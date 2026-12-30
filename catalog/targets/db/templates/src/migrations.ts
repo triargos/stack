@@ -4,7 +4,6 @@ import { Effect, FileSystem, Path, Schema } from "effect"
 import type { DatabaseError } from "./database-error.ts"
 import { Db, type Transaction } from "./db.ts"
 
-/** The default export of a `migration.ts`. It runs right after the `migration.sql` beside it. */
 export type Migration = Effect.Effect<void, DatabaseError, Db | Transaction>
 
 class MigrationImportError extends Schema.TaggedError<
@@ -78,7 +77,6 @@ const createJournal = Effect.gen(function* () {
   `)
 })
 
-/** Applies every pending migration in `folder`: its SQL, its code and its journal row commit together or not at all. */
 export const migrateDatabase = Effect.fn("migrateDatabase")(function* (folder: string) {
   yield* exclusively(createJournal)
   const migrations = yield* Effect.sync(() => readMigrationFiles({ migrationsFolder: folder }))

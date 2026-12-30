@@ -179,6 +179,7 @@ describe("a login is safe:", () => {
 
       const refused = yield* Effect.flip(login.Email.start({ payload: { email: bob } }))
       assert(isRateLimitExceeded(refused))
+      assert.include(refused.message, "Please try again in 15 minutes.")
       yield* TestClock.adjust("15 minutes")
       yield* login.Email.start({ payload: { email: bob } })
     }),

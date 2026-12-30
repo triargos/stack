@@ -5,7 +5,6 @@ import { AppRoute } from "./routes.ts"
 
 const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } })
 
-/** The root: it follows the URL and shows the route's page. */
 export const App = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
