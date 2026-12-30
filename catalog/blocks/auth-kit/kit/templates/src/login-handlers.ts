@@ -24,7 +24,6 @@ const LoginCookie = HttpApiSecurity.apiKey({ in: "cookie", key: "__Host-login" }
 
 type WithPayload = { readonly payload: AnyPayload }
 
-/** What the server does when a browser starts or confirms a login. */
 export const createLoginHandlers = Effect.fnUntraced(function* ({
   flowName,
   policies,

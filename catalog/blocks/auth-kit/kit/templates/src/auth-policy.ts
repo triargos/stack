@@ -4,7 +4,6 @@ import type { AnyError } from "./auth-method.ts"
 import { getLayerServices } from "./layer-services.ts"
 import { CurrentLogin, type Login } from "./login.ts"
 
-/** Comes from the layer of the policy called `Name`. */
 export interface PolicyLayer<Name extends string> {
   readonly policy: Name
 }
@@ -27,7 +26,6 @@ export interface AuthPolicy<Name extends string, E extends AnyError> extends Con
   PolicyCheck<E["Type"]>
 > {
   readonly error: ReadonlyArray<E>
-  /** For an endpoint behind `RequireLogin`: checks the login of its session. */
   readonly Require: ReturnType<typeof requireMiddleware<Name, E>>
 }
 

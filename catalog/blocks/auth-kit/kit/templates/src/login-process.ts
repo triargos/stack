@@ -1,7 +1,6 @@
 import { Array, Context, DateTime, type Effect, Option, pipe, Schema } from "effect"
 import { Authenticated, Login } from "./login.ts"
 
-/** Someone sent a code or the like, right or wrong. After a right one comes `Authenticated`. */
 export const AuthenticationAttempted = Schema.TaggedStruct("AuthenticationAttempted", {
   method: Schema.String,
   at: Schema.DateTimeUtcFromString,
@@ -14,11 +13,9 @@ export const LoginStep = Schema.Union([AuthenticationAttempted, Authenticated, S
 
 export type LoginStep = typeof LoginStep.Type
 
-/** All that happened since someone started to log in. Steps are added, and never changed. */
 export const LoginProcess = Schema.Struct({
   id: Schema.String,
   method: Schema.String,
-  /** What `start` remembered for `confirm`, such as the code that was sent. */
   challenge: Schema.Json,
   startedAt: Schema.DateTimeUtcFromString,
   steps: Schema.Array(LoginStep),
@@ -26,7 +23,6 @@ export const LoginProcess = Schema.Struct({
 
 export type LoginProcess = typeof LoginProcess.Type
 
-/** None until the first method has authenticated the person. */
 export const findLogin = ({ steps }: LoginProcess): Option.Option<Login> => {
   const authentications = Array.filter(steps, Schema.is(Authenticated))
 
@@ -35,11 +31,9 @@ export const findLogin = ({ steps }: LoginProcess): Option.Option<Login> => {
     : Option.none()
 }
 
-/** Each authentication gives new attempts, for a second factor. */
 export const countAuthenticationAttempts = ({ steps }: LoginProcess): number =>
   pipe(steps, Array.reverse, Array.takeWhile(Schema.is(AuthenticationAttempted)), Array.length)
 
-/** The first authentication gives new time, for a second factor. */
 export const getLoginExpiration = (loginProcess: LoginProcess): DateTime.Utc =>
   findLogin(loginProcess).pipe(
     Option.match({

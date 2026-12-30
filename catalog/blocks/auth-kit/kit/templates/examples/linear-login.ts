@@ -22,7 +22,6 @@ export class LinearService extends Context.Service<
   LinearService,
   {
     loginUrl(state: string): string
-    /** Takes the code that Linear added to the redirect. Linear accepts it once. */
     findUser(
       code: string,
     ): Effect.Effect<{ readonly email: EmailAddress; readonly workspaceId: string }, CodeInvalidError>

@@ -14,7 +14,6 @@ export const EmailAddress = Schema.Trim.pipe(
 
 export type EmailAddress = typeof EmailAddress.Type
 
-/** A method has found out who the person is, and with `details` what else it learned. */
 export const Authenticated = Schema.TaggedStruct("Authenticated", {
   method: Schema.String,
   email: EmailAddress,
@@ -22,7 +21,6 @@ export const Authenticated = Schema.TaggedStruct("Authenticated", {
   at: Schema.DateTimeUtcFromString,
 })
 
-/** Who logs in, and every method that says so. */
 export const Login = Schema.Struct({
   email: EmailAddress,
   authentications: Schema.NonEmptyArray(Authenticated),
@@ -33,7 +31,6 @@ export type Login = typeof Login.Type
 export const hasAuthenticatedWith = (login: Login, method: { readonly name: string }): boolean =>
   Array.some(login.authentications, (authentication) => authentication.method === method.name)
 
-/** When the method authenticated the person, and the details that it declares. */
 export const findAuthentication = <Details extends object>(
   login: Login,
   {

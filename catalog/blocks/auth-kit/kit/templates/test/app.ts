@@ -46,7 +46,6 @@ import { MemorySessionServiceLayer } from "./memory-session-service.ts"
 
 const baseUrl = "https://app.test"
 
-/** Linear says it, and `LinearLogin` does not declare it. */
 const accessToken = "only-linear-knows"
 
 export const anna = EmailAddress.make("anna@example.com")
@@ -61,7 +60,6 @@ export const authenticatorCode = AuthenticatorCode.make("123456")
 
 export const wrongAuthenticatorCode = AuthenticatorCode.make("000000")
 
-/** What a test can see of the world around the app. */
 export class World extends Context.Service<World>()("@repo/auth-kit/test/app/World", {
   make: Effect.gen(function* () {
     return {
@@ -172,7 +170,6 @@ const CountedSessionServiceLayer = Layer.effect(
   }),
 ).pipe(Layer.provide(MemorySessionServiceLayer))
 
-/** Accepts every answer to a challenge like the one of `EmailLogin`. */
 const CarelessLogin = AuthMethod.make("Careless", {
   start: { payload: Schema.Struct({ email: EmailAddress }) },
   confirm: { payload: Schema.Struct({}) },
@@ -244,7 +241,6 @@ const AppLayer = Layer.mergeAll(AppFetchLayer, FetchHttpClient.layer).pipe(
   Layer.provideMerge(Layer.effect(World, World.make)),
 )
 
-/** Each browser has its own cookies. */
 export const openBrowser = Effect.fnUntraced(function* () {
   const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
   const client = yield* Effect.map(HttpClient.HttpClient, HttpClient.withCookiesRef(cookies))
@@ -292,7 +288,6 @@ export const failsWith = Effect.fnUntraced(function* <A, E, R>(effect: Effect.Ef
   assert.deepStrictEqual(actual, error)
 })
 
-/** Every test has its own app, and its own world around it. */
 export const withApp = Effect.fnUntraced(function* <E>(
   test: Effect.Effect<void, E, HttpClient.HttpClient | World | Scope.Scope>,
 ) {
