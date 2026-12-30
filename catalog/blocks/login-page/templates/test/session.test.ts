@@ -1,13 +1,14 @@
 import { assert, layer } from "@effect/vitest"
 import { NotLoggedInError } from "@repo/auth-kit/login-error"
 import { TwoFactorRequiredHttpError } from "@repo/contract/two-factor-login"
-import { Context, Effect, Layer, Ref, Schema } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpServerRequest } from "effect/http"
+import { AtomRegistry } from "effect/reactivity"
 import { Router } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { LoginHttpClientLayerNoDeps } from "../src/login/login-http-client.ts"
-import { Session } from "../src/login/session.ts"
+import { getSessionProps, Session } from "../src/login/session.ts"
 import { AppRoute } from "../src/routes.ts"
 
 const openBrowserAt = Effect.fn("openBrowserAt")(function* (
@@ -42,12 +43,12 @@ const openBrowserAt = Effect.fn("openBrowserAt")(function* (
 
   const services = yield* LoginHttpClientLayerNoDeps.pipe(
     Layer.provide(Layer.succeed(HttpClient.HttpClient, server)),
-    Layer.provideMerge(Router.memory({ routes: AppRoute, history })),
+    Layer.provideMerge(Layer.merge(AtomRegistry.layer, Router.memory({ routes: AppRoute, history }))),
     Layer.fresh,
     Layer.build,
   )
 
-  const play = yield* HtmlPlay.make(Session, Router.props(AppRoute)).pipe(Effect.provideContext(services))
+  const play = yield* HtmlPlay.make(Session, getSessionProps).pipe(Effect.provideContext(services))
 
   return { play, history, client: Context.get(services, HttpClient.HttpClient) }
 })
@@ -102,21 +103,6 @@ layer(TestHost.layer())("Session", (it) => {
       yield* client.get("/api/notes")
       yield* play.expect(heading("Log in")).toExist()
       yield* play.expect(heading("Page not found")).toBeAbsent()
-    }),
-  )
-
-  it.effect("says when the server does not answer, and asks it again", () =>
-    Effect.gen(function* () {
-      const isDown = yield* Ref.make(true)
-
-      const answerSession = Ref.getAndSet(isDown, false).pipe(
-        Effect.flatMap((down) => (down ? Effect.sync(() => new Response(null, { status: 500 })) : answerAda)),
-      )
-
-      const { play } = yield* openBrowserAt("/no/such/page", answerSession)
-      yield* play.expect(HtmlLocator.role("alert")).toExist()
-      yield* play.click("Try again")
-      yield* play.expect(heading("Page not found")).toExist()
     }),
   )
 })

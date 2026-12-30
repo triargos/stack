@@ -1,16 +1,27 @@
-import { BrowserRuntime } from "@effect/platform-browser"
-import { Effect, Layer } from "effect"
-import { Router } from "effect/ui"
+import { BrowserRuntime, BrowserStream } from "@effect/platform-browser"
+import { Effect, Layer, Stream } from "effect"
 import { BrowserHost, BrowserRouter } from "effect/ui/html"
 import { LoginHttpClientLayer } from "./login/login-http-client.ts"
-import { Session } from "./login/session.ts"
+import { getSessionProps, Session } from "./login/session.ts"
 import { AppRoute } from "./routes.ts"
 
 const Mounted = Effect.fromNullishOr(document.getElementById("app")).pipe(
-  Effect.map((container) => BrowserHost.mount(Session, Router.props(AppRoute), container)),
+  Effect.map((container) => BrowserHost.mount(Session, getSessionProps, container)),
   Layer.unwrap,
 )
 
-const Platform = Layer.mergeAll(BrowserRouter.layer({ routes: AppRoute }), LoginHttpClientLayer)
+/** Back can wake a page as it was left, with all that an earlier person saw. */
+const ReloadOnWake = BrowserStream.fromEventListenerWindow("pageshow").pipe(
+  Stream.filter(({ persisted }) => persisted),
+  Stream.runForEach(() => Effect.sync(() => window.location.reload())),
+  Effect.forkScoped,
+  Layer.effectDiscard,
+)
 
-Layer.launch(Mounted.pipe(Layer.provide(Platform))).pipe(BrowserRuntime.runMain)
+const Platform = Layer.mergeAll(
+  // What is saved to restore outlives the page load of a logout, and Back would show it.
+  BrowserRouter.layer({ routes: AppRoute, restore: false }),
+  LoginHttpClientLayer,
+)
+
+Layer.launch(Mounted.pipe(Layer.provide(Platform), Layer.merge(ReloadOnWake))).pipe(BrowserRuntime.runMain)
