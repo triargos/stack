@@ -1,5 +1,6 @@
 import * as Catalog from "@stack-effect/author"
 import { Effect } from "effect"
+import { authKitDefinitions } from "./blocks/auth-kit/auth-kit.ts"
 import { emailDefinitions } from "./blocks/email/email.ts"
 import { exampleDefinitions } from "./blocks/example/example.ts"
 import { LoginPage } from "./blocks/login-page/login-page.ts"
@@ -32,6 +33,7 @@ const definitions = [
   ...emailDefinitions,
   ...loginDefinitions,
   LoginPage,
+  ...authKitDefinitions,
 ]
 
 export default Catalog.define(

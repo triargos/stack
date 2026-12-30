@@ -20,14 +20,15 @@ pnpm build && pnpm start   # http://127.0.0.1:3000: the web app, and GET /api/he
 
 The app follows the effect-ddd skill, vendored in `.agents/skills/effect-ddd/` and pinned in `skills-lock.json` as `npx skills` writes it. `pnpm install` links `.claude/skills` to `../.agents/skills` (the root `prepare` script), so pi and Claude Code both read it. The app's `AGENTS.md` lists the commands, where the skill's folders live, and the import rule.
 
-| Package             | Holds                                                                                                                                                      | Imports                   |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `packages/domain`   | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing                   |
-| `packages/db`       | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing                   |
-| `packages/contract` | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain                    |
-| `packages/modules`  | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db      |
-| `apps/server`       | controllers, error mapping, the identity adapter, wiring                                                                                                   | domain, contract, modules |
-| `apps/web` (block)  | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract                  |
+| Package                     | Holds                                                                                                                                                      | Imports                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `packages/domain`           | per module: aggregate, rules, errors, the repository port. Pure                                                                                            | nothing                   |
+| `packages/db`               | the `Db` service, tables, migrations, the migrate entrypoint                                                                                               | nothing                   |
+| `packages/contract`         | everything a client sees: the `HttpApi` (endpoints, payloads, HTTP errors), the view schemas, `IdentityMiddleware` with `CurrentUser`; no server-only code | domain                    |
+| `packages/modules`          | per module: `application/` (use cases), `view/` (views port), `infrastructure/` (Drizzle adapters)                                                         | domain, contract, db      |
+| `packages/auth-kit` (block) | AuthKit: the parts to build a login from                                                                                                                   | nothing                   |
+| `apps/server`               | controllers, error mapping, the identity adapter, wiring                                                                                                   | domain, contract, modules |
+| `apps/web` (block)          | the `effect/ui` app: `routes.ts` (pages by URL), `app.ts` (the root), `pages/`, and `ApiClient`, made from `@repo/contract/api`                            | contract                  |
 
 Every import goes through a subpath named in the package's `exports` (`@repo/domain/note`, `@repo/contract/api`, `@repo/db/db`); no package has a `"."` export or a root `index.ts`. Only `packages/db` and `packages/modules/src/**/infrastructure/**` may import `drizzle-orm` or `@repo/db/*`.
 
@@ -76,6 +77,8 @@ HttpApiEndpoint.post("disableTwoFactor", "/two-factor/disable", {
 const { userId } = yield * RecentlyLoggedInUser // in the service: does not compile without the middleware
 ```
 
+`--target server/:auth-kit` is for a login of your own: `packages/auth-kit` has `AuthMethod`, `AuthPolicy` and `AuthFlow` to build it from, with examples and instructions in its README.
+
 ## Email
 
 `--target server/:email` (the `login` block brings it) adds a port, `EmailService`, and a layer per way to send: `ConsoleEmailServiceLayer` and `ResendEmailServiceLayer`. `EmailServiceLayer` picks one of them by the app's environment, and nothing else knows them. A service that sends emails yields `EmailService` and provides `EmailServiceLayer` in its own layer. `ResendEmailServiceLayer` collects what is sent within 50 ms into one request of up to a hundred emails, keeps to Resend's rate limit, and still answers each email on its own. For another provider or a queue, write a layer and name it in `email-service-layer.ts`.
@@ -120,7 +123,8 @@ pnpm lint && pnpm format:check && pnpm typecheck
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
 3. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 4. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
-5. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
+5. Creates a second app with `auth-kit`, which passes `pnpm check` and `pnpm test`.
+6. Runs `pnpm dev down`, which must remove the app's database and route. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
