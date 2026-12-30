@@ -90,7 +90,6 @@ const verify = Effect.gen(function* () {
     return { databases, routes: routes.length }
   })
 
-  // A bare app, without a database.
   const create = (directory: string, app: string, ...targets: ReadonlyArray<string>) => {
     const flags = [
       "--yes",
@@ -147,7 +146,6 @@ const verify = Effect.gen(function* () {
   yield* pnpm("db:generate")
   yield* expect("the blocks' migrations make their tables", migrations, migrationsBefore)
 
-  // AuthKit without the login block, for a login of one's own.
   const authKitName = `${name}-auth-kit`
   const pnpmInAuthKit = pnpmIn(`${folder}/${authKitName}`)
   yield* create(folder, authKitName, "server/:auth-kit", "server/:example")
@@ -159,7 +157,6 @@ const verify = Effect.gen(function* () {
   yield* pnpmInAuthKit("db:generate")
   yield* expect("AuthKit's migration makes its tables", authKitMigrations, authKitMigrationsBefore)
 
-  // The app in development and as built, on one database.
   const containersBefore = yield* step("find the dev containers that run already", devContainers)
   yield* Effect.gen(function* () {
     const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })

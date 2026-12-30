@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
+import { getErrorMessage } from "../error-message.ts"
 import { cleanCode } from "./login-form.ts"
 
 export class GetCurrentUser extends UiHttpApi.QueryService<GetCurrentUser>()("login/GetCurrentUser", {
@@ -87,8 +88,8 @@ const SecurityPageMessage = UiSchema.TaggedEnum({
 
 const initial = { setupUri: "", code: "", recoveryCodes: Array.empty<string>(), notice: "", error: "" }
 
-const onFailure = ({ message }: { readonly message: string }) =>
-  SecurityPageMessage.FailedCommand({ reason: message })
+const onFailure = (error: { readonly message: string }) =>
+  SecurityPageMessage.FailedCommand({ reason: getErrorMessage(error) })
 
 export const SecurityPageNoDeps = Html.component({
   name: "SecurityPage",
@@ -134,7 +135,10 @@ export const SecurityPageNoDeps = Html.component({
     UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
     SubmittedCode: ($) =>
       Option.match(Schema.decodeOption(AuthenticatorCode)($.model.code), {
-        onNone: () => $.evolve({ error: "Enter the 6 digits from your authenticator app." }),
+        onNone: () =>
+          $.evolve({
+            error: "This code is not complete. Please enter the 6 digits from your authenticator app.",
+          }),
         onSome: (code) =>
           $.evolve({ error: "" }).run(
             EnableAuthenticator.make({ payload: { code } }).pipe(
@@ -176,7 +180,10 @@ export const SecurityPageNoDeps = Html.component({
             AsyncResult.match(h.queries.user, {
               onInitial: () => h.p.class("text-muted-foreground").children("Loading…"),
               onFailure: () =>
-                h.p.class("text-muted-foreground").attr("role", "alert").children("Log in to see this page."),
+                h.p
+                  .class("text-muted-foreground")
+                  .attr("role", "alert")
+                  .children("Your account could not be loaded. Please reload the page and log in."),
               onSuccess: ({ value: user }) =>
                 h.p.class("text-muted-foreground").children(`You are logged in as ${user.email}.`),
             }),
@@ -244,12 +251,13 @@ export const SecurityPageNoDeps = Html.component({
                     .children("Turn off")
                 }
 
-                return setupUri === ""
-                  ? Button(h, { onPress: SecurityPageMessage.ClickedTurnOn() })
-                      .key("SetUpAuthenticator")
-                      .attr("aria-busy", h.isRunning(SetUpAuthenticator) ? "true" : undefined)
-                      .children("Turn on")
-                  : null
+                return Button(h, {
+                  variant: setupUri === "" ? "default" : "outline",
+                  onPress: SecurityPageMessage.ClickedTurnOn(),
+                })
+                  .key("SetUpAuthenticator")
+                  .attr("aria-busy", h.isRunning(SetUpAuthenticator) ? "true" : undefined)
+                  .children(setupUri === "" ? "Turn on" : "Start again")
               },
             }),
           ),

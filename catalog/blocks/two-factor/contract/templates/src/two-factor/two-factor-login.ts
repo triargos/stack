@@ -9,7 +9,7 @@ export class TwoFactorCodeInvalidHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "TwoFactorCodeInvalidHttpError",
-  { message: errorMessage("This code is wrong or was used before.") },
+  { message: errorMessage("This code is wrong or has already been used. Please enter a new one.") },
   { httpApiStatus: 422 },
 ) {}
 
@@ -25,7 +25,11 @@ export class TwoFactorRequiredHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "TwoFactorRequiredHttpError",
-  { message: errorMessage("Enter the code from your authenticator app.") },
+  {
+    message: errorMessage(
+      "This account is protected with two-factor authentication. Please enter the code from your authenticator app.",
+    ),
+  },
   { httpApiStatus: 403 },
 ) {}
 

@@ -9,7 +9,6 @@ const readEmail = (response: HttpClientResponse.HttpClientResponse) =>
     Effect.option,
   )
 
-/** Every 401 means: log in, then ask again. Whoever sent the request only sees the last answer. */
 export const LoginHttpClientLayerNoDeps = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {

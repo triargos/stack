@@ -5,12 +5,11 @@ export class AuthenticatorAlreadyEnabledError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("AuthenticatorAlreadyEnabledError", {}) {}
 
-export class AuthenticatorSetupOverError extends Schema.TaggedError<
-  AuthenticatorSetupOverError,
+export class AuthenticatorSetupExpiredError extends Schema.TaggedError<
+  AuthenticatorSetupExpiredError,
   { readonly brand: unique symbol }
->()("AuthenticatorSetupOverError", {}) {}
+>()("AuthenticatorSetupExpiredError", {}) {}
 
-/** The code is wrong, or was used before. */
 export class TwoFactorCodeInvalidError extends Schema.TaggedError<
   TwoFactorCodeInvalidError,
   { readonly brand: unique symbol }

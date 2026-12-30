@@ -3,7 +3,6 @@ import type { TwoFactorCodeInvalidError } from "@repo/domain/two-factor-error"
 import type { TwoFactorCode } from "@repo/domain/two-factor"
 import { Context, type Effect } from "effect"
 
-/** What a login asks. How a person turns two-factor on is up to the layer. */
 export class TwoFactorService extends Context.Service<
   TwoFactorService,
   {

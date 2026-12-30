@@ -7,7 +7,11 @@ export class DomainNotAllowedHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "DomainNotAllowedHttpError",
-  { message: errorMessage("Addresses of this domain can't log in here.") },
+  {
+    message: errorMessage(
+      "Email addresses of this domain are not allowed to log in here. Please use a different address.",
+    ),
+  },
   { httpApiStatus: 403 },
 ) {}
 
@@ -18,7 +22,11 @@ export class RegistrationClosedHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "RegistrationClosedHttpError",
-  { message: errorMessage("There is no account for this address, and registration is closed.") },
+  {
+    message: errorMessage(
+      "There is no account for this address, and new accounts cannot be created. Please use a different address.",
+    ),
+  },
   { httpApiStatus: 403 },
 ) {}
 
@@ -29,9 +37,13 @@ export class LoginNotRecentHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "LoginNotRecentHttpError",
-  { message: errorMessage("Confirm that it's you to continue."), email: Schema.String },
+  {
+    message: errorMessage(
+      "You logged in too long ago to do this. Please log in again to confirm that it is you.",
+    ),
+    email: Schema.String,
+  },
   { httpApiStatus: 401 },
 ) {}
 
-/** For a sensitive endpoint: `.middleware(RecentLoginPolicy.Require)`. */
 export const RecentLoginPolicy = AuthPolicy.make("RecentLogin", { error: [LoginNotRecentHttpError] })

@@ -7,7 +7,7 @@ export class NoteTextInvalidHttpError extends Schema.TaggedError<
 >()(
   "NoteTextInvalidHttpError",
   {
-    message: errorMessage("Write some text for the note."),
+    message: errorMessage("The note is empty and cannot be saved. Please write some text first."),
   },
   { httpApiStatus: 422 },
 ) {}
@@ -15,4 +15,12 @@ export class NoteTextInvalidHttpError extends Schema.TaggedError<
 export class NoteNotFoundHttpError extends Schema.TaggedError<
   NoteNotFoundHttpError,
   { readonly brand: unique symbol }
->()("NoteNotFoundHttpError", { message: errorMessage("This note doesn't exist.") }, { httpApiStatus: 404 }) {}
+>()(
+  "NoteNotFoundHttpError",
+  {
+    message: errorMessage(
+      "This note could not be found. Please go back to your notes and choose another one.",
+    ),
+  },
+  { httpApiStatus: 404 },
+) {}

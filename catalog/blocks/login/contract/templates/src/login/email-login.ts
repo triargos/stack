@@ -4,9 +4,7 @@ import { Schema } from "effect"
 import { DomainNotAllowedHttpError } from "./login-policies.ts"
 import { errorMessage } from "../error-message.ts"
 
-export const LoginCode = Schema.String.check(
-  Schema.isPattern(/^\d{8}$/, { message: "Enter the 8 digits from the email." }),
-).pipe(Schema.brand("LoginCode"))
+export const LoginCode = Schema.String.check(Schema.isPattern(/^\d{8}$/)).pipe(Schema.brand("LoginCode"))
 
 export type LoginCode = typeof LoginCode.Type
 
@@ -15,14 +13,22 @@ export class LoginEmailNotSentHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "LoginEmailNotSentHttpError",
-  { message: errorMessage("The email could not be sent. Try again in a moment.") },
+  { message: errorMessage("The email with your code could not be sent. Please try again in a moment.") },
   { httpApiStatus: 503 },
 ) {}
 
 export class LoginCodeInvalidHttpError extends Schema.TaggedError<
   LoginCodeInvalidHttpError,
   { readonly brand: unique symbol }
->()("LoginCodeInvalidHttpError", { message: errorMessage("This code is wrong.") }, { httpApiStatus: 422 }) {}
+>()(
+  "LoginCodeInvalidHttpError",
+  {
+    message: errorMessage(
+      "This code is wrong and cannot be used to log in. Please enter the code from the latest email.",
+    ),
+  },
+  { httpApiStatus: 422 },
+) {}
 
 export const EmailLogin = AuthMethod.make("Email", {
   start: {

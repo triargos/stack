@@ -41,9 +41,9 @@ export type RecoveryCode = typeof RecoveryCode.Type
 
 export const recoveryCodeFromRandom = (bytes: Uint8Array) => RecoveryCode.make(randomBase32(bytes))
 
-export const AuthenticatorCode = Schema.String.check(
-  Schema.isPattern(/^\d{6}$/, { message: "Enter the 6 digits from your authenticator app." }),
-).pipe(Schema.brand("AuthenticatorCode"))
+export const AuthenticatorCode = Schema.String.check(Schema.isPattern(/^\d{6}$/)).pipe(
+  Schema.brand("AuthenticatorCode"),
+)
 
 export type AuthenticatorCode = typeof AuthenticatorCode.Type
 

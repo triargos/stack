@@ -124,10 +124,10 @@ export const AuthKit = Catalog.module("auth-kit", {
       comment: "`open`: a first login makes a user. `closed`: only who is a user already can log in.",
       value: "open",
     }),
-    Catalog.envExample("ENCRYPTION_KEYS", {
+    Catalog.envExample("ENCRYPTION_KEY", {
       group: "Login",
       comment:
-        "Encrypts secrets in the database: openssl rand -base64 32. To change it, put the new key first and keep the old one: new,old",
+        "Encrypts secrets in the database: openssl rand -base64 32. After a change, two-factor authentication needs a recovery code.",
       value: "",
     }),
     Catalog.envExample("SESSION_SECRET", {

@@ -103,7 +103,7 @@ const settings = {
   BASE_URL: baseUrl,
   LOGIN_EMAIL_DOMAINS: "*",
   REGISTRATION: "open",
-  ENCRYPTION_KEYS: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
+  ENCRYPTION_KEY: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
   SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
 }
 

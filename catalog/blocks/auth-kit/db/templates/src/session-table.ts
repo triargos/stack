@@ -13,7 +13,6 @@ export const sessionTable = pgTable(
     userId: text("userId").notNull(),
     ipAddress: text("ipAddress"),
     userAgent: text("userAgent"),
-    /** AuthKit's `Login`, encoded: which methods confirmed it, and when. */
     login: json("login").notNull(),
     expiresAt: instant("expiresAt"),
     createdAt: instant("createdAt"),

@@ -69,7 +69,6 @@ const authenticatorCode = (secret: string) => {
   return String(code).padStart(6, "0")
 }
 
-/** Turns two-factor authentication on with a code spaced as the apps show it, logs out, and gets back in with a recovery code only. */
 export const useTwoFactor = (url: string) => async (page: Page) => {
   const violations: Array<string> = []
   page.on("console", (message) => {

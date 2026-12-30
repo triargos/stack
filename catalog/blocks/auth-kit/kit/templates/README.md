@@ -70,7 +70,7 @@ export const LoginServiceLayer = AuthFlow.layer(LoginService, {
 
 4. Add `AuthFlow.layerHttpApi(LoginService, Api)` to the server's `Controllers`, with the layers of the flow, its methods and policies, `DrizzleLoginProcessRepositoryLayer` and `PostgresRateLimiterLayer`. One that is missing is a type error with its name, such as `PolicyLayer<"Registration">`.
 
-The server needs `BASE_URL`, `DATABASE_URL`, `SESSION_SECRET`, `ENCRYPTION_KEYS`, `LOGIN_EMAIL_DOMAINS` and `REGISTRATION`; `pnpm dev` sets them.
+The server needs `BASE_URL`, `DATABASE_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `LOGIN_EMAIL_DOMAINS` and `REGISTRATION`; `pnpm dev` sets them.
 
 ## A method
 

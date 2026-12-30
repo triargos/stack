@@ -66,6 +66,12 @@ useCode(email, code).pipe(
 )
 ```
 
+People read the `message` of an `…HttpError`. It says what happened, what that means for them, and what to do next, and the page has to offer that next step:
+
+> This login has expired and cannot be used to proceed. Please start again.
+
+A page shows it with `getErrorMessage` (`apps/web/src/error-message.ts`), which also has a text for a server that fails or cannot be reached.
+
 ## Database errors
 
 Queries on `Db` fail with tagged errors that name the table's constraints. In a repository, turn the violations a caller can act on into domain errors with `catchConstraints`; every other database error dies:

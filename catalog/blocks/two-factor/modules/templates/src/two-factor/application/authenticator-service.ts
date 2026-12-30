@@ -11,7 +11,7 @@ import {
 } from "@repo/domain/two-factor"
 import {
   AuthenticatorAlreadyEnabledError,
-  AuthenticatorSetupOverError,
+  AuthenticatorSetupExpiredError,
   TwoFactorCodeInvalidError,
 } from "@repo/domain/two-factor-error"
 import type { UserId } from "@repo/domain/user"
@@ -72,7 +72,7 @@ export class AuthenticatorService extends Context.Service<AuthenticatorService>(
         return yield* repository.useTimeStep({ userId, timeStep })
       })
 
-      /** Reads no secret, so that it is a way back in when the key for it is gone. */
+      /** Reads no secret, so it still works after `ENCRYPTION_KEY` changed. */
       const useRecoveryCode = Effect.fnUntraced(function* (userId: UserId, code: RecoveryCode) {
         const recoveryCodeHash = yield* hashRecoveryCode(code)
 
@@ -94,7 +94,6 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
       return {
         isEnabled: (userId: UserId) => repository.isEnabled(userId),
 
-        /** Answers what the QR code holds. */
         setUp: Effect.gen(function* () {
           const { id: userId, email } = yield* CurrentUser
           const secret = yield* Effect.map(secureRandom.randomBytes(32), authenticatorSecretFromRandom)
@@ -109,7 +108,7 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
           const { id: userId, email } = yield* CurrentUser
 
           const pending = yield* findPending(userId).pipe(
-            Effect.flatMap(Effect.fromOption(() => AuthenticatorSetupOverError.make({}))),
+            Effect.flatMap(Effect.fromOption(() => AuthenticatorSetupExpiredError.make({}))),
           )
 
           const timeStep = yield* requireTimeStep(pending, code)
@@ -123,7 +122,7 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
           })
 
           const isEnabled = yield* repository.enable({ pending, timeStep, recoveryCodeHashes })
-          yield* isEnabled ? Effect.void : AuthenticatorSetupOverError.make({})
+          yield* isEnabled ? Effect.void : AuthenticatorSetupExpiredError.make({})
           // Whoever logged in before without a code has to log in again with one.
           yield* sessions.endOthers
           yield* notify(email, "on")

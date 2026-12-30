@@ -1,7 +1,7 @@
 import { Api } from "@repo/contract/api"
 import {
   AuthenticatorAlreadyEnabledHttpError,
-  AuthenticatorSetupOverHttpError,
+  AuthenticatorSetupExpiredHttpError,
 } from "@repo/contract/authenticator-api"
 import { CurrentUser } from "@repo/contract/identity"
 import { TwoFactorCodeInvalidHttpError } from "@repo/contract/two-factor-login"
@@ -14,7 +14,7 @@ const refuseAlreadyEnabled = () => Effect.fail(AuthenticatorAlreadyEnabledHttpEr
 
 const refuseCodeInvalid = () => Effect.fail(TwoFactorCodeInvalidHttpError.make({}))
 
-const refuseSetupOver = () => Effect.fail(AuthenticatorSetupOverHttpError.make({}))
+const refuseSetupExpired = () => Effect.fail(AuthenticatorSetupExpiredHttpError.make({}))
 
 export const AuthenticatorControllerLayerNoDeps = HttpApiBuilder.group(
   Api,
@@ -38,7 +38,7 @@ export const AuthenticatorControllerLayerNoDeps = HttpApiBuilder.group(
           Effect.map((recoveryCodes) => ({ recoveryCodes })),
           Effect.catchTags({
             TwoFactorCodeInvalidError: refuseCodeInvalid,
-            AuthenticatorSetupOverError: refuseSetupOver,
+            AuthenticatorSetupExpiredError: refuseSetupExpired,
           }),
         ),
       disableAuthenticator: () => authenticators.disable,

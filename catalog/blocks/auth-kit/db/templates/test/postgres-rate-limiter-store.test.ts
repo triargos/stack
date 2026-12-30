@@ -26,7 +26,6 @@ const countsOf = (taken: ReadonlyArray<readonly [count: number, timeToLive: numb
 
 type Services = RateLimiter.RateLimiterStore | SecureRandom.SecureRandom
 
-/** What both stores do, so that Effect's own says what is right. */
 const testWindow = (it: Vitest.MethodsNonLive<Services>) => {
   it.effect("starts again from nothing once the window is over, which a refused take does not extend", () =>
     Effect.gen(function* () {
@@ -73,7 +72,6 @@ layer(PostgresLayer, realClock)("the Postgres store", (it) => {
       const [first] = yield* Effect.replicateEffect(take, limit)
       const [, timeToLive] = yield* Effect.fromNullishOr(first)
 
-      // One take every half millisecond, from 50 milliseconds before the window ends until 50 after.
       const taken = yield* Effect.forEach(
         Array.range(-100, 100),
         (step) => take.pipe(Effect.delay(timeToLive + step / 2)),

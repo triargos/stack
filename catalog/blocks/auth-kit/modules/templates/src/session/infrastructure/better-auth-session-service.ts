@@ -131,7 +131,6 @@ const make = Effect.gen(function* () {
       yield* deleteExpiredSessions
       yield* changeSession((api, headers) => api.createSession({ headers, body, returnHeaders: true }))
     }),
-    // A session that does not fit the schema any more, as after a deploy, counts as none.
     current: callBetterAuth((api, headers) => api.getSession({ headers })).pipe(
       Effect.map(Schema.decodeUnknownOption(FoundSession)),
       Effect.map(Option.map(({ user, session }) => ({ user, login: session.login }))),

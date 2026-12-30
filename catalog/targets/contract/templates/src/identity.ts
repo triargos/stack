@@ -12,7 +12,11 @@ export class CurrentUser extends Context.Service<CurrentUser, User>()(
 export class UnauthenticatedHttpError extends Schema.TaggedError<
   UnauthenticatedHttpError,
   { readonly brand: unique symbol }
->()("UnauthenticatedHttpError", { message: errorMessage("Log in to continue.") }, { httpApiStatus: 401 }) {}
+>()(
+  "UnauthenticatedHttpError",
+  { message: errorMessage("You are not logged in and cannot continue. Please log in first.") },
+  { httpApiStatus: 401 },
+) {}
 
 export class IdentityMiddleware extends HttpApiMiddleware.Service<
   IdentityMiddleware,

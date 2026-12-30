@@ -55,7 +55,6 @@ const make = Effect.gen(function* () {
             reason: RateLimiter.RateLimitStoreError.make({ message: "Could not write to rate_limit", cause }),
           }),
         ),
-        // An upsert without a `where` always returns its row.
         Effect.flatMap((rows) => Array.head(rows).pipe(Effect.fromOption, Effect.orDie)),
       )
 

@@ -11,16 +11,20 @@ export class AuthenticatorAlreadyEnabledHttpError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()(
   "AuthenticatorAlreadyEnabledHttpError",
-  { message: errorMessage("Two-factor authentication is on already.") },
+  {
+    message: errorMessage(
+      "Two-factor authentication is already on and cannot be set up twice. Please turn it off first.",
+    ),
+  },
   { httpApiStatus: 409 },
 ) {}
 
-export class AuthenticatorSetupOverHttpError extends Schema.TaggedError<
-  AuthenticatorSetupOverHttpError,
+export class AuthenticatorSetupExpiredHttpError extends Schema.TaggedError<
+  AuthenticatorSetupExpiredHttpError,
   { readonly brand: unique symbol }
 >()(
-  "AuthenticatorSetupOverHttpError",
-  { message: errorMessage("This setup is over. Start again.") },
+  "AuthenticatorSetupExpiredHttpError",
+  { message: errorMessage("This setup has expired and cannot be completed. Please start again.") },
   { httpApiStatus: 409 },
 ) {}
 
@@ -33,7 +37,7 @@ export class AuthenticatorApi extends HttpApiGroup.make("authenticator")
     HttpApiEndpoint.post("enableAuthenticator", "/authenticator/enable", {
       payload: Schema.Struct({ code: AuthenticatorCode }),
       success: Schema.Struct({ recoveryCodes: Schema.Array(RecoveryCode) }),
-      error: [TwoFactorCodeInvalidHttpError, AuthenticatorSetupOverHttpError],
+      error: [TwoFactorCodeInvalidHttpError, AuthenticatorSetupExpiredHttpError],
     }),
     HttpApiEndpoint.post("disableAuthenticator", "/authenticator/disable", {
       success: HttpApiSchema.NoContent,

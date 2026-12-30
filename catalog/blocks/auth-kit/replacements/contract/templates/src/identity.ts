@@ -10,7 +10,6 @@ export class CurrentUser extends Context.Service<CurrentUser, User>()(
   "@repo/contract/identity/CurrentUser",
 ) {}
 
-/** Lets in who is logged in, and gives the endpoint `CurrentUser` and `CurrentLogin`. */
 export class IdentityMiddleware extends HttpApiMiddleware.Service<
   IdentityMiddleware,
   { provides: CurrentUser | CurrentLogin }

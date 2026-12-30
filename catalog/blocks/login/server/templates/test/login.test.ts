@@ -46,7 +46,6 @@ import { LoginControllerLayer } from "../src/login/login-controller.ts"
 import { SessionControllerLayer } from "../src/session/session-controller.ts"
 import { AuthenticatorControllerLayer } from "../src/two-factor/authenticator-controller.ts"
 
-// The groups of this block alone: the app's Api also holds those of other blocks.
 const LoginBlockApi = HttpApi.make("api")
   .add(SessionApi, AuthenticatorApi, ...LoginService.groups)
   .prefix("/api")
@@ -66,7 +65,7 @@ const settings = {
   LOGIN_EMAIL_DOMAINS: "example.com",
   REGISTRATION: "open",
   SESSION_SECRET: "only-for-tests-0123456789abcdefghij",
-  ENCRYPTION_KEYS: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
+  ENCRYPTION_KEY: "b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OWFiY2RlZmc=",
 }
 
 const fetchFromApp = (changes: Partial<typeof settings>) =>
@@ -335,7 +334,7 @@ layer(testLayer({ REGISTRATION: "closed" }))("Login with closed registration", (
 })
 
 layer(testLayer())("Login after a change of the encryption key", (it) => {
-  it.effect("a recovery code still works when the old key is gone", () =>
+  it.effect("a recovery code still works, and two-factor authentication can be set up again", () =>
     Effect.gen(function* () {
       const email = yield* freshEmail
       const browser = yield* openBrowser
@@ -344,13 +343,14 @@ layer(testLayer())("Login after a change of the encryption key", (it) => {
       const [recoveryCode] = recoveryCodes
       assert.isDefined(recoveryCode)
 
-      const onlyNewKey = "YW5vdGhlci1rZXktMDEyMzQ1Njc4OWFiY2RlZmdoaWo="
-      const restarted = yield* testLayer({ ENCRYPTION_KEYS: onlyNewKey }).pipe(Layer.fresh, Layer.build)
+      const otherKey = "YW5vdGhlci1rZXktMDEyMzQ1Njc4OWFiY2RlZmdoaWo="
+      const restarted = yield* testLayer({ ENCRYPTION_KEY: otherKey }).pipe(Layer.fresh, Layer.build)
 
       yield* Effect.gen(function* () {
         const later = yield* openBrowser
         yield* logIn(later, email, recoveryCode)
         yield* later.authenticator.disableAuthenticator()
+        yield* enableTwoFactor(later)
       }).pipe(Effect.provide(restarted))
     }),
   )

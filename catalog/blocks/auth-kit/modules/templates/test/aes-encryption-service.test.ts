@@ -4,13 +4,13 @@ import { Base64 } from "effect/encoding"
 import { EncryptionService } from "../src/encryption/application/encryption-service.ts"
 import { AesEncryptionServiceLayer } from "../src/encryption/infrastructure/aes-encryption-service.ts"
 
-const oldKey = Base64.encode(new Uint8Array(32).fill(1))
+const key = Base64.encode(new Uint8Array(32).fill(1))
 
-const newKey = Base64.encode(new Uint8Array(32).fill(2))
+const otherKey = Base64.encode(new Uint8Array(32).fill(2))
 
-const encryptionWith = (keys: string) =>
+const encryptionWith = (encryptionKey: string) =>
   AesEncryptionServiceLayer.pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENCRYPTION_KEYS: keys }))),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENCRYPTION_KEY: encryptionKey }))),
     Layer.build,
     Effect.map(Context.get(EncryptionService)),
   )
@@ -22,25 +22,23 @@ const Tokens = Schema.Struct({
 
 const value = Tokens.make({ access: Redacted.make("secret"), expiresAt: DateTime.makeUnsafe(0) })
 
-it.effect("reads what it wrote, after a new key came in front too", () =>
+it.effect("reads what it wrote, and nothing written with another key", () =>
   Effect.gen(function* () {
-    const before = yield* encryptionWith(oldKey)
-    const after = yield* encryptionWith(`${newKey},${oldKey}`)
-    const encrypted = yield* before.encrypt(Tokens, value)
-    const again = yield* before.encrypt(Tokens, value)
+    const encryption = yield* encryptionWith(key)
+    const other = yield* encryptionWith(otherKey)
+    const encrypted = yield* encryption.encrypt(Tokens, value)
+    const again = yield* encryption.encrypt(Tokens, value)
     assert.notStrictEqual(encrypted, again)
-    const decrypted = yield* after.decrypt(Tokens, encrypted)
+    const decrypted = yield* encryption.decrypt(Tokens, encrypted)
     assert.deepStrictEqual(decrypted, value)
-
-    const withNewKey = yield* after.encrypt(Tokens, value)
-    const withOldKey = yield* Effect.exit(before.decrypt(Tokens, withNewKey))
-    assert.isTrue(Exit.hasDies(withOldKey))
+    const withOtherKey = yield* Effect.exit(other.decrypt(Tokens, encrypted))
+    assert.isTrue(Exit.hasDies(withOtherKey))
   }),
 )
 
 it.effect("reads nothing that was changed", () =>
   Effect.gen(function* () {
-    const encryption = yield* encryptionWith(oldKey)
+    const encryption = yield* encryptionWith(key)
     const encrypted = yield* encryption.encrypt(Tokens, value)
     const other = String.startsWith("A")(encrypted) ? "B" : "A"
 

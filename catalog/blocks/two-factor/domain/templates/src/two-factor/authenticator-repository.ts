@@ -8,14 +8,12 @@ export class AuthenticatorRepository extends Context.Service<
   {
     isEnabled(userId: UserId): Effect.Effect<boolean>
     findByUserId(userId: UserId): Effect.Effect<Option.Option<Authenticator>>
-    /** `false` when one is enabled already. */
     savePending(authenticator: PendingAuthenticator): Effect.Effect<boolean>
     enable(input: {
       readonly pending: PendingAuthenticator
       readonly timeStep: number
       readonly recoveryCodeHashes: ReadonlyArray<string>
     }): Effect.Effect<boolean>
-    /** `false` when none was enabled. One whose setup is not finished goes too. */
     delete(userId: UserId): Effect.Effect<boolean>
     useTimeStep(input: { readonly userId: UserId; readonly timeStep: number }): Effect.Effect<boolean>
     useRecoveryCode(input: {

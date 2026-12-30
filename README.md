@@ -103,13 +103,13 @@ For a login of your own, take the blocks that `login` is made of, and write the 
 
 `pnpm dev` takes the settings from `apps/server/.env.example` and makes up the secrets, which are empty there. Production has no defaults: the server does not start while one of these is missing.
 
-| Setting                               | Is                                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `APP_ENVIRONMENT=production`          | real emails and real users, not the stand-ins of `development`                                             |
-| `DATABASE_URL`, `BASE_URL`            | the database, and the app's `https://` URL                                                                 |
-| `LOGIN_EMAIL_DOMAINS`, `REGISTRATION` | who may log in                                                                                             |
-| `SESSION_SECRET`, `ENCRYPTION_KEYS`   | a different `openssl rand -base64 32` each; a new encryption key goes in front of the old one, which stays |
-| `RESEND_API_KEY`, `EMAIL_FROM`        | how emails go out                                                                                          |
+| Setting                               | Is                                                                                                                                                              |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_ENVIRONMENT=production`          | real emails and real users, not the stand-ins of `development`                                                                                                  |
+| `DATABASE_URL`, `BASE_URL`            | the database, and the app's `https://` URL                                                                                                                      |
+| `LOGIN_EMAIL_DOMAINS`, `REGISTRATION` | who may log in                                                                                                                                                  |
+| `SESSION_SECRET`, `ENCRYPTION_KEY`    | a different `openssl rand -base64 32` each. After a new encryption key, whoever has two-factor authentication logs in with a recovery code and sets it up again |
+| `RESEND_API_KEY`, `EMAIL_FROM`        | how emails go out                                                                                                                                               |
 
 The server's defences are in `apps/server/src/security.ts`. Left to you: an audit log, a list of a person's sessions, a check of dependencies for known vulnerabilities, and a review by someone outside.
 

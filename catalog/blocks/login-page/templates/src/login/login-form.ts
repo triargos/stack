@@ -10,6 +10,7 @@ import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Button } from "../components/ui/button.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
+import { getErrorMessage } from "../error-message.ts"
 
 export class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -64,7 +65,7 @@ const confirmLogin = (code: LoginCode) =>
       onFailure: (error) =>
         isTwoFactorRequired(error)
           ? LoginFormMessage.RequiredTwoFactorCode()
-          : LoginFormMessage.FailedConfirmLogin({ reason: error.message }),
+          : LoginFormMessage.FailedConfirmLogin({ reason: getErrorMessage(error) }),
     }),
   )
 
@@ -72,7 +73,7 @@ const confirmTwoFactor = (code: TwoFactorCode) =>
   ConfirmTwoFactor.make({ payload: { code } }).pipe(
     Command.match({
       onSuccess: () => LoginFormMessage.SucceededConfirmLogin(),
-      onFailure: ({ message }) => LoginFormMessage.FailedConfirmLogin({ reason: message }),
+      onFailure: (error) => LoginFormMessage.FailedConfirmLogin({ reason: getErrorMessage(error) }),
     }),
   )
 
@@ -108,13 +109,16 @@ export const LoginFormNoDeps = Html.component({
     UpdatedEmail: ($, { email }) => $.evolve({ email }),
     SubmittedEmail: ($) =>
       Option.match(Schema.decodeOption(EmailAddress)($.model.email), {
-        onNone: () => $.evolve({ error: "Enter your email address." }),
+        onNone: () =>
+          $.evolve({
+            error: "This email address is not complete. Please enter one such as ada@example.com.",
+          }),
         onSome: (email) =>
           $.evolve({ error: "" }).run(
             StartLogin.make({ payload: { email } }).pipe(
               Command.match({
                 onSuccess: () => LoginFormMessage.SucceededStartLogin(),
-                onFailure: ({ message }) => LoginFormMessage.FailedStartLogin({ reason: message }),
+                onFailure: (error) => LoginFormMessage.FailedStartLogin({ reason: getErrorMessage(error) }),
               }),
             ),
           ),
@@ -124,13 +128,17 @@ export const LoginFormNoDeps = Html.component({
     UpdatedCode: ($, { code }) => $.evolve({ code: cleanCode(code) }),
     SubmittedCode: ($) =>
       Option.match(Schema.decodeOption(LoginCode)($.model.code), {
-        onNone: () => $.evolve({ error: "Enter the 8 digits from the email." }),
+        onNone: () =>
+          $.evolve({ error: "This code is not complete. Please enter the 8 digits from the email." }),
         onSome: (code) => $.evolve({ error: "" }).run(confirmLogin(code)),
       }),
     SubmittedTwoFactorCode: ($) =>
       Option.match(Schema.decodeOption(TwoFactorCode)($.model.code), {
         onNone: () =>
-          $.evolve({ error: "Enter the 6 digits from your authenticator app, or a recovery code." }),
+          $.evolve({
+            error:
+              "This code is not complete. Please enter the 6 digits from your authenticator app, or a recovery code.",
+          }),
         onSome: (code) => $.evolve({ error: "" }).run(confirmTwoFactor(code)),
       }),
     SucceededConfirmLogin: ($) => $.emit(LoginFormEvents.LoggedIn()),

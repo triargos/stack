@@ -19,7 +19,6 @@ export const replaceTemplate = (
 
 export const exportFile = (subpath: string, file: string) => Catalog.packageJson().export(subpath, file)
 
-/** Adds `argument`, which `name` gives, to the app's `Api`. */
 export const addToApi = (name: string, from: string, argument = name) =>
   Catalog.typescript(Catalog.targetPath("src/api.ts"), { from, named: [name] }).callArgument({
     target: "Api",
@@ -39,7 +38,6 @@ const routes = Catalog.targetPath("src/routes.ts")
 
 const effectSchema = Catalog.typescript(routes, { from: "effect", named: ["Schema"] })
 
-/** A page of the web app: its route, and what `src/app.ts` shows there. */
 export const addPage = (page: {
   readonly route: string
   readonly url: string

@@ -30,7 +30,6 @@ const make = Effect.gen(function* () {
   })
 
   return AuthenticatorRepository.of({
-    // Reads no secret, so that it still answers when the key for it is gone.
     isEnabled: Effect.fn("DrizzleAuthenticatorRepository.isEnabled")(function* (userId) {
       const enabled = yield* db
         .select(returning)

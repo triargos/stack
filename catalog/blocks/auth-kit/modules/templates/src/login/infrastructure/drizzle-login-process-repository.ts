@@ -6,7 +6,6 @@ import { Array, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { EncryptionService } from "../../encryption/application/encryption-service.ts"
 import { AesEncryptionServiceLayer } from "../../encryption/infrastructure/aes-encryption-service.ts"
 
-/** It says who logged in, how and when: keep that no longer than you need it. */
 const DAYS_KEPT = 30
 
 /** Far more than a login needs. Without an end, a browser could make its row grow forever. */
