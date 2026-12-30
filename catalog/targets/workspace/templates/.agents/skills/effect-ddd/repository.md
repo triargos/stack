@@ -149,7 +149,7 @@ export const SqlAbsenceReasonRepositoryLayer = Layer.effect(
           `.pipe(
           Effect.catchReason('SqlError', 'UniqueViolation', (violation) =>
             violation.constraint === 'absence_reason_name_key'
-              ? Effect.fail(AbsenceReasonAlreadyExistsError.make({ reasonName: after.name }))
+              ? AbsenceReasonAlreadyExistsError.make({ reasonName: after.name })
               : Effect.die(violation),
           ),
           Effect.catchTag('SqlError', Effect.die),

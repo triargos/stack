@@ -51,9 +51,7 @@ export const EmailLoginLayer = AuthMethod.layer(
       }),
 
       confirm: ({ code }, challenge) =>
-        code === challenge.code
-          ? Effect.succeed({ email: challenge.email })
-          : Effect.fail(CodeInvalidError.make({})),
+        code === challenge.code ? Effect.succeed({ email: challenge.email }) : CodeInvalidError.make({}),
     } satisfies AuthMethod.Handlers<typeof EmailLogin, typeof EmailChallenge>
   }),
 )

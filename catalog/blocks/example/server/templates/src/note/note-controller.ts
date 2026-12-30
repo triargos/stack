@@ -7,9 +7,9 @@ import { NoteNotFoundHttpError, NoteTextInvalidHttpError } from "@repo/contract/
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-const refuseTextInvalid = () => Effect.fail(NoteTextInvalidHttpError.make({}))
+const refuseTextInvalid = () => NoteTextInvalidHttpError.make({})
 
-const refuseNotFound = () => Effect.fail(NoteNotFoundHttpError.make({}))
+const refuseNotFound = () => NoteNotFoundHttpError.make({})
 
 export const NoteControllerLayerNoDeps = HttpApiBuilder.group(
   Api,
