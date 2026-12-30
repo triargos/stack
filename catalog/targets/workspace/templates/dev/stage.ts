@@ -16,16 +16,12 @@ import { CliError } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import * as os from "node:os"
 
-/** The folder that holds `path`. */
 const parent = (path: string) => String.replace(path, /\/[^/]+$/, "")
 
-/** The checkout's root: this file sits in its `dev/`. */
 export const repoRoot = parent(import.meta.dirname)
 
-/** This checkout's files that no other checkout shares, ignored by git. */
 const local = `${repoRoot}/.dev`
 
-/** Why a dev command stopped, in one line for the person who ran it. */
 export class DevError extends Schema.TaggedError<DevError, { readonly brand: unique symbol }>()("DevError", {
   message: Schema.String,
 }) {
@@ -59,10 +55,6 @@ const childProcess = (command: string, args: ReadonlyArray<string>, options: Run
     forceKillAfter: "20 seconds",
   })
 
-/**
- * Runs `command` on this process's terminal and returns its exit code, which also becomes this process's. Ctrl-C
- * reaches the child by itself; one that still runs 2 s after an interruption gets SIGINT, and SIGKILL 20 s later.
- */
 export const attached = (command: string, args: ReadonlyArray<string>, options: RunOptions = {}) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -87,7 +79,6 @@ export const attached = (command: string, args: ReadonlyArray<string>, options: 
       ),
     )
 
-    // `Command.runWith` returns void: the child's code becomes the process's here.
     yield* Effect.sync(() => {
       process.exitCode = code
     })
@@ -106,7 +97,6 @@ export const attached = (command: string, args: ReadonlyArray<string>, options: 
     ),
   )
 
-/** `attached`, failing unless the command exits 0. */
 export const checked = (command: string, args: ReadonlyArray<string>, options: RunOptions = {}) =>
   attached(command, args, options).pipe(
     Effect.filterOrFail(
@@ -116,7 +106,6 @@ export const checked = (command: string, args: ReadonlyArray<string>, options: R
     Effect.asVoid,
   )
 
-/** The command's standard output, trimmed; its errors go to this process's. */
 export const capture = (command: string, args: ReadonlyArray<string>, options: RunOptions = {}) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -138,7 +127,6 @@ export const capture = (command: string, args: ReadonlyArray<string>, options: R
 const isAlive = (pid: number) =>
   Effect.isSuccess(Effect.try({ try: () => process.kill(pid, 0), catch: () => "gone" }))
 
-// What a pid file says to a process that wants to hold it.
 type PidFile = Data.TaggedEnum<{
   Absent: {}
   Running: { readonly pid: string }
@@ -151,10 +139,6 @@ class HeldError extends Schema.TaggedError<HeldError, { readonly brand: unique s
   pid: Schema.String,
 }) {}
 
-/**
- * One process at a time holds `file`, for the caller's scope. A file left by a killed holder is taken over once its
- * process is gone.
- */
 const holdPidFile = (file: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -184,7 +168,6 @@ const holdPidFile = (file: string) =>
     yield* Effect.acquireRelease(claim, () => fs.remove(file).pipe(Effect.ignore))
   })
 
-/** Holds `file` for the caller's scope, waiting up to 3 minutes for another process to let go of it. */
 export const exclusive = (file: string) =>
   holdPidFile(file).pipe(
     Effect.retry({ while: Predicate.isTagged("HeldError"), schedule: Schedule.spaced("500 millis") }),
@@ -197,7 +180,6 @@ export const exclusive = (file: string) =>
 
 const pidFile = `${local}/dev.pid`
 
-/** The process of the `pnpm dev` that runs in this checkout, if one does. */
 export const runningPid = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const pid = yield* fs.readFileString(pidFile).pipe(Effect.option)
@@ -209,7 +191,6 @@ export const runningPid = Effect.gen(function* () {
   return (yield* isAlive(Number(pid.value))) ? pid : Option.none<string>()
 })
 
-/** One `pnpm dev` per checkout, for the caller's scope: a second would fail on the app's database and route. */
 export const holdStage = holdPidFile(pidFile).pipe(
   Effect.catchTag("HeldError", ({ pid }) =>
     Effect.fail(

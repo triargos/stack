@@ -8,7 +8,6 @@ import { app } from "./names.ts"
 import { baseUrl, register, rootCa, unregister } from "./proxy.ts"
 import { checked, DevError, holdStage, repoRoot } from "./stage.ts"
 
-/** A loopback port no one listens on: the app's, behind the proxy, drawn again at every start. */
 const freePort = Effect.gen(function* () {
   const server = yield* NodeSocketServer.make({ host: "127.0.0.1", port: 0 })
 
@@ -28,7 +27,6 @@ const server = Effect.fn("server")(function* (port: number) {
 
 const webDirectory = `${repoRoot}/apps/web`
 
-/** Vite, which reloads the page on every edit. */
 const web = (port: number) =>
   checked(
     `${webDirectory}/node_modules/.bin/vite`,
@@ -60,7 +58,6 @@ const trustingTheProxy = Effect.gen(function* () {
   return yield* NodeHttpClient.makeUndici.pipe(Effect.provideService(NodeHttpClient.Dispatcher, dispatcher))
 })
 
-/** Waits until the app's `/api/health` answers over HTTPS through the proxy, then says so. */
 const announce = Effect.gen(function* () {
   const client = yield* Effect.map(trustingTheProxy, HttpClient.filterStatusOk)
   const url = yield* baseUrl
@@ -77,11 +74,6 @@ const announce = Effect.gen(function* () {
   yield* Console.log(`${app} answers at ${url}`)
 })
 
-/**
- * Starts the machine's PostgreSQL and HTTPS proxy when they are not running, creates and migrates this checkout's
- * database, routes its host to the app, and runs the server in watch mode, with Vite for the web app when there is
- * one, until interrupted.
- */
 export const start = Effect.gen(function* () {
   yield* holdStage
   const fs = yield* FileSystem.FileSystem
@@ -99,7 +91,6 @@ export const start = Effect.gen(function* () {
   ])
 }).pipe(Effect.scoped)
 
-/** Removes what `pnpm dev` made for this checkout: its database and its route. */
 export const down = Effect.gen(function* () {
   yield* holdStage
   yield* startPostgres

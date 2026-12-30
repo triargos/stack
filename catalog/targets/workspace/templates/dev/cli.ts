@@ -11,11 +11,9 @@ import { baseUrl, rootCa } from "./proxy.ts"
 import { attached, DevError, runningPid } from "./stage.ts"
 import { down, start } from "./start.ts"
 
-// A process gone in between has nothing left to stop.
 const interrupt = (pid: string) =>
   Effect.try({ try: () => process.kill(Number(pid), "SIGINT"), catch: () => "gone" }).pipe(Effect.ignore)
 
-// Ctrl-C to the `pnpm dev` of this checkout, from anywhere: the app stops, the machine's services keep running.
 const stop = Command.make("stop", {}, () =>
   Effect.gen(function* () {
     const running = yield* runningPid
@@ -48,7 +46,6 @@ const stop = Command.make("stop", {}, () =>
   ),
 )
 
-// The login keychain asks for the user's password itself. Other systems keep their trust stores elsewhere.
 const proxyTrust = Command.make("trust", {}, () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -142,7 +139,6 @@ const dev = Command.make("dev", {}, () => start).pipe(
   ]),
 )
 
-// `run` and `psql` pass their arguments on as typed, flags included; `pnpm dev run -- --help` passes `--help` on.
 const passthrough = (argv: ReadonlyArray<string>) => {
   const [first, ...rest] = argv
   const forwards = (first === "run" || first === "psql") && !["--", "--help", "-h"].includes(rest[0] ?? "")
