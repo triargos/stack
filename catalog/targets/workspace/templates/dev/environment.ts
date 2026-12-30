@@ -38,7 +38,6 @@ export const environment = Effect.gen(function* () {
     ...settings,
     DATABASE_URL: yield* databaseUrl,
     BASE_URL: yield* baseUrl,
-    // Node trusts the proxy's certificates: `pnpm dev run`, and the app calling itself.
     NODE_EXTRA_CA_CERTS: rootCa,
   }
 })

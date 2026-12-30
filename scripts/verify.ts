@@ -12,7 +12,6 @@ import { capture, logPath, run, start, step, StepFailed } from "./verify/command
 
 const stackEffectBinary = fileURLToPath(new URL("../node_modules/.bin/stack-effect", import.meta.url))
 
-/** The state of the machine's HTTPS proxy, which `pnpm dev` shares between every app. */
 const proxyHome = `${homedir()}/.local/state/dev-proxy`
 
 /** Compares two apps' files, whatever the order of the lines: a structured edit adds an import or a key at the end. `pnpm install` writes `pnpm-*.yaml`. */
@@ -37,7 +36,6 @@ const expect = <A, E, R>(name: string, actual: Effect.Effect<A, E, R>, expected:
     ),
   )
 
-/** The run's folder. A passing run removes it, for it fills gigabytes; a failed one keeps it to look into. */
 const workFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   return yield* Effect.acquireRelease(fs.makeTempDirectory({ prefix: "stack-verify-" }), (folder, exit) =>
@@ -47,7 +45,6 @@ const workFolder = Effect.gen(function* () {
   )
 })
 
-/** Makes one app and uses it as its developer would, up to the first step that fails. */
 const verify = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const catalogUrl = yield* step(
@@ -57,7 +54,6 @@ const verify = Effect.gen(function* () {
   yield* fs.remove(logPath, { force: true })
   const folder = yield* workFolder
 
-  // The name is new in every run, so the app's host and its database are no other checkout's.
   const name = `verify-${Date.now().toString(36)}`
   const cwd = `${folder}/${name}`
   const pnpm = (...args: ReadonlyArray<string>) => run("pnpm", args, { cwd })
@@ -77,7 +73,6 @@ const verify = Effect.gen(function* () {
     capture("docker", ["ps", "--quiet", "--filter", `label=com.docker.compose.project=${project}`], { cwd })
   const devContainers = Effect.all({ postgres: containers("dev-postgres"), proxy: containers("dev-proxy") })
 
-  /** How many databases the app has on the machine's PostgreSQL, and how many routes in its HTTPS proxy. */
   const devTraces = Effect.gen(function* () {
     const postgres = yield* containers("dev-postgres")
     const sql = `SELECT count(*) FROM pg_database WHERE datname LIKE '${name}%'`
@@ -87,7 +82,6 @@ const verify = Effect.gen(function* () {
     return { databases, routes: routes.length }
   })
 
-  // A bare app, without a database.
   const create = (directory: string, ...targets: ReadonlyArray<string>) => {
     const flags = [
       "--yes",
@@ -122,13 +116,11 @@ const verify = Effect.gen(function* () {
     Effect.scoped,
   )
 
-  // Every block, added to the app that exists.
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:ui")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:notes-page")
   yield* stackEffect(cwd, "add", "--yes", "--target", "web/:login-page")
 
-  // The same app, created with every block at once.
   const created = `${folder}/created`
   yield* fs.makeDirectory(created)
   yield* create(created, "web/:notes-page", "web/:login-page")
@@ -146,7 +138,6 @@ const verify = Effect.gen(function* () {
   yield* pnpm("db:generate")
   yield* expect("the blocks' migrations make their tables", migrations, migrationsBefore)
 
-  // The app in development and as built, on one database.
   const containersBefore = yield* step("find the dev containers that run already", devContainers)
   yield* Effect.gen(function* () {
     const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
@@ -178,6 +169,5 @@ const verify = Effect.gen(function* () {
 verify.pipe(
   Effect.scoped,
   Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
-  // A failed step has printed why.
   NodeRuntime.runMain({ disableErrorReporting: true }),
 )
