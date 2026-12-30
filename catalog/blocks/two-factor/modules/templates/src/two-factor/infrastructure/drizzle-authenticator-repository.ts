@@ -3,7 +3,7 @@ import { Db, DbLayer } from "@repo/db/db"
 import { AuthenticatorRepository } from "@repo/domain/authenticator-repository"
 import { AuthenticatorSecret, EnabledAuthenticator, PendingAuthenticator } from "@repo/domain/two-factor"
 import { UserId } from "@repo/domain/user"
-import { and, eq, isNull, lt, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lt, sql } from "drizzle-orm"
 import { Array, DateTime, Effect, Layer, Option } from "effect"
 import { EncryptionService } from "../../encryption/application/encryption-service.ts"
 import { AesEncryptionServiceLayer } from "../../encryption/infrastructure/aes-encryption-service.ts"
@@ -30,6 +30,15 @@ const make = Effect.gen(function* () {
   })
 
   return AuthenticatorRepository.of({
+    // Reads no secret, so that it still answers when the key for it is gone.
+    isEnabled: Effect.fn("DrizzleAuthenticatorRepository.isEnabled")(function* (userId) {
+      const enabled = yield* db
+        .select(returning)
+        .from(authenticatorTable)
+        .where(and(eq(authenticatorTable.userId, userId), isNotNull(authenticatorTable.enabledAt)))
+
+      return Array.isReadonlyArrayNonEmpty(enabled)
+    }, Effect.orDie),
     findByUserId: Effect.fn("DrizzleAuthenticatorRepository.findByUserId")(function* (userId) {
       const row = yield* findRow(userId)
 

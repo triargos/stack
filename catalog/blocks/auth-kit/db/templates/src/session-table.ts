@@ -22,6 +22,7 @@ export const sessionTable = pgTable(
   (table) => [
     unique("session_token_key").on(table.token),
     index("session_user_id_index").on(table.userId),
+    index("session_expires_at_index").on(table.expiresAt),
     foreignKey({
       name: "session_user_id_fkey",
       columns: [table.userId],

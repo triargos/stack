@@ -1,4 +1,5 @@
 import * as AuthMethod from "@repo/auth-kit/auth-method"
+import { getClientNetwork } from "@repo/auth-kit/client-network"
 import { EmailAddress } from "@repo/auth-kit/login"
 import {
   EmailLogin,
@@ -37,6 +38,7 @@ export const EmailLoginLayerNoDeps = Layer.unwrap(
         const emails = yield* EmailService
         const secureRandom = yield* SecureRandom.SecureRandom
         const withRateLimit = yield* RateLimiter.makeWithRateLimiter
+        const network = yield* getClientNetwork
 
         yield* users
           .requireAllowedDomain(email)
@@ -45,10 +47,12 @@ export const EmailLoginLayerNoDeps = Layer.unwrap(
         const number = yield* secureRandom.intBetween(0, 99_999_999)
         const code = LoginCode.make(String.padStart(8, "0")(`${number}`))
 
+        // The limit per network is checked first, so that one network cannot use up the limit of an address.
         yield* emails.sendEmail({ to: email, ...loginEmail(code, baseUrl) }).pipe(
           Effect.tapError((error) => Effect.logError("A login email was not sent", error)),
           Effect.catchTag("EmailNotSentError", () => LoginEmailNotSentHttpError.make({})),
-          withRateLimit({ key: `login-email/${email}`, limit: 5, window: "15 minutes" }),
+          withRateLimit({ key: `login-email/${email}`, limit: 20, window: "1 hour" }),
+          withRateLimit({ key: `login-email-per-network/${network}/${email}`, limit: 5, window: "1 hour" }),
         )
 
         return { challenge: { email, code } }

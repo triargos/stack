@@ -6,6 +6,7 @@ import type { Authenticator, PendingAuthenticator } from "./two-factor.ts"
 export class AuthenticatorRepository extends Context.Service<
   AuthenticatorRepository,
   {
+    isEnabled(userId: UserId): Effect.Effect<boolean>
     findByUserId(userId: UserId): Effect.Effect<Option.Option<Authenticator>>
     /** `false` when one is enabled already. */
     savePending(authenticator: PendingAuthenticator): Effect.Effect<boolean>

@@ -334,7 +334,48 @@ layer(testLayer({ REGISTRATION: "closed" }))("Login with closed registration", (
   )
 })
 
+layer(testLayer())("Login after a change of the encryption key", (it) => {
+  it.effect("a recovery code still works when the old key is gone", () =>
+    Effect.gen(function* () {
+      const email = yield* freshEmail
+      const browser = yield* openBrowser
+      yield* logIn(browser, email)
+      const { recoveryCodes } = yield* enableTwoFactor(browser)
+      const [recoveryCode] = recoveryCodes
+      assert.isDefined(recoveryCode)
+
+      const onlyNewKey = "YW5vdGhlci1rZXktMDEyMzQ1Njc4OWFiY2RlZmdoaWo="
+      const restarted = yield* testLayer({ ENCRYPTION_KEYS: onlyNewKey }).pipe(Layer.fresh, Layer.build)
+
+      yield* Effect.gen(function* () {
+        const later = yield* openBrowser
+        yield* logIn(later, email, recoveryCode)
+        yield* later.authenticator.disableAuthenticator()
+      }).pipe(Effect.provide(restarted))
+    }),
+  )
+})
+
 layer(testLayer())("Login limits", (it) => {
+  it.effect("one network cannot use up the emails that an address may get", () =>
+    Effect.gen(function* () {
+      const stranger = yield* openBrowser
+      const browser = yield* openBrowser
+      const email = yield* freshEmail
+      const start = stranger.email.start({ payload: { email } })
+      yield* start.pipe(Effect.exit, Effect.repeat({ times: 24 }))
+      const refusal = yield* Effect.flip(start)
+      assert.isTrue(isRateLimitExceeded(refusal))
+      yield* logIn(browser, email)
+
+      const others = yield* Effect.replicateEffect(openBrowser, 14)
+      yield* Effect.forEach(others, (other) => other.email.start({ payload: { email } }), { concurrency: 1 })
+      const last = yield* openBrowser
+      const tooMany = yield* Effect.flip(last.email.start({ payload: { email } }))
+      assert.isTrue(isRateLimitExceeded(tooMany))
+    }),
+  )
+
   it.effect("refuses an address of another domain, a subdomain included", () =>
     Effect.gen(function* () {
       const browser = yield* openBrowser

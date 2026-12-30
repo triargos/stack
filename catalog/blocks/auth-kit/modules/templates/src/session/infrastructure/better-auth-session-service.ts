@@ -1,11 +1,13 @@
 import { Login } from "@repo/auth-kit/login"
-import { DbLayer } from "@repo/db/db"
+import { Db, DbLayer } from "@repo/db/db"
+import { sessionTable } from "@repo/db/session-table"
 import { UserId } from "@repo/domain/user"
 import { betterAuth, type BetterAuthPlugin } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
 import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies"
 import { EffectSqlAdapter } from "better-auth-effect"
-import { Config, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { lt } from "drizzle-orm"
+import { Config, DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import { SessionService } from "../application/session-service.ts"
@@ -63,6 +65,7 @@ const SessionSecret = Schema.RedactedFromValue(Schema.String.check(Schema.isMinL
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+  const db = yield* Db
   const secret = yield* Config.schema(SessionSecret, "SESSION_SECRET")
 
   const auth = betterAuth({
@@ -115,10 +118,17 @@ const make = Effect.gen(function* () {
     Effect.withSpan("SessionService.end"),
   )
 
+  /** Better Auth deletes one only when its browser comes back. */
+  const deleteExpiredSessions = Effect.gen(function* () {
+    const now = yield* DateTime.nowAsDate
+    yield* db.delete(sessionTable).where(lt(sessionTable.expiresAt, now))
+  }).pipe(Effect.orDie)
+
   return SessionService.of({
     create: Effect.fn("SessionService.create")(function* ({ userId, login }) {
       const body = { userId, login: yield* Effect.orDie(Schema.encodeEffect(Login)(login)) }
       yield* end
+      yield* deleteExpiredSessions
       yield* changeSession((api, headers) => api.createSession({ headers, body, returnHeaders: true }))
     }),
     // A session that does not fit the schema any more, as after a deploy, counts as none.

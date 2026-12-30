@@ -38,6 +38,7 @@ const AuthKitDb = Catalog.module("auth-kit-db", {
   contributions: [
     copyTemplates("blocks/auth-kit/db"),
     exportFile("./login-process-table", "./src/login-process-table.ts"),
+    exportFile("./session-table", "./src/session-table.ts"),
     exportFile("./user-table", "./src/user-table.ts"),
     exportFile("./postgres-rate-limiter-store", "./src/postgres-rate-limiter-store.ts"),
     addTable("user", "userTable", "./user-table.ts"),
@@ -126,7 +127,7 @@ export const AuthKit = Catalog.module("auth-kit", {
     Catalog.envExample("ENCRYPTION_KEYS", {
       group: "Login",
       comment:
-        "Encrypts secrets in the database: openssl rand -base64 32. To change it, put the new key first: new,old",
+        "Encrypts secrets in the database: openssl rand -base64 32. To change it, put the new key first and keep the old one: new,old",
       value: "",
     }),
     Catalog.envExample("SESSION_SECRET", {

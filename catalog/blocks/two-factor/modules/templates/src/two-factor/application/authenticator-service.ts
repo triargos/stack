@@ -40,12 +40,6 @@ export class AuthenticatorService extends Context.Service<AuthenticatorService>(
       const emails = yield* EmailService
       const { host: issuer } = yield* Config.URL("BASE_URL")
 
-      const findEnabled = Effect.fnUntraced(function* (userId: UserId) {
-        const authenticator = yield* repository.findByUserId(userId)
-
-        return Option.filter(authenticator, Schema.is(EnabledAuthenticator))
-      })
-
       const findPending = Effect.fnUntraced(function* (userId: UserId) {
         const authenticator = yield* repository.findByUserId(userId)
 
@@ -65,6 +59,26 @@ export class AuthenticatorService extends Context.Service<AuthenticatorService>(
       const hashRecoveryCode = (code: RecoveryCode) =>
         Effect.orDie(digest.digestHex(Digest.sha256, new TextEncoder().encode(code)))
 
+      const useAuthenticatorCode = Effect.fnUntraced(function* (userId: UserId, code: AuthenticatorCode) {
+        const authenticator = yield* repository
+          .findByUserId(userId)
+          .pipe(
+            Effect.map(Option.filter(Schema.is(EnabledAuthenticator))),
+            Effect.flatMap(Effect.fromOption(() => TwoFactorCodeInvalidError.make({}))),
+          )
+
+        const timeStep = yield* requireTimeStep(authenticator, code)
+
+        return yield* repository.useTimeStep({ userId, timeStep })
+      })
+
+      /** Reads no secret, so that it is a way back in when the key for it is gone. */
+      const useRecoveryCode = Effect.fnUntraced(function* (userId: UserId, code: RecoveryCode) {
+        const recoveryCodeHash = yield* hashRecoveryCode(code)
+
+        return yield* repository.useRecoveryCode({ userId, recoveryCodeHash })
+      })
+
       const notify = (to: string, change: string) =>
         emails
           .sendEmail({
@@ -78,11 +92,7 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
           .pipe(Effect.catch((error) => Effect.logError("No email about a two-factor change", error)))
 
       return {
-        isEnabled: Effect.fn("AuthenticatorService.isEnabled")(function* (userId: UserId) {
-          const authenticator = yield* findEnabled(userId)
-
-          return Option.isSome(authenticator)
-        }),
+        isEnabled: (userId: UserId) => repository.isEnabled(userId),
 
         /** Answers what the QR code holds. */
         setUp: Effect.gen(function* () {
@@ -128,13 +138,9 @@ If it wasn't you, someone else can read your email: secure your mailbox first, t
         }).pipe(Effect.withSpan("AuthenticatorService.disable")),
 
         useCode: Effect.fn("AuthenticatorService.useCode")(function* (userId: UserId, code: TwoFactorCode) {
-          const authenticator = yield* findEnabled(userId).pipe(
-            Effect.flatMap(Effect.fromOption(() => TwoFactorCodeInvalidError.make({}))),
-          )
-
           const isUsed = yield* isAuthenticatorCode(code)
-            ? repository.useTimeStep({ userId, timeStep: yield* requireTimeStep(authenticator, code) })
-            : repository.useRecoveryCode({ userId, recoveryCodeHash: yield* hashRecoveryCode(code) })
+            ? useAuthenticatorCode(userId, code)
+            : useRecoveryCode(userId, code)
 
           return yield* isUsed ? Effect.void : TwoFactorCodeInvalidError.make({})
         }),

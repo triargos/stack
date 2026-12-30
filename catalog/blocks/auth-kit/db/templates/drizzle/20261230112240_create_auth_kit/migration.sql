@@ -37,4 +37,5 @@ CREATE TABLE "user" (
 CREATE INDEX "login_process_started_at_index" ON "login_process" ("started_at");--> statement-breakpoint
 CREATE INDEX "rate_limit_expires_at_index" ON "rate_limit" ("expires_at");--> statement-breakpoint
 CREATE INDEX "session_user_id_index" ON "session" ("userId");--> statement-breakpoint
+CREATE INDEX "session_expires_at_index" ON "session" ("expiresAt");--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;
