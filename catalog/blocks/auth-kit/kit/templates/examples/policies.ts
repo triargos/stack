@@ -3,10 +3,11 @@ import * as AuthPolicy from "../src/auth-policy.ts"
 import { EmailAddress, hasAuthenticatedWith } from "../src/login.ts"
 import { AuthenticatorService, AuthenticatorLogin } from "./authenticator-login.ts"
 
-export class DomainNotAllowedError extends Schema.TaggedError<
-  DomainNotAllowedError,
-  { readonly brand: unique symbol }
->()("DomainNotAllowedError", {}, { httpApiStatus: 403 }) {}
+export class DomainNotAllowedError extends Schema.TaggedError<DomainNotAllowedError>()(
+  "DomainNotAllowedError",
+  {},
+  { httpApiStatus: 403 },
+) {}
 
 export const AllowedDomainPolicy = AuthPolicy.make("AllowedDomain", { error: [DomainNotAllowedError] })
 
@@ -27,10 +28,11 @@ export const AllowedDomainPolicyLayer = Layer.unwrap(
   }),
 )
 
-export class TwoFactorRequiredError extends Schema.TaggedError<
-  TwoFactorRequiredError,
-  { readonly brand: unique symbol }
->()("TwoFactorRequiredError", {}, { httpApiStatus: 403 }) {}
+export class TwoFactorRequiredError extends Schema.TaggedError<TwoFactorRequiredError>()(
+  "TwoFactorRequiredError",
+  {},
+  { httpApiStatus: 403 },
+) {}
 
 export const TwoFactorPolicy = AuthPolicy.make("TwoFactor", { error: [TwoFactorRequiredError] })
 
@@ -46,10 +48,11 @@ export const TwoFactorPolicyLayer = AuthPolicy.layer(
   }),
 )
 
-export class LoginNotRecentError extends Schema.TaggedError<
-  LoginNotRecentError,
-  { readonly brand: unique symbol }
->()("LoginNotRecentError", { email: EmailAddress }, { httpApiStatus: 401 }) {}
+export class LoginNotRecentError extends Schema.TaggedError<LoginNotRecentError>()(
+  "LoginNotRecentError",
+  { email: EmailAddress },
+  { httpApiStatus: 401 },
+) {}
 
 export const RecentLoginPolicy = AuthPolicy.make("RecentLogin", { error: [LoginNotRecentError] })
 

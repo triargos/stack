@@ -6,10 +6,11 @@ import { EmailAddress } from "../src/login.ts"
 import { CodeInvalidError } from "./code-invalid-error.ts"
 import { LoginCode, freshLoginCode } from "./login-code.ts"
 
-export class EmailNotSentError extends Schema.TaggedError<
-  EmailNotSentError,
-  { readonly brand: unique symbol }
->()("EmailNotSentError", {}, { httpApiStatus: 503 }) {}
+export class EmailNotSentError extends Schema.TaggedError<EmailNotSentError>()(
+  "EmailNotSentError",
+  {},
+  { httpApiStatus: 503 },
+) {}
 
 export const EmailLogin = AuthMethod.make("Email", {
   start: { payload: Schema.Struct({ email: EmailAddress }), error: [EmailNotSentError] },

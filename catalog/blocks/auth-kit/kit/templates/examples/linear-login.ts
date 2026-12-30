@@ -4,10 +4,11 @@ import * as AuthMethod from "../src/auth-method.ts"
 import type { EmailAddress } from "../src/login.ts"
 import { CodeInvalidError } from "./code-invalid-error.ts"
 
-export class WorkspaceNotAllowedError extends Schema.TaggedError<
-  WorkspaceNotAllowedError,
-  { readonly brand: unique symbol }
->()("WorkspaceNotAllowedError", {}, { httpApiStatus: 403 }) {}
+export class WorkspaceNotAllowedError extends Schema.TaggedError<WorkspaceNotAllowedError>()(
+  "WorkspaceNotAllowedError",
+  {},
+  { httpApiStatus: 403 },
+) {}
 
 export const LinearLogin = AuthMethod.make("Linear", {
   start: { success: Schema.Struct({ url: Schema.String }) },
