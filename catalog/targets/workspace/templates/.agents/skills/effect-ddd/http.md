@@ -19,28 +19,23 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api'
 const message = (text: string) =>
   Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(text)))
 
-export class AbsenceReasonForbiddenHttpError extends Schema.TaggedError<
-  AbsenceReasonForbiddenHttpError,
-  { readonly brand: unique symbol }
->()(
+export class AbsenceReasonForbiddenHttpError extends Schema.TaggedError<AbsenceReasonForbiddenHttpError>()(
   'AbsenceReasonForbiddenHttpError',
   { message: message("You can't manage absence reasons.") },
   { httpApiStatus: 403 },
 ) {}
 
-export class AbsenceReasonNotFoundHttpError extends Schema.TaggedError<
-  AbsenceReasonNotFoundHttpError,
-  { readonly brand: unique symbol }
->()(
+export class AbsenceReasonNotFoundHttpError extends Schema.TaggedError<AbsenceReasonNotFoundHttpError>()(
   'AbsenceReasonNotFoundHttpError',
   { message: message("This absence reason doesn't exist.") },
   { httpApiStatus: 404 },
 ) {}
 
-export class AbsenceReasonConflictHttpError extends Schema.TaggedError<
-  AbsenceReasonConflictHttpError,
-  { readonly brand: unique symbol }
->()('AbsenceReasonConflictHttpError', { message: Schema.String }, { httpApiStatus: 409 }) {}
+export class AbsenceReasonConflictHttpError extends Schema.TaggedError<AbsenceReasonConflictHttpError>()(
+  'AbsenceReasonConflictHttpError',
+  { message: Schema.String },
+  { httpApiStatus: 409 },
+) {}
 
 export class AbsenceReasonApi extends HttpApiGroup.make('absenceReasons')
   .add(
@@ -86,21 +81,17 @@ Acquire the application service in the group builder. Read the verified actor an
 import { Effect, Layer } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
 
-const refuseForbidden = () => Effect.fail(AbsenceReasonForbiddenHttpError.make({}))
+const refuseForbidden = () => AbsenceReasonForbiddenHttpError.make({})
 
-const refuseNotFound = () => Effect.fail(AbsenceReasonNotFoundHttpError.make({}))
+const refuseNotFound = () => AbsenceReasonNotFoundHttpError.make({})
 
 const refuseAlreadyArchived = () =>
-  Effect.fail(
-    AbsenceReasonConflictHttpError.make({ message: 'This absence reason is already archived.' }),
-  )
+  AbsenceReasonConflictHttpError.make({ message: 'This absence reason is already archived.' })
 
 const refuseAlreadyExists = ({ reasonName }: AbsenceReasonAlreadyExistsError) =>
-  Effect.fail(
-    AbsenceReasonConflictHttpError.make({
-      message: `An absence reason called “${reasonName}” already exists.`,
-    }),
-  )
+  AbsenceReasonConflictHttpError.make({
+    message: `An absence reason called “${reasonName}” already exists.`,
+  })
 
 export const AbsenceReasonControllerLayerNoDeps = HttpApiBuilder.group(
   Api,

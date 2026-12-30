@@ -5,7 +5,6 @@
   "scripts": {
     "start": "node src/main.ts",
     "typecheck": "effect-tsgo tsrs -b",
-    "typecheck:tsc": "tsc -b",
     "test": "vitest run"
   },
   "dependencies": {

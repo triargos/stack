@@ -10,28 +10,28 @@ import {
 } from "effect/sql/SqlError"
 import type { Constraint } from "./table.ts"
 
-export class ForeignKeyViolation extends Schema.TaggedError<
-  ForeignKeyViolation,
-  { readonly brand: unique symbol }
->()("ForeignKeyViolation", { constraint: Schema.String, cause: Schema.Defect() }) {
+export class ForeignKeyViolation extends Schema.TaggedError<ForeignKeyViolation>()("ForeignKeyViolation", {
+  constraint: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message() {
     return `violates foreign key ${this.constraint}`
   }
 }
 
-export class CheckViolation extends Schema.TaggedError<CheckViolation, { readonly brand: unique symbol }>()(
-  "CheckViolation",
-  { constraint: Schema.String, cause: Schema.Defect() },
-) {
+export class CheckViolation extends Schema.TaggedError<CheckViolation>()("CheckViolation", {
+  constraint: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message() {
     return `violates check ${this.constraint}`
   }
 }
 
-export class NotNullViolation extends Schema.TaggedError<
-  NotNullViolation,
-  { readonly brand: unique symbol }
->()("NotNullViolation", { column: Schema.String, cause: Schema.Defect() }) {
+export class NotNullViolation extends Schema.TaggedError<NotNullViolation>()("NotNullViolation", {
+  column: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message() {
     return `${this.column} must not be null`
   }

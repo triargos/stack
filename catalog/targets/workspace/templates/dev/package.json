@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "effect-tsgo tsrs -b",
-    "typecheck:tsc": "tsc -b"
+    "typecheck": "effect-tsgo tsrs -b"
   }
 }

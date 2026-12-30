@@ -1,21 +1,19 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Console, Effect, FileSystem, Option, Schedule, Stdio } from "effect"
 import { Argument, CliConfig, Command, GlobalFlag } from "effect/cli"
-import { SecureRandom } from "effect/crypto"
+import { Digest } from "effect/crypto"
 import * as os from "node:os"
-import { proxyDown as removeProxy, servicesDown as removeServices } from "./compose.ts"
-import { migrate, psql, reset } from "./database.ts"
+import { proxyDown as removeProxy, servicesDown as removeServices, startPostgres } from "./compose.ts"
+import { migrate, prepareDatabase, psql, reset } from "./database.ts"
 import { describe } from "./describe.ts"
-import { appEnvironment, current } from "./environment.ts"
-import { rootCa } from "./proxy.ts"
+import { environment } from "./environment.ts"
+import { baseUrl, rootCa } from "./proxy.ts"
 import { attached, DevError, runningPid } from "./stage.ts"
 import { down, start } from "./start.ts"
 
-// A process gone in between has nothing left to stop.
 const interrupt = (pid: string) =>
   Effect.try({ try: () => process.kill(Number(pid), "SIGINT"), catch: () => "gone" }).pipe(Effect.ignore)
 
-// Ctrl-C to the `pnpm dev` of this checkout, from anywhere: the app stops, the machine's services keep running.
 const stop = Command.make("stop", {}, () =>
   Effect.gen(function* () {
     const running = yield* runningPid
@@ -33,11 +31,9 @@ const stop = Command.make("stop", {}, () =>
       Effect.timeoutOrElse({
         duration: "30 seconds",
         orElse: () =>
-          Effect.fail(
-            DevError.make({
-              message: `\`pnpm dev\` (process ${pid}) still runs 30 s after Ctrl-C: kill -9 ${pid}`,
-            }),
-          ),
+          DevError.make({
+            message: `\`pnpm dev\` (process ${pid}) still runs 30 s after Ctrl-C: kill -9 ${pid}`,
+          }),
       }),
     )
     yield* Console.log(`Stopped \`pnpm dev\` (process ${pid}); the machine's services keep running.`)
@@ -48,7 +44,6 @@ const stop = Command.make("stop", {}, () =>
   ),
 )
 
-// The login keychain asks for the user's password itself. Other systems keep their trust stores elsewhere.
 const proxyTrust = Command.make("trust", {}, () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -101,15 +96,11 @@ const services = Command.make("services").pipe(
 
 const status = Effect.gen(function* () {
   const pid = yield* runningPid
-  const url = yield* current.pipe(Effect.option)
+  const url = yield* baseUrl
 
-  if (Option.isSome(pid)) {
-    return `Running (process ${pid.value}) at ${Option.match(url, { onNone: () => "", onSome: (env) => env.BASE_URL })}`
-  }
-
-  return Option.match(url, {
+  return Option.match(pid, {
     onNone: () => "Stopped. Run `pnpm dev` to start this checkout.",
-    onSome: (env) => `Stopped. Last URL ${env.BASE_URL}`,
+    onSome: (running) => `Running (process ${running}) at ${url}`,
   })
 })
 
@@ -124,18 +115,19 @@ const dev = Command.make("dev", {}, () => start).pipe(
     Command.make("down", {}, () => down).pipe(
       Command.withDescription("Remove this checkout's database and route. Stop `pnpm dev` first."),
     ),
-    Command.make("migrate", {}, () => Effect.flatMap(current, migrate)).pipe(
+    Command.make("migrate", {}, () => Effect.andThen(startPostgres, migrate)).pipe(
       Command.withDescription("Apply the pending migrations to this checkout's database."),
     ),
-    Command.make("reset", {}, () => Effect.flatMap(current, reset)).pipe(
+    Command.make("reset", {}, () => Effect.andThen(startPostgres, reset)).pipe(
       Command.withDescription("Replace this checkout's database with an empty one and migrate it."),
     ),
-    Command.make("psql", { args: psqlArgs }, ({ args }) => Effect.andThen(current, psql(args))).pipe(
+    Command.make("psql", { args: psqlArgs }, ({ args }) => Effect.andThen(startPostgres, psql(args))).pipe(
       Command.withDescription("psql on this checkout's database (`pnpm dev psql -c '\\dt'`)."),
     ),
     Command.make("run", { command }, ({ command: [executable = "", ...rest] }) =>
-      current.pipe(
-        Effect.flatMap(appEnvironment),
+      startPostgres.pipe(
+        Effect.andThen(prepareDatabase),
+        Effect.andThen(environment),
         Effect.flatMap((env) => attached(executable, rest, { env })),
       ),
     ).pipe(Command.withDescription("Run a command with the app's environment (`pnpm dev run pnpm test`).")),
@@ -145,7 +137,6 @@ const dev = Command.make("dev", {}, () => start).pipe(
   ]),
 )
 
-// `run` and `psql` pass their arguments on as typed, flags included; `pnpm dev run -- --help` passes `--help` on.
 const passthrough = (argv: ReadonlyArray<string>) => {
   const [first, ...rest] = argv
   const forwards = (first === "run" || first === "psql") && !["--", "--help", "-h"].includes(rest[0] ?? "")
@@ -161,7 +152,7 @@ Effect.gen(function* () {
   Effect.provide([
     CliConfig.layer({ builtIns: [GlobalFlag.Help, GlobalFlag.Completions] }),
     NodeServices.layer,
-    SecureRandom.layerWebCrypto,
+    Digest.layerWebCrypto,
   ]),
   NodeRuntime.runMain,
 )

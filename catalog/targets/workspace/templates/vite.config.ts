@@ -41,8 +41,13 @@ export default defineConfig({
       ...everyEffectRuleAsError,
       // For library authors: the contract package exports HttpApi groups, which Effect marks unstable.
       "effecttsgo/api-stability-leak": "off",
+      // Most of Effect 4 is marked unstable or experimental; the exact version in package.json is what keeps it stable.
+      "effecttsgo/unstable-api-usage": "off",
+      "effecttsgo/experimental-api-usage": "off",
       // Asks every exported multi-argument function for a data-last overload (anti-slop turns it off too).
       "effecttsgo/missing-pipeable-signature": "off",
+      // The `_tag` already keeps two errors with the same fields apart.
+      "effecttsgo/schema-class-missing-brand": "off",
       // boundaries/no-process-env reports the same line, and also destructuring and globalThis.process.
       "effecttsgo/process-env": "off",
       "effecttsgo/process-env-in-effect": "off",
@@ -185,6 +190,7 @@ export default defineConfig({
 
       "triargos/no-comment-banners": "error",
       "triargos/no-ignored-map-error": "error",
+      "triargos/no-unnecessary-fail": "error",
     },
     overrides: [
       {
@@ -198,7 +204,7 @@ export default defineConfig({
         rules: { "no-restricted-imports": "off" },
       },
       {
-        // This file runs in Vite+'s config loader, outside Effect; the root package does not depend on effect.
+        // This file runs in Vite+'s config loader, outside Effect.
         files: ["vite.config.ts"],
         rules: { "effecttsgo/prefer-effect-array": "off", "effecttsgo/prefer-effect-record": "off" },
       },

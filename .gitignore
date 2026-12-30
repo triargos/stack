@@ -2,5 +2,3 @@ node_modules
 dist
 *.tsbuildinfo
 .env
-test-results
-spikes/

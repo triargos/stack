@@ -83,7 +83,8 @@ const noRunMain = defineRule({
     type: "problem",
     docs: { description: "Only an entrypoint (apps/*/src/main.ts) starts the program." },
     messages: {
-      runMain: "Don't call runMain here: only an entrypoint (apps/*/src/main.ts) starts the program.",
+      runMain:
+        "Don't call runMain here: only an entrypoint (apps/*/src/main.ts, packages/db/src/migrate.ts, dev/cli.ts) starts the program.",
     },
   },
   createOnce(context) {
