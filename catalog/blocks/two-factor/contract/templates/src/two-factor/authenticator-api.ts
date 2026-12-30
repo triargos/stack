@@ -6,10 +6,7 @@ import { RecentLoginPolicy } from "../login/login-policies.ts"
 import { TwoFactorCodeInvalidHttpError } from "./two-factor-login.ts"
 import { errorMessage } from "../error-message.ts"
 
-export class AuthenticatorAlreadyEnabledHttpError extends Schema.TaggedError<
-  AuthenticatorAlreadyEnabledHttpError,
-  { readonly brand: unique symbol }
->()(
+export class AuthenticatorAlreadyEnabledHttpError extends Schema.TaggedError<AuthenticatorAlreadyEnabledHttpError>()(
   "AuthenticatorAlreadyEnabledHttpError",
   {
     message: errorMessage(
@@ -19,10 +16,7 @@ export class AuthenticatorAlreadyEnabledHttpError extends Schema.TaggedError<
   { httpApiStatus: 409 },
 ) {}
 
-export class AuthenticatorSetupExpiredHttpError extends Schema.TaggedError<
-  AuthenticatorSetupExpiredHttpError,
-  { readonly brand: unique symbol }
->()(
+export class AuthenticatorSetupExpiredHttpError extends Schema.TaggedError<AuthenticatorSetupExpiredHttpError>()(
   "AuthenticatorSetupExpiredHttpError",
   { message: errorMessage("This setup has expired and cannot be completed. Please start again.") },
   { httpApiStatus: 409 },

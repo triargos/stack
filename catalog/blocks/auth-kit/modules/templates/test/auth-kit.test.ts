@@ -25,7 +25,7 @@ import { UserService, UserServiceLayer } from "../src/user/application/user-serv
 
 const Code = Schema.Literals(["right", "wrong"])
 
-class CodeInvalidError extends Schema.TaggedError<CodeInvalidError, { readonly brand: unique symbol }>()(
+class CodeInvalidError extends Schema.TaggedError<CodeInvalidError>()(
   "CodeInvalidError",
   {},
   { httpApiStatus: 422 },

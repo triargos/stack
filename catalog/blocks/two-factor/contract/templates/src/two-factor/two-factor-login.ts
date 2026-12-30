@@ -4,10 +4,7 @@ import { TwoFactorCode } from "@repo/domain/two-factor"
 import { Schema } from "effect"
 import { errorMessage } from "../error-message.ts"
 
-export class TwoFactorCodeInvalidHttpError extends Schema.TaggedError<
-  TwoFactorCodeInvalidHttpError,
-  { readonly brand: unique symbol }
->()(
+export class TwoFactorCodeInvalidHttpError extends Schema.TaggedError<TwoFactorCodeInvalidHttpError>()(
   "TwoFactorCodeInvalidHttpError",
   { message: errorMessage("This code is wrong or has already been used. Please enter a new one.") },
   { httpApiStatus: 422 },
@@ -20,10 +17,7 @@ export const TwoFactorLogin = AuthMethod.secondFactor("TwoFactor", {
   },
 })
 
-export class TwoFactorRequiredHttpError extends Schema.TaggedError<
-  TwoFactorRequiredHttpError,
-  { readonly brand: unique symbol }
->()(
+export class TwoFactorRequiredHttpError extends Schema.TaggedError<TwoFactorRequiredHttpError>()(
   "TwoFactorRequiredHttpError",
   {
     message: errorMessage(

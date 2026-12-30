@@ -11,15 +11,15 @@ const EmailDomain = Schema.String.check(
 
 const Registration = Schema.Literals(["open", "closed"])
 
-export class DomainNotAllowedError extends Schema.TaggedError<
-  DomainNotAllowedError,
-  { readonly brand: unique symbol }
->()("DomainNotAllowedError", {}) {}
+export class DomainNotAllowedError extends Schema.TaggedError<DomainNotAllowedError>()(
+  "DomainNotAllowedError",
+  {},
+) {}
 
-export class RegistrationClosedError extends Schema.TaggedError<
-  RegistrationClosedError,
-  { readonly brand: unique symbol }
->()("RegistrationClosedError", {}) {}
+export class RegistrationClosedError extends Schema.TaggedError<RegistrationClosedError>()(
+  "RegistrationClosedError",
+  {},
+) {}
 
 export class UserService extends Context.Service<UserService>()(
   "@repo/modules/user/application/user-service/UserService",

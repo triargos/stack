@@ -2,10 +2,7 @@ import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import { Schema } from "effect"
 import { errorMessage } from "../error-message.ts"
 
-export class DomainNotAllowedHttpError extends Schema.TaggedError<
-  DomainNotAllowedHttpError,
-  { readonly brand: unique symbol }
->()(
+export class DomainNotAllowedHttpError extends Schema.TaggedError<DomainNotAllowedHttpError>()(
   "DomainNotAllowedHttpError",
   {
     message: errorMessage(
@@ -17,10 +14,7 @@ export class DomainNotAllowedHttpError extends Schema.TaggedError<
 
 export const AllowedDomainPolicy = AuthPolicy.make("AllowedDomain", { error: [DomainNotAllowedHttpError] })
 
-export class RegistrationClosedHttpError extends Schema.TaggedError<
-  RegistrationClosedHttpError,
-  { readonly brand: unique symbol }
->()(
+export class RegistrationClosedHttpError extends Schema.TaggedError<RegistrationClosedHttpError>()(
   "RegistrationClosedHttpError",
   {
     message: errorMessage(
@@ -32,10 +26,7 @@ export class RegistrationClosedHttpError extends Schema.TaggedError<
 
 export const RegistrationPolicy = AuthPolicy.make("Registration", { error: [RegistrationClosedHttpError] })
 
-export class LoginNotRecentHttpError extends Schema.TaggedError<
-  LoginNotRecentHttpError,
-  { readonly brand: unique symbol }
->()(
+export class LoginNotRecentHttpError extends Schema.TaggedError<LoginNotRecentHttpError>()(
   "LoginNotRecentHttpError",
   {
     message: errorMessage(

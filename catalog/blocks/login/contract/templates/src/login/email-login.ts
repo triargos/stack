@@ -8,19 +8,13 @@ export const LoginCode = Schema.String.check(Schema.isPattern(/^\d{8}$/)).pipe(S
 
 export type LoginCode = typeof LoginCode.Type
 
-export class LoginEmailNotSentHttpError extends Schema.TaggedError<
-  LoginEmailNotSentHttpError,
-  { readonly brand: unique symbol }
->()(
+export class LoginEmailNotSentHttpError extends Schema.TaggedError<LoginEmailNotSentHttpError>()(
   "LoginEmailNotSentHttpError",
   { message: errorMessage("The email with your code could not be sent. Please try again in a moment.") },
   { httpApiStatus: 503 },
 ) {}
 
-export class LoginCodeInvalidHttpError extends Schema.TaggedError<
-  LoginCodeInvalidHttpError,
-  { readonly brand: unique symbol }
->()(
+export class LoginCodeInvalidHttpError extends Schema.TaggedError<LoginCodeInvalidHttpError>()(
   "LoginCodeInvalidHttpError",
   {
     message: errorMessage(
