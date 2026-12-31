@@ -7,7 +7,11 @@ import { TwoFactorLoginLayer, TwoFactorPolicyLayer } from "../two-factor/two-fac
 import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
 import { EmailLoginLayer } from "./email-login-layer.ts"
 import { DrizzleLoginProcessRepositoryLayer } from "./infrastructure/drizzle-login-process-repository.ts"
-import { AllowedDomainPolicyLayer, RegistrationPolicyLayer } from "./login-policy-layers.ts"
+import {
+  AllowedDomainPolicyLayer,
+  RegistrationPolicyLayer,
+  SamePersonPolicyLayer,
+} from "./login-policy-layers.ts"
 
 export const LoginServiceLayerNoDeps = Layer.effect(
   LoginService,
@@ -28,6 +32,7 @@ export const LoginServiceLayer = Layer.mergeAll(
   LoginServiceLayerNoDeps.pipe(Layer.provide([UserServiceLayer, BetterAuthSessionServiceLayer])),
   EmailLoginLayer,
   TwoFactorLoginLayer,
+  SamePersonPolicyLayer,
   AllowedDomainPolicyLayer,
   RegistrationPolicyLayer,
   TwoFactorPolicyLayer,

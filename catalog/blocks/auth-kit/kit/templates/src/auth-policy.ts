@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect"
+import type { HttpServerRequest } from "effect/http"
 import { HttpApiMiddleware } from "effect/http-api"
 import type { AnyError } from "./auth-method.ts"
 import { CurrentLogin, type Login } from "./login.ts"
@@ -8,7 +9,7 @@ export interface PolicyLayer<Name extends string> {
 }
 
 export type PolicyCheck<E = AnyError["Type"]> = {
-  readonly check: Effect.Effect<void, E, CurrentLogin>
+  readonly check: Effect.Effect<void, E, CurrentLogin | HttpServerRequest.HttpServerRequest>
 }
 
 const requireMiddleware = <Name extends string, E extends AnyError>(name: Name, error: ReadonlyArray<E>) => {
@@ -43,7 +44,11 @@ export const make = <const Name extends string, E extends AnyError>(
 
 export const layer = <Name extends string, E extends AnyError, LayerError = never, R = never>(
   policy: AuthPolicy<Name, E>,
-  check: Effect.Effect<(login: Login) => Effect.Effect<void, NoInfer<E>["Type"]>, LayerError, R>,
+  check: Effect.Effect<
+    (login: Login) => Effect.Effect<void, NoInfer<E>["Type"], HttpServerRequest.HttpServerRequest>,
+    LayerError,
+    R
+  >,
 ) => {
   const RequireLayer = Layer.effect(
     policy.Require,

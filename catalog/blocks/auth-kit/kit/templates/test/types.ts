@@ -2,6 +2,7 @@
 import { Config, Effect, Layer, type Option, Schema } from "effect"
 import type { SecureRandom } from "effect/crypto"
 import type { HttpClient } from "effect/http"
+import type { HttpServerRequest } from "effect/http"
 import { HttpApi, type HttpApiClient, type HttpApiEndpoint } from "effect/http-api"
 import { expectTypeOf } from "vitest"
 import type { RateLimiter } from "effect/persistence"
@@ -210,5 +211,5 @@ const twoFactorCheck = Effect.flatMap(TwoFactorPolicy, ({ check }) => check)
 expectTypeOf<Effect.Error<typeof twoFactorCheck>>().toEqualTypeOf<TwoFactorRequiredError>()
 
 expectTypeOf<Effect.Services<typeof twoFactorCheck>>().toEqualTypeOf<
-  CurrentLogin | PolicyLayer<"TwoFactor">
+  CurrentLogin | HttpServerRequest.HttpServerRequest | PolicyLayer<"TwoFactor">
 >()

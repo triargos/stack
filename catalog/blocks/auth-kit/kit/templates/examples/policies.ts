@@ -1,6 +1,6 @@
 import { Array, Config, DateTime, Effect, Schema, SchemaTransformation, String } from "effect"
 import * as AuthPolicy from "../src/auth-policy.ts"
-import { EmailAddress, hasAuthenticatedWith } from "../src/login.ts"
+import { hasAuthenticatedWith } from "../src/login.ts"
 import { AuthenticatorService, AuthenticatorLogin } from "./authenticator-login.ts"
 
 export class DomainNotAllowedError extends Schema.TaggedError<DomainNotAllowedError>()(
@@ -51,7 +51,7 @@ export const TwoFactorPolicyLayer = AuthPolicy.layer(
 
 export class LoginNotRecentError extends Schema.TaggedError<LoginNotRecentError>()(
   "LoginNotRecentError",
-  { email: EmailAddress },
+  {},
   { httpApiStatus: 401 },
 ) {}
 
@@ -60,12 +60,12 @@ export const RecentLoginPolicy = AuthPolicy.make("RecentLogin", { error: [LoginN
 export const RecentLoginPolicyLayer = AuthPolicy.layer(
   RecentLoginPolicy,
   Effect.succeed(
-    Effect.fnUntraced(function* ({ authentications, email }) {
+    Effect.fnUntraced(function* ({ authentications }) {
       const now = yield* DateTime.now
       const oldest = DateTime.subtractDuration(now, "10 minutes")
       const isRecent = Array.some(authentications, ({ at }) => DateTime.isGreaterThan(at, oldest))
 
-      return yield* isRecent ? Effect.void : LoginNotRecentError.make({ email })
+      return yield* isRecent ? Effect.void : LoginNotRecentError.make({})
     }),
   ),
 )

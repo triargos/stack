@@ -143,7 +143,7 @@ appTest(
 
 describe("no answer within a login", () => {
   appTest(
-    "is a 401, which would open the login dialog again",
+    "is a 401, which would load the login page again",
     Effect.gen(function* () {
       const { client } = yield* openBrowser()
 

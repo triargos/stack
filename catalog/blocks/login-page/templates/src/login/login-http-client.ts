@@ -1,40 +1,25 @@
 import { Effect, Layer, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
-import { LoginPrompt, LoginPromptLayer } from "./login-prompt.ts"
+import { FetchHttpClient, HttpClient } from "effect/http"
+import { Atom, AtomRegistry } from "effect/reactivity"
+import { UiAtom } from "effect/ui"
 
-const readEmail = (response: HttpClientResponse.HttpClientResponse) =>
-  response.pipe(
-    HttpClientResponse.schemaBodyJson(Schema.Struct({ email: Schema.String })),
-    Effect.map(({ email }) => email),
-    Effect.option,
-  )
+const isLoginRequired = Atom.make(false).pipe(Atom.keepAlive)
+
+export const LoginRequired = UiAtom.share(isLoginRequired, { name: "LoginRequired", schema: Schema.Boolean })
 
 export const LoginHttpClientLayerNoDeps = Layer.effect(
   HttpClient.HttpClient,
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
-    const loginPrompt = yield* LoginPrompt
+    const registry = yield* AtomRegistry.AtomRegistry
 
-    return HttpClient.transform(client, (send) => {
-      const sendLoggedIn: typeof send = Effect.gen(function* () {
-        const response = yield* send
-
-        if (response.status !== 401) {
-          return response
-        }
-
-        const email = yield* readEmail(response)
-        const loggedIn = yield* loginPrompt.requestLogin(email)
-
-        return loggedIn ? yield* sendLoggedIn : response
-      })
-
-      return sendLoggedIn
-    })
+    return HttpClient.tap(client, ({ status }) =>
+      status === 401 ? Effect.sync(() => registry.set(isLoginRequired, true)) : Effect.void,
+    )
   }),
 )
 
 export const LoginHttpClientLayer = LoginHttpClientLayerNoDeps.pipe(
   Layer.provide(FetchHttpClient.layer),
-  Layer.provideMerge(LoginPromptLayer),
+  Layer.provideMerge(AtomRegistry.layer),
 )

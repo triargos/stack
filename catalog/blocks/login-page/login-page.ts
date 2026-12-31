@@ -8,7 +8,7 @@ import { Web } from "../web/web.ts"
 export const LoginPage = Catalog.module("login-page", {
   title: "Login page",
   description:
-    "Asks the person to log in when a request needs it, and a /security page for two-factor authentication",
+    "Shows the app to who is logged in and the login page to everyone else, and a /security page for two-factor authentication",
   on: [Web],
   supportedRuntimes: ["node"],
   dependencies: [
@@ -17,7 +17,7 @@ export const LoginPage = Catalog.module("login-page", {
   ],
   contributions: [
     copyTemplates("blocks/login-page"),
-    replaceTemplate("src/http-client.ts", { from: "blocks/login-page/replacements", over: "blocks/web/web" }),
+    replaceTemplate("src/main.ts", { from: "blocks/login-page/replacements", over: "blocks/web/web" }),
     ...addPage({
       route: "Login",
       url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String) } })',
@@ -30,9 +30,9 @@ export const LoginPage = Catalog.module("login-page", {
       route: "OAuthLogin",
       url: 'Route.make("/login/:slug", { params: { slug: Schema.String }, search: { code: Schema.optionalKey(Schema.String), state: Schema.optionalKey(Schema.String), error: Schema.optionalKey(Schema.String) } })',
       urlUsesSchema: true,
-      name: "OAuthLoginPage",
-      from: "./login/oauth-login-page.ts",
-      view: "({ params, search }) => OAuthLoginPage(h, { props: { ...params, ...search } })",
+      name: "LoginPage",
+      from: "./login/login-page.ts",
+      view: "({ params, search }) => LoginPage(h, { props: { callback: { ...params, ...search } } })",
     }),
     ...addPage({
       route: "Security",
@@ -41,10 +41,6 @@ export const LoginPage = Catalog.module("login-page", {
       from: "./login/security-page.ts",
       view: "() => SecurityPage(h, {})",
     }),
-    Catalog.typescript(Catalog.targetPath("src/app.ts"), {
-      from: "./login/login-dialog.ts",
-      named: ["LoginDialog"],
-    }).callArgument({ target: "App", call: "h.main", argument: "LoginDialog(h, {})" }),
     Catalog.packageJson().workspace("@repo/auth-kit"),
     Catalog.packageJson().workspace("@repo/domain"),
     Catalog.packageJson().dependency("uqr", "0.1.3"),

@@ -65,20 +65,20 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 Requests act for a `CurrentUser { id, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `auth-kit` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
-- `--target web/:login-page` (brings the `ui` block): the dialog that asks the person to log in when a request needs it, and `/security`.
+- `--target web/:login-page` (brings the `ui` block): puts the whole web app behind the login, and adds `/security`. Every URL shows the login page to who is not logged in. A login loads the URL again, and Back never shows what the last person saw; unsaved input is lost too. A page gets the user with `reads: { user: CurrentUser }`.
 
 The app's login is one declaration, in code it owns. Another method or rule is one more entry:
 
 ```ts
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
   methods: [EmailLogin, TwoFactorLogin],
-  policies: [AllowedDomainPolicy, RegistrationPolicy, TwoFactorPolicy],
+  policies: [SamePersonPolicy, AllowedDomainPolicy, RegistrationPolicy, TwoFactorPolicy],
 }) {}
 ```
 
 A login at GitHub, Google, Linear or another service in Better Auth's `social-providers` is an `OAuthLogin`: a declaration, a layer of two lines, and the web app has its button (`packages/auth-kit/README.md`).
 
-An endpoint that needs a login within the last ten minutes says so; the web app does the rest, on every page:
+An endpoint that needs a login within the last ten minutes says so. The web app then asks the person to confirm that it is them, with any login method, on every page:
 
 ```ts
 HttpApiEndpoint.post("disableAuthenticator", "/authenticator/disable", {

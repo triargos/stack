@@ -41,6 +41,7 @@ confirm  -> AuthKit          adds AuthenticationAttempted
 | --------------------- | ---------------------------------------------------------- |
 | `AllowedDomainPolicy` | the email domains in `LOGIN_EMAIL_DOMAINS`                 |
 | `RegistrationPolicy`  | users, and with `REGISTRATION=open` everyone else          |
+| `SamePersonPolicy`    | in a browser that is logged in, only the same person       |
 | `RecentLoginPolicy`   | who logged in within ten minutes, for a sensitive endpoint |
 
 The `two-factor` block adds `TwoFactorLogin` and `TwoFactorPolicy`. The `login` block is a login made of all this: read it first if you have it.
@@ -52,7 +53,7 @@ The `two-factor` block adds `TwoFactorLogin` and `TwoFactorPolicy`. The `login` 
 ```ts
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
   methods: [LinearLogin],
-  policies: [AllowedDomainPolicy, RegistrationPolicy],
+  policies: [SamePersonPolicy, AllowedDomainPolicy, RegistrationPolicy],
 }) {}
 ```
 
@@ -209,19 +210,28 @@ export class AccountApi extends HttpApiGroup.make("account")
 
 `IdentityMiddleware` gives the handler `CurrentUser`, which is your type, and `CurrentLogin`. `Require` checks any policy against the login of the session.
 
+### Confirm that it's you
+
+`RecentLoginPolicy` asks for a login within the last ten minutes, and any login of the flow gives one: a code, GitHub, or one you add later. There is no second way to log in to build. Two policies of the flow make it safe:
+
+- `SamePersonPolicy`: logging in again never changes who is logged in. Without it, a browser that is logged in to GitHub as someone else would turn into them.
+- `TwoFactorPolicy`: who has two-factor authentication on enters its code here too.
+
+A provider may send the browser straight back without asking anything, so GitHub alone shows that this browser is logged in to the right account, not that the right person sits there. The same goes for an emailed code and an open mailbox. What must be safe on a computer left open needs two-factor authentication.
+
 ## In the browser
 
 The login's endpoints are part of `Api`, so the app's `HttpApiClient` has them, with every error typed: `api["Login.Email"].confirm({ payload: { code } })`. In `effect/ui`: `group: "Login.Email", endpoint: "confirm"`.
 
-| Error                    | Status | Show                                   |
-| ------------------------ | ------ | -------------------------------------- |
-| `NotLoggedInError`       | 401    | the login, then send the request again |
-| `LoginExpiredError`      | 410    | start again                            |
-| `RateLimitExceededError` | 429    | `retryAfter`                           |
+| Error                    | Status | Show           |
+| ------------------------ | ------ | -------------- |
+| `NotLoggedInError`       | 401    | the login page |
+| `LoginExpiredError`      | 410    | start again    |
+| `RateLimitExceededError` | 429    | `retryAfter`   |
 
 Every error has a `message` that a page can show.
 
-A 401 always means "log in, then ask again". So no error within a login may be one: give yours a 403 or 422.
+A 401 always means "log in first". So no error within a login may be one: give yours a 403 or 422.
 
 ## Limits
 

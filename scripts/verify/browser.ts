@@ -20,7 +20,14 @@ export const inChromium = (name: string, use: (page: Page) => Promise<void>) =>
   step(
     `in Chromium, ${name}`,
     Effect.acquireUseRelease(
-      Effect.promise(async () => chromium.launch({ args: [await trustingTheProxy()] })),
+      Effect.promise(async () =>
+        chromium.launch({
+          args: [await trustingTheProxy()],
+          // The default headless shell cannot wake a page on Back.
+          channel: "chromium",
+          ignoreDefaultArgs: ["--disable-back-forward-cache"],
+        }),
+      ),
       (browser) =>
         Effect.tryPromise({
           try: async () => use(await browser.newPage()),
@@ -43,15 +50,12 @@ const readLoginCode = async (email: string, except?: string): Promise<string> =>
 }
 
 const confirmEmail = async (page: Page, email: string, previousCode?: string) => {
-  const newLogin = page.getByRole("textbox", { name: "Email" })
-  const sendCode = page.getByRole("button", { name: "Email me a code" })
-  await sendCode.waitFor()
-  if (await newLogin.isVisible()) await newLogin.fill(email)
-  await sendCode.click()
+  await page.getByRole("textbox", { name: "Email" }).fill(email)
+  await page.getByRole("button", { name: "Email me a code" }).click()
   await page.getByRole("textbox", { name: "Code from the email" }).waitFor()
   const code = await readLoginCode(email, previousCode)
   await page.getByRole("textbox", { name: "Code from the email" }).fill(code)
-  await page.getByRole("dialog").getByRole("button", { name: "Log in" }).click()
+  await page.getByRole("button", { name: "Log in" }).click()
   return code
 }
 
@@ -67,6 +71,24 @@ const authenticatorCode = (secret: string) => {
     .digest()
   const code = (mac.readUInt32BE(mac.readUInt8(19) & 15) & 0x7fffffff) % 1_000_000
   return String(code).padStart(6, "0")
+}
+
+const followLink = (page: Page, href: string) =>
+  page.evaluate((target) => {
+    const link = Object.assign(document.createElement("a"), { href: target })
+    document.body.append(link)
+    link.click()
+    link.remove()
+  }, href)
+
+const goesBackWithout = async (page: Page, secrets: ReadonlyArray<string>) => {
+  while (await page.evaluate(() => navigation.canGoBack)) {
+    await page.evaluate(() => history.back())
+    await setTimeout(1000)
+    const kept = await page.evaluate(() => document.body.innerText + JSON.stringify(history.state))
+    const secret = secrets.find((value) => kept.includes(value))
+    if (secret !== undefined) throw new Error(`going back to ${page.url()} shows ${secret} again`)
+  }
 }
 
 export const useTwoFactor = (url: string) => async (page: Page) => {
@@ -86,13 +108,31 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   const recoveryCodes = page.getByRole("region", { name: "Recovery codes" }).getByRole("listitem")
   const recoveryCode = await recoveryCodes.first().innerText()
 
+  await followLink(page, "/")
+  await page.getByRole("heading", { name: "Security" }).waitFor({ state: "detached" })
+  await followLink(page, "/security")
   await page.getByRole("button", { name: "Log out", exact: true }).click()
   await page.waitForURL(`${url}/`)
+  await page.getByRole("heading", { name: "Log in" }).waitFor()
   await page.goto(`${url}/security`)
   await confirmEmail(page, email, code)
   await page.getByRole("textbox", { name: "recovery code" }).fill(recoveryCode)
-  await page.getByRole("dialog").getByRole("button", { name: "Log in" }).click()
+  await page.getByRole("button", { name: "Log in" }).click()
   await page.getByText(`You are logged in as ${email}.`).waitFor()
+
+  // The session ends elsewhere, and someone else logs in on the page that is still open.
+  await page.evaluate(() => Object.assign(globalThis, { leftInMemory: true }))
+  await page.context().clearCookies()
+  await page.getByRole("button", { name: "Log out others" }).click()
+  await page.getByRole("heading", { name: "Confirm that it's you" }).waitFor()
+  await page.getByRole("button", { name: "Log in as someone else" }).click()
+  await page.getByRole("heading", { name: "Log in" }).waitFor()
+  const nextEmail = `bob-${Date.now()}@example.com`
+  await confirmEmail(page, nextEmail)
+  await page.getByText(`You are logged in as ${nextEmail}.`).waitFor()
+  if (page.url() !== `${url}/security`) throw new Error(`the login led to ${page.url()}`)
+  if (await page.evaluate(() => "leftInMemory" in globalThis)) throw new Error("the login kept the memory")
+  await goesBackWithout(page, [email, recoveryCode])
 
   if (violations.length > 0) throw new Error(violations.join("\n"))
 }
@@ -124,5 +164,6 @@ export const createNote = (url: string) => async (page: Page) => {
 
 export const showsHeading = (url: string, name: string) => async (page: Page) => {
   await page.goto(url)
+  await confirmEmail(page, `eve-${Date.now()}@example.com`)
   await page.getByRole("heading", { name, exact: true }).waitFor()
 }

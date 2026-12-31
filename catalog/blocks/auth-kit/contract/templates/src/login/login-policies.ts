@@ -26,13 +26,25 @@ export class RegistrationClosedHttpError extends Schema.TaggedError<Registration
 
 export const RegistrationPolicy = AuthPolicy.make("Registration", { error: [RegistrationClosedHttpError] })
 
+export class LoggedInAsOtherPersonHttpError extends Schema.TaggedError<LoggedInAsOtherPersonHttpError>()(
+  "LoggedInAsOtherPersonHttpError",
+  {
+    message: errorMessage(
+      "This is not the account you are logged in with, and it cannot confirm that it is you. Please use your own, or log out first.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
+/** Logging in again confirms who it is, and never changes it. */
+export const SamePersonPolicy = AuthPolicy.make("SamePerson", { error: [LoggedInAsOtherPersonHttpError] })
+
 export class LoginNotRecentHttpError extends Schema.TaggedError<LoginNotRecentHttpError>()(
   "LoginNotRecentHttpError",
   {
     message: errorMessage(
       "You logged in too long ago to do this. Please log in again to confirm that it is you.",
     ),
-    email: Schema.String,
   },
   { httpApiStatus: 401 },
 ) {}
