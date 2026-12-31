@@ -62,7 +62,9 @@ const openBrowserAt = Effect.fn("openBrowserAt")(function* (
 
   const play = yield* HtmlPlay.make(Session, getSessionProps).pipe(Effect.provideContext(services))
 
-  return { play, history, startedLogins, client: Context.get(services, HttpClient.HttpClient) }
+  const { navigate } = Context.get(services, Router.Router)
+
+  return { play, history, navigate, startedLogins, client: Context.get(services, HttpClient.HttpClient) }
 })
 
 const refuse = Schema.encodeEffect(NotLoggedInError)(NotLoggedInError.make({})).pipe(
@@ -157,6 +159,17 @@ layer(TestHost.layer())("Session", (it) => {
       const { play, client, history } = yield* openBrowserAt("/no/such/page", answerAda)
       yield* client.get("/api/notes")
       yield* play.click(name)
+      assert.deepStrictEqual(history.loaded(), ["/no/such/page"])
+    }),
+  )
+
+  it.effect("loads the page that was open when the session ended, not the first one", () =>
+    Effect.gen(function* () {
+      const { play, client, history, navigate } = yield* openBrowserAt("/", answerAda)
+      yield* navigate("/no/such/page")
+      yield* play.expect(heading("Page not found")).toExist()
+      yield* client.get("/api/notes")
+      yield* play.click("Not now")
       assert.deepStrictEqual(history.loaded(), ["/no/such/page"])
     }),
   )
