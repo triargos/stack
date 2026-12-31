@@ -6,7 +6,6 @@ import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { Button } from "../components/ui/button.ts"
 import { getErrorMessage } from "../error-message.ts"
-import { AppRoute } from "../routes.ts"
 import { CurrentUser } from "./current-user.ts"
 import { TwoFactorSettings } from "./two-factor-settings.ts"
 
@@ -50,7 +49,7 @@ export const SecurityPageNoDeps = Html.component({
         ),
       ),
     // A full load: nothing the person saw stays in the page for whoever logs in next.
-    SucceededLogOut: ($) => $.run(Router.Load.make({ href: AppRoute.Index.href() }).pipe(Command.asNoop)),
+    SucceededLogOut: ($) => $.run(Router.Load.make({ href: "/" }).pipe(Command.asNoop)),
     ClickedLogOutOtherBrowsers: ($) =>
       $.set(initial).run(
         LogOutOtherBrowsers.make({}).pipe(

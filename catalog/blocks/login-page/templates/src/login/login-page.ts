@@ -42,9 +42,7 @@ const RestartAppLayer = RestartApp.toLayer(
   Effect.map(Router.Router, (router) => () => {
     const { route, url } = router.location()
 
-    return router.load(
-      AppRoute.guards.Login(route) ? (route.search.redirectTo ?? AppRoute.Index.href()) : url,
-    )
+    return router.load(AppRoute.guards.Login(route) ? (route.search.redirectTo ?? "/") : url)
   }),
 )
 
