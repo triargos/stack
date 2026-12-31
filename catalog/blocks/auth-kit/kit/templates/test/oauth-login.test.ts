@@ -56,6 +56,30 @@ describe("a login at GitHub", () => {
   )
 })
 
+describe("a login in development", () => {
+  appTest(
+    "comes straight back with the person, and asks no provider",
+    Effect.gen(function* () {
+      const { admin, account } = yield* openBrowser()
+      const { url } = yield* admin.Linear.start({ payload: {} })
+      const { origin, pathname, searchParams } = new URL(url)
+      assert.strictEqual(`${origin}${pathname}`, "https://app.test/login/linear")
+
+      const code = searchParams.get("code") ?? ""
+      yield* failsWith(
+        admin.Linear.confirm({ payload: { code, state: "forged" } }),
+        OAuthLoginFailedError.make({}),
+      )
+      yield* admin.Linear.confirm({ payload: { code, state: stateIn(url) } })
+      const { user } = yield* account.me()
+      assert.strictEqual(user.email, bob)
+
+      const { providerCalls } = yield* World
+      assert.strictEqual(MutableRef.get(providerCalls), 0)
+    }),
+  )
+})
+
 describe("fromFlow", () => {
   appTest(
     "finds the OAuth logins among the methods",

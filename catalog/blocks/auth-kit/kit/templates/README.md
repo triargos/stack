@@ -140,6 +140,20 @@ export const GithubLoginLayer = OAuthLogin.layer(GithubLogin, {
 
 Add it to the flow's `methods` and its layer to the others. The `login-page` block then has a button for it. The logos of GitHub and Linear are in its `oauth-logo.ts`; a login without one there shows its name alone. At GitHub, register `${BASE_URL}/login/github` as the callback URL. `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
+In development, `layerDevelopment` stands in for the provider: the same login with the same policies, for one person and without credentials. Choose by `APP_ENVIRONMENT`, so that production never has it:
+
+```ts
+const layers = {
+  development: OAuthLogin.layerDevelopment(GithubLogin, { email: "dev@example.com" }),
+  production: OAuthLogin.layer(GithubLogin, { … }),
+}
+
+export const GithubLoginLayer = AppEnvironment.pipe(
+  Effect.map((environment) => layers[environment]),
+  Layer.unwrap,
+)
+```
+
 - **`identify` says whose login it is.** `verifiedEmail` takes the address if the provider says that it is verified, and refuses the login if not.
 - **Some providers never say so**, Linear among them. Then write an `identify` of your own, and a policy that makes the address safe to trust: `examples/linear-login.ts` lets in one workspace only.
 - GitHub answers with the person's public address, or else the primary one. That may be a private one, which `AllowedDomainPolicy` refuses.

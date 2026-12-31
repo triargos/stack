@@ -166,3 +166,18 @@ export const layer = <
       }
     }),
   )
+
+/** Logs in one person and asks no provider, so development needs no credentials. The policies still decide. */
+export const layerDevelopment = <Name extends string, Details extends AuthMethod.AnyDetails>(
+  method: OAuthMethod<Name, Details>,
+  person: { readonly email: string } & Details["Type"],
+) =>
+  layer(method, {
+    provider: Effect.succeed({
+      createAuthorizationURL: ({ state, redirectURI }) =>
+        new URL(`?${new URLSearchParams({ code: "development", state })}`, redirectURI),
+      validateAuthorizationCode: () => Promise.resolve({}),
+      getUserInfo: () => Promise.resolve({ user: { email: person.email, emailVerified: true }, data: {} }),
+    }),
+    identify: () => Effect.succeed(person),
+  })

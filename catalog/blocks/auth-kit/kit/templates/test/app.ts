@@ -35,9 +35,11 @@ import {
   AuthenticatorLogin,
   AuthenticatorService,
 } from "../examples/authenticator-login.ts"
+import { LinearLogin } from "../examples/linear-login.ts"
 import { LoginCode } from "../examples/login-code.ts"
 import * as AuthFlow from "../src/auth-flow.ts"
 import * as AuthMethod from "../src/auth-method.ts"
+import * as OAuthLogin from "../src/oauth-login.ts"
 import { EmailAddress } from "../src/login.ts"
 import { LoginProcessRepository } from "../src/login-process.ts"
 import { MemoryLoginProcessRepositoryLayer } from "./memory-login-process-repository.ts"
@@ -166,7 +168,7 @@ const CarelessLoginLayer = AuthMethod.layer(
 )
 
 export class AdminLoginService extends AuthFlow.Service<AdminLoginService>()("AdminLoginService", {
-  methods: [EmailLogin, AuthenticatorLogin, CarelessLogin],
+  methods: [EmailLogin, LinearLogin, AuthenticatorLogin, CarelessLogin],
   policies: [],
 }) {}
 
@@ -193,7 +195,12 @@ const Routes = Layer.mergeAll(
   RoutesLayer,
   HttpApiBuilder.layer(AdminApi).pipe(
     Layer.provide(AuthFlow.layerHttpApi(AdminLoginService, AdminApi)),
-    Layer.provide([AuthLayer, AdminLoginServiceLayer, CarelessLoginLayer]),
+    Layer.provide([
+      OAuthLogin.layerDevelopment(LinearLogin, { email: bob, workspaceId: "development" }),
+      AdminLoginServiceLayer,
+      CarelessLoginLayer,
+    ]),
+    Layer.provide(AuthLayer),
   ),
 ).pipe(
   Layer.provide([CountedSessionServiceLayer, LoginProcessRepositoryLayer, RateLimiterLayer]),
@@ -252,6 +259,7 @@ export const openBrowser = Effect.fnUntraced(function* () {
     },
     admin: {
       Email: adminApi["Login.Email"],
+      Linear: adminApi["Login.Linear"],
       Authenticator: adminApi["Login.Authenticator"],
       Careless: adminApi["Login.Careless"],
     },
