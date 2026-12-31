@@ -138,7 +138,7 @@ export const GithubLoginLayer = OAuthLogin.layer(GithubLogin, {
 })
 ```
 
-Add it to the flow's `methods` and its layer to the others. The `login-page` block then has a button for it. At GitHub, register `${BASE_URL}/login/github` as the callback URL. `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+Add it to the flow's `methods` and its layer to the others. The `login-page` block then has a button for it. The logos of GitHub and Linear are in its `oauth-logo.ts`; a login without one there shows its name alone. At GitHub, register `${BASE_URL}/login/github` as the callback URL. `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
 - **`identify` says whose login it is.** `verifiedEmail` takes the address if the provider says that it is verified, and refuses the login if not.
 - **Some providers never say so**, Linear among them. Then write an `identify` of your own, and a policy that makes the address safe to trust: `examples/linear-login.ts` lets in one workspace only.

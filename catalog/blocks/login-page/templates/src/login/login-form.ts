@@ -10,9 +10,10 @@ import { Command, Component, UiHttpApi, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Button, buttonVariants } from "../components/ui/button.ts"
-import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/field.ts"
+import { Field, FieldError, FieldLabel, FieldPrimitive, FieldSeparator } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
+import { OAuthLogo } from "./oauth-logo.ts"
 
 export class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -158,6 +159,8 @@ export const LoginFormNoDeps = Html.component({
     const running = h.isRunning(StartLogin) || h.isRunning(ConfirmLogin) || h.isRunning(ConfirmTwoFactor)
 
     if (step === "Email") {
+      const offersOAuth = h.props.email === undefined && Array.isReadonlyArrayNonEmpty(oauthLogins)
+
       return h.form
         .key(step)
         .class("flex flex-col gap-4")
@@ -185,14 +188,15 @@ export const LoginFormNoDeps = Html.component({
           Button(h, { props: { type: "submit", disabled: running } })
             .attr("aria-busy", running ? "true" : undefined)
             .children("Email me a code"),
+          offersOAuth && FieldSeparator(h, { content: "or", class: "in-[dialog]:[&>span]:bg-popover" }),
           // In a tab of its own: this one keeps the page, and goes on when the other tab has logged in.
-          h.props.email === undefined &&
+          offersOAuth &&
             Array.map(oauthLogins, ({ slug, title }) =>
               h.a
                 .key(slug)
                 .class(buttonVariants({ variant: "outline" }))
                 .attrs({ href: `/login/${slug}`, target: "_blank" })
-                .children(`Continue with ${title}`),
+                .children(OAuthLogo(h, slug), `Continue with ${title}`),
             ),
         )
     }
