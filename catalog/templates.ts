@@ -36,16 +36,17 @@ export const addTable = (field: string, name: string, from: string) =>
 
 const routes = Catalog.targetPath("src/routes.ts")
 
+const effectSchema = Catalog.typescript(routes, { from: "effect", named: ["Schema"] })
+
 export const addPage = (page: {
   readonly route: string
   readonly url: string
-  /** What `url` uses besides `Route`. */
-  readonly urlImports?: { readonly from: string; readonly named: ReadonlyArray<string> }
+  readonly urlUsesSchema?: true
   readonly name: string
   readonly from: string
   readonly view: string
 }) => [
-  (page.urlImports ? Catalog.typescript(routes, page.urlImports) : Catalog.typescript(routes)).objectField({
+  (page.urlUsesSchema ? effectSchema : Catalog.typescript(routes)).objectField({
     target: "AppRoute",
     call: "Route.union",
     field: page.route,

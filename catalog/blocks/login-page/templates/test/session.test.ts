@@ -123,16 +123,16 @@ layer(TestHost.layer())("Session", (it) => {
   )
 
   // Anyone can send a link with a code of their own: it must not lead the person to another site.
-  it.effect("loads the start page for a link that leads to another site", () =>
+  it.effect.each([
+    { redirectTo: "//evil.example", loaded: "/evil.example" },
+    { redirectTo: "//", loaded: "/" },
+  ])("stays in the app for a link that leads to $redirectTo", ({ redirectTo, loaded }) =>
     Effect.gen(function* () {
-      const { play, history } = yield* openBrowserAt(
-        "/login?code=12345678&redirectTo=%2F%2Fevil.example",
-        refuse,
-      )
-
+      const search = new URLSearchParams({ code: "12345678", redirectTo })
+      const { play, history } = yield* openBrowserAt(`/login?${search}`, refuse)
       yield* play.type(textbox("Code from your authenticator app, or a recovery code"), "123456")
       yield* play.click(HtmlLocator.role("button", { name: "Log in" }))
-      assert.deepStrictEqual(history.loaded(), ["/"])
+      assert.deepStrictEqual(history.loaded(), [loaded])
     }),
   )
 

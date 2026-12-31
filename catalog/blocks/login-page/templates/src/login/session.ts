@@ -1,4 +1,3 @@
-import { PagePath } from "@repo/contract/email-login"
 import { CurrentUserView } from "@repo/contract/session"
 import { Effect, Option, Schema } from "effect"
 import { Router } from "effect/ui"
@@ -35,9 +34,7 @@ export const Session = Html.component({
     const { route, user } = h.props
 
     if (h.reads.loginRequired || Option.isNone(user)) {
-      const props = AppRoute.guards.Login(route)
-        ? route.search
-        : { redirectTo: PagePath.make(AppRoute.print(route)) }
+      const props = AppRoute.guards.Login(route) ? route.search : { redirectTo: AppRoute.print(route) }
 
       return h.main(LoginPage(h, { props }))
     }

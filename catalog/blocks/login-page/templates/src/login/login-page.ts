@@ -12,7 +12,6 @@ import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
 import { AppRoute } from "../routes.ts"
-import { loginSearch } from "./login-search.ts"
 
 class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -35,6 +34,15 @@ class ConfirmTwoFactor extends UiHttpApi.CommandService<ConfirmTwoFactor>()("log
   endpoint: "confirm",
 }) {}
 
+const LoginPageProps = AppRoute.cases.Login.fields.search
+
+/** Anyone can write a link to `/login`: printing the parsed route always gives a page of this app, never another site. */
+const getPageAfterLogin = ({ redirectTo }: typeof LoginPageProps.Type) =>
+  Option.fromUndefinedOr(redirectTo).pipe(
+    Option.flatMap(AppRoute.parse),
+    Option.match({ onNone: () => "/", onSome: AppRoute.print }),
+  )
+
 /** A full page load, so that nothing an earlier person saw is left in memory. */
 class RestartApp extends Command.Service<RestartApp>()("login/RestartApp", { args: {} }) {}
 
@@ -42,7 +50,7 @@ const RestartAppLayer = RestartApp.toLayer(
   Effect.map(Router.Router, (router) => () => {
     const { route, url } = router.location()
 
-    return router.load(AppRoute.guards.Login(route) ? (route.search.redirectTo ?? "/") : url)
+    return router.load(AppRoute.guards.Login(route) ? getPageAfterLogin(route.search) : url)
   }),
 )
 
@@ -64,8 +72,6 @@ const onFailure = (error: { readonly message: string }) =>
     : LoginPageMessage.FailedCommand({ reason: getErrorMessage(error) })
 
 export const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
-
-const LoginPageProps = Schema.Struct(loginSearch)
 
 type LoginCommand = Command.Issued<
   typeof LoginPageMessage.Type,
