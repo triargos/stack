@@ -77,17 +77,21 @@ const verify = Effect.gen(function* () {
     return `http://127.0.0.1:${port}`
   })
 
-  const containers = (project: "dev-postgres" | "dev-proxy") =>
-    capture("docker", ["ps", "--quiet", "--filter", `label=com.docker.compose.project=${project}`], { cwd })
-  const devContainers = Effect.all({ postgres: containers("dev-postgres"), proxy: containers("dev-proxy") })
+  const docker = (...args: ReadonlyArray<string>) => capture("docker", args, { cwd })
+  const project = '{{.Label "com.docker.compose.project"}}'
+  // Every app of this run is named `${name}…`, and so is the Compose project of each checkout's PostgreSQL.
+  const devContainers = Effect.all({
+    postgres: Effect.map(
+      docker("ps", "--all", "--filter", "label=dev.postgres", "--format", project),
+      (projects) => projects.split("\n").filter((found) => found.startsWith(name)).length,
+    ),
+    proxy: docker("ps", "--quiet", "--filter", "label=com.docker.compose.project=dev-proxy"),
+  })
 
   const devTraces = Effect.gen(function* () {
-    const postgres = yield* containers("dev-postgres")
-    const sql = `SELECT count(*) FROM pg_database WHERE datname LIKE '${name}%'`
-    const psql = ["exec", postgres, "psql", "--username", "postgres", "--tuples-only", "--command", sql]
-    const databases = Number(yield* capture("docker", psql, { cwd }))
+    const { postgres } = yield* devContainers
     const routes = yield* fs.glob(`compose-routes/${name}*`, { root: proxyHome })
-    return { databases, routes: routes.length }
+    return { postgres, routes: routes.length }
   })
 
   const create = (directory: string, app: string, ...targets: ReadonlyArray<string>) => {
@@ -168,10 +172,10 @@ const verify = Effect.gen(function* () {
     const unknownPage = `${builtUrl}/no/such/page`
     yield* inChromium("an unknown path shows the not-found page", showsHeading(unknownPage, "Page not found"))
 
-    yield* expect("`pnpm dev` made one database and one route", devTraces, { databases: 1, routes: 1 })
+    yield* expect("`pnpm dev` made one PostgreSQL and one route", devTraces, { postgres: 1, routes: 1 })
     yield* pnpm("dev", "stop")
     yield* pnpm("dev", "down")
-    yield* expect("`pnpm dev down` removed both", devTraces, { databases: 0, routes: 0 })
+    yield* expect("`pnpm dev down` removed both", devTraces, { postgres: 0, routes: 0 })
 
     yield* pnpmInAuthKit("dev", "run", "pnpm", "test").pipe(
       Effect.ensuring(Effect.ignore(pnpmInAuthKit("dev", "down"))),
@@ -181,7 +185,6 @@ const verify = Effect.gen(function* () {
     Effect.scoped,
     Effect.ensuring(
       Effect.gen(function* () {
-        if (containersBefore.postgres === "") yield* pnpm("dev", "services", "down")
         if (containersBefore.proxy === "") yield* pnpm("dev", "proxy", "down")
         yield* expect("no other dev containers run than before", devContainers, containersBefore)
       }).pipe(Effect.orDie),
