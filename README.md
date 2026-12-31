@@ -65,7 +65,7 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 Requests act for a `CurrentUser { id, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `auth-kit` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
-- `--target web/:login-page` (brings the `ui` block): puts the whole web app behind the login, and adds `/security`. Every URL shows the login page to who is not logged in. A login loads the URL again, and Back never shows what the last person saw; unsaved input is lost too. A page gets the user with `reads: { user: CurrentUser }`.
+- `--target web/:login-page` (brings the `ui` block): puts the whole web app behind the login, and adds `/security`. Every URL shows the login page to who is not logged in. A login loads the URL again, also from the link in the email, which leads only to a page of the app; Back never shows what the last person saw; unsaved input is lost too. A page gets the user with `reads: { user: CurrentUser }`.
 
 The app's login is one declaration, in code it owns. Another method or rule is one more entry:
 

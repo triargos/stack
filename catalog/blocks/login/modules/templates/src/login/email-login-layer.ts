@@ -16,11 +16,11 @@ import { EmailService } from "../email/application/email-service.ts"
 import { EmailServiceLayer } from "../email/infrastructure/email-service-layer.ts"
 import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
 
-const loginEmail = (code: LoginCode, baseUrl: string) => ({
+const loginEmail = (code: LoginCode, link: string) => ({
   subject: `${code} is your login code`,
   text: `Your login code is ${code}. Or open this link in the browser where you asked for it:
 
-${baseUrl}/login?code=${code}
+${link}
 
 It works once, for 15 minutes. Give the code to nobody. If you didn't ask for it, ignore this email.
 `,
@@ -32,14 +32,14 @@ export const EmailLoginLayerNoDeps = AuthMethod.layer(
   EmailLogin,
   EmailChallenge,
   Effect.gen(function* () {
-    const baseUrl = yield* Config.String("BASE_URL")
+    const baseUrl = yield* Config.URL("BASE_URL")
     const users = yield* UserService
     const emails = yield* EmailService
     const secureRandom = yield* SecureRandom.SecureRandom
     const withRateLimit = yield* RateLimiter.makeWithRateLimiter
 
     return {
-      start: Effect.fnUntraced(function* ({ email }) {
+      start: Effect.fnUntraced(function* ({ email, redirectTo }) {
         yield* users
           .requireAllowedDomain(email)
           .pipe(Effect.catchTag("DomainNotAllowedError", () => DomainNotAllowedHttpError.make({})))
@@ -47,9 +47,16 @@ export const EmailLoginLayerNoDeps = AuthMethod.layer(
         const network = yield* getClientNetwork
         const number = yield* secureRandom.intBetween(0, 99_999_999)
         const code = LoginCode.make(String.padStart(8, "0")(`${number}`))
+        const search = new URLSearchParams({ code })
+
+        if (redirectTo !== undefined) {
+          search.set("redirectTo", redirectTo)
+        }
+
+        const link = new URL(`/login?${search}`, baseUrl).href
 
         // The limit per network is checked first, so that one network cannot use up the limit of an address.
-        yield* emails.sendEmail({ to: email, ...loginEmail(code, baseUrl) }).pipe(
+        yield* emails.sendEmail({ to: email, ...loginEmail(code, link) }).pipe(
           Effect.tapError((error) => Effect.logError("A login email was not sent", error)),
           Effect.catchTag("EmailNotSentError", () => LoginEmailNotSentHttpError.make({})),
           withRateLimit({ key: `login-email/${email}`, limit: 20, window: "1 hour" }),

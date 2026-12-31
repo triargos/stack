@@ -12,6 +12,7 @@ import { Field, FieldError, FieldLabel, FieldPrimitive } from "../components/ui/
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
 import { AppRoute } from "../routes.ts"
+import { loginSearch } from "./login-search.ts"
 
 class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -41,7 +42,9 @@ const RestartAppLayer = RestartApp.toLayer(
   Effect.map(Router.Router, (router) => () => {
     const { route, url } = router.location()
 
-    return router.load(AppRoute.guards.Login(route) ? AppRoute.Index.href() : url)
+    return router.load(
+      AppRoute.guards.Login(route) ? (route.search.redirectTo ?? AppRoute.Index.href()) : url,
+    )
   }),
 )
 
@@ -64,6 +67,8 @@ const onFailure = (error: { readonly message: string }) =>
 
 export const cleanCode = (text: string) => String.toUpperCase(String.replace(/[\s-]/g, "")(text))
 
+const LoginPageProps = Schema.Struct(loginSearch)
+
 type LoginCommand = Command.Issued<
   typeof LoginPageMessage.Type,
   StartLogin | ConfirmLogin | ConfirmTwoFactor,
@@ -77,9 +82,9 @@ const steps = {
     button: "Email me a code",
     attributes: { type: "email", autocomplete: "email", placeholder: "you@example.com" },
     incomplete: "This email address is not complete. Please enter one such as ada@example.com.",
-    submit: (text: string): Option.Option<LoginCommand> =>
+    submit: (text: string, { redirectTo }: typeof LoginPageProps.Type): Option.Option<LoginCommand> =>
       Option.map(Schema.decodeOption(EmailAddress)(text), (email) =>
-        StartLogin.make({ payload: { email } }).pipe(
+        StartLogin.make({ payload: { email, redirectTo } }).pipe(
           Command.match({ onSuccess: () => LoginPageMessage.ChangedStep({ step: "Code" }), onFailure }),
         ),
       ),
@@ -115,7 +120,7 @@ const TextInput = Html.ref("TextInput", "input")
 
 export const LoginPage = Html.component({
   name: "LoginPage",
-  props: Schema.Struct({ code: Schema.optionalKey(Schema.String) }),
+  props: LoginPageProps,
   model: Schema.Struct({ step: LoginStep, text: Schema.String, error: Schema.String }),
   message: LoginPageMessage,
 })
@@ -133,7 +138,7 @@ export const LoginPage = Html.component({
       SubmittedForm: ($) => {
         const { incomplete, submit } = steps[$.model.step]
 
-        return Option.match(submit($.model.text), {
+        return Option.match(submit($.model.text, $.props), {
           onNone: () => $.evolve({ error: incomplete }),
           onSome: (command) => $.evolve({ error: "" }).run(command),
         })
