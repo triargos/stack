@@ -1,8 +1,8 @@
 import { NodeHttpClient, NodeSocketServer } from "@effect/platform-node"
 import { Console, Effect, FileSystem, Predicate, Schedule } from "effect"
 import { HttpClient } from "effect/http"
-import { startPostgres, startProxy } from "./compose.ts"
-import { drop, prepareDatabase } from "./database.ts"
+import { removePostgres, removeStrayPostgres, startProxy } from "./compose.ts"
+import { migrate } from "./database.ts"
 import { environment } from "./environment.ts"
 import { app } from "./names.ts"
 import { baseUrl, register, rootCa, unregister } from "./proxy.ts"
@@ -79,9 +79,9 @@ export const start = Effect.gen(function* () {
   const hasWeb = yield* fs.exists(webDirectory)
   const serverPort = yield* freePort
   const webPort = hasWeb ? yield* freePort : serverPort
-  yield* Effect.all([startPostgres, startProxy], { concurrency: 1 })
+  yield* Effect.all([removeStrayPostgres, startProxy], { concurrency: 1 })
   yield* register({ server: serverPort, web: webPort })
-  yield* prepareDatabase
+  yield* migrate
   yield* Effect.raceAllFirst([
     server(serverPort),
     hasWeb ? web(webPort) : Effect.never,
@@ -91,8 +91,7 @@ export const start = Effect.gen(function* () {
 
 export const down = Effect.gen(function* () {
   yield* holdStage
-  yield* startPostgres
-  yield* drop
+  yield* removePostgres
   yield* unregister
-  yield* Console.log("Removed this checkout's database and route; the machine's services keep running.")
+  yield* Console.log("Removed this checkout's PostgreSQL and route; the machine's proxy keeps running.")
 }).pipe(Effect.scoped)

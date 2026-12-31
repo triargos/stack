@@ -1,10 +1,9 @@
 import { Effect, Redacted } from "effect"
-import { services } from "./compose.ts"
-import { name } from "./names.ts"
-import { attached, capture, checked, DevError } from "./stage.ts"
+import { postgres, startPostgres } from "./compose.ts"
+import { attached, capture, checked, DevError, exclusive, local } from "./stage.ts"
 
 export const databaseUrl = Effect.gen(function* () {
-  const address = yield* capture("docker", [...services, "port", "postgres", "5432"])
+  const address = yield* capture("docker", [...postgres, "port", "postgres", "5432"])
 
   if (!/^127\.0\.0\.1:\d+$/.test(address)) {
     return yield* DevError.make({
@@ -12,11 +11,22 @@ export const databaseUrl = Effect.gen(function* () {
     })
   }
 
-  return `postgresql://postgres:postgres@${address}/${name}`
+  return `postgresql://postgres:postgres@${address}/postgres`
 })
 
+const applyMigrations = Effect.flatMap(databaseUrl, (url) =>
+  checked("pnpm", ["--silent", "db:migrate"], { env: { DATABASE_URL: Redacted.make(url) } }),
+)
+
+// `pnpm dev` and every `pnpm dev run` migrate, one at a time: a migration pulled since the last one applies first.
+export const migrate = exclusive(`${local}/migrate.pid`).pipe(
+  Effect.andThen(startPostgres),
+  Effect.andThen(applyMigrations),
+  Effect.scoped,
+)
+
 const psqlIn = (database: string) => [
-  ...services,
+  ...postgres,
   "exec",
   "postgres",
   "psql",
@@ -26,32 +36,18 @@ const psqlIn = (database: string) => [
   database,
 ]
 
-// `name` is a DNS label (`names.ts`): quoted, it is a valid identifier and literal as it is.
-const onServer = (statement: string) =>
-  capture("docker", [
-    ...psqlIn("postgres"),
-    "--no-align",
-    "--tuples-only",
-    "--set",
-    "ON_ERROR_STOP=1",
-    "--command",
-    statement,
-  ])
+// In the container a running `pnpm dev` connects to: a new one would answer on another port.
+const recreate = checked("docker", [
+  ...psqlIn("template1"),
+  "--set",
+  "ON_ERROR_STOP=1",
+  "--command",
+  "DROP DATABASE postgres WITH (FORCE)",
+  "--command",
+  "CREATE DATABASE postgres",
+])
 
-const missing = onServer(`SELECT 1 FROM pg_database WHERE datname = '${name}'`).pipe(
-  Effect.map((rows) => rows !== "1"),
-)
+export const reset = startPostgres.pipe(Effect.andThen(recreate), Effect.andThen(migrate))
 
-const create = onServer(`CREATE DATABASE "${name}"`)
-
-export const drop = onServer(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
-
-export const migrate = Effect.flatMap(databaseUrl, (url) =>
-  checked("pnpm", ["--silent", "db:migrate"], { env: { DATABASE_URL: Redacted.make(url) } }),
-)
-
-export const prepareDatabase = create.pipe(Effect.when(missing), Effect.andThen(migrate))
-
-export const reset = Effect.andThen(drop, prepareDatabase)
-
-export const psql = (args: ReadonlyArray<string>) => attached("docker", [...psqlIn(name), ...args])
+export const psql = (args: ReadonlyArray<string>) =>
+  Effect.andThen(startPostgres, attached("docker", [...psqlIn("postgres"), ...args]))

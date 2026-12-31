@@ -20,7 +20,7 @@ const parent = (path: string) => String.replace(path, /\/[^/]+$/, "")
 
 export const repoRoot = parent(import.meta.dirname)
 
-const local = `${repoRoot}/.dev`
+export const local = `${repoRoot}/.dev`
 
 export class DevError extends Schema.TaggedError<DevError>()("DevError", {
   message: Schema.String,
