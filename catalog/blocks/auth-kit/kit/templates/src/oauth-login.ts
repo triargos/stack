@@ -1,7 +1,8 @@
 import { Array, Config, Effect, Predicate, Schema, String } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { createFirstFactorGroup, type FlowParts } from "./auth-flow.ts"
+import { createFirstFactorGroup, type FlowParts, type Group } from "./auth-flow.ts"
 import * as AuthMethod from "./auth-method.ts"
+import type { AnyPolicy } from "./auth-policy.ts"
 import { EmailAddress } from "./login.ts"
 import { EmailNotVerifiedError, OAuthLoginFailedError } from "./login-error.ts"
 
@@ -57,12 +58,21 @@ const isOAuthMethod = (method: AuthMethod.AnyMethod): method is AnyOAuthMethod =
 const slugOf = ({ name }: { readonly name: string }) => String.kebabCase(name)
 
 /** The OAuth logins of a flow, for a page that offers each of them. */
-export const fromFlow = ({ methods, policies }: FlowParts) =>
-  Array.map(Array.filter(methods, isOAuthMethod), (method) => ({
+export function fromFlow<P extends AnyPolicy>(flow: {
+  readonly methods: FlowParts["methods"]
+  readonly policies: ReadonlyArray<P>
+}): ReadonlyArray<{
+  readonly slug: string
+  readonly title: string
+  readonly group: Group<AnyOAuthMethod, P>
+}>
+export function fromFlow({ methods, policies }: FlowParts): ReadonlyArray<object> {
+  return Array.map(Array.filter(methods, isOAuthMethod), (method) => ({
     slug: slugOf(method),
     title: method.title,
     group: createFirstFactorGroup(method, policies),
   }))
+}
 
 /** `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. */
 export const credentials = (prefix: string) =>
