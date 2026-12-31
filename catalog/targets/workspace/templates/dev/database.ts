@@ -38,8 +38,8 @@ const onServer = (statement: string) =>
     statement,
   ])
 
-const exists = onServer(`SELECT 1 FROM pg_database WHERE datname = '${name}'`).pipe(
-  Effect.map((rows) => rows === "1"),
+const missing = onServer(`SELECT 1 FROM pg_database WHERE datname = '${name}'`).pipe(
+  Effect.map((rows) => rows !== "1"),
 )
 
 const create = onServer(`CREATE DATABASE "${name}"`)
@@ -50,12 +50,7 @@ export const migrate = Effect.flatMap(databaseUrl, (url) =>
   checked("pnpm", ["--silent", "db:migrate"], { env: { DATABASE_URL: Redacted.make(url) } }),
 )
 
-export const prepareDatabase = Effect.gen(function* () {
-  if (!(yield* exists)) {
-    yield* create
-    yield* migrate
-  }
-})
+export const prepareDatabase = create.pipe(Effect.when(missing), Effect.andThen(migrate))
 
 export const reset = Effect.andThen(drop, prepareDatabase)
 

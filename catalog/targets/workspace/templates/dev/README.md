@@ -25,9 +25,9 @@ pnpm dev services down    # remove the machine's PostgreSQL and every checkout's
 
 - `services.yaml` runs one PostgreSQL 18 per machine, the Compose project `dev-postgres`, shared by every checkout of
   every app made from this template. Each checkout has its own database, named after the app, the checkout's folder
-  and a hash of its path; switching branches keeps it. A start creates it when it is missing and runs
-  `pnpm db:migrate`. Docker picks PostgreSQL's loopback port, and only this machine
-  reaches it.
+  and a hash of its path; switching branches keeps it. `pnpm dev` and `pnpm dev run` create it when it is missing and
+  run `pnpm db:migrate` every time, so a pulled migration applies before the next command. Docker picks PostgreSQL's
+  loopback port, and only this machine reaches it.
 - `proxy.yaml` runs Caddy, the Compose project `dev-proxy`, on port 443. On Linux `proxy.linux.yaml` puts it on the
   host's network, as your user, to reach the app on loopback.
 - The server runs on the host (`node --watch`) on a loopback port drawn at every start, behind the proxy. When there is

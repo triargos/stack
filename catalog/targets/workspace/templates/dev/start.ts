@@ -2,7 +2,7 @@ import { NodeHttpClient, NodeSocketServer } from "@effect/platform-node"
 import { Console, Effect, FileSystem, Predicate, Schedule } from "effect"
 import { HttpClient } from "effect/http"
 import { startPostgres, startProxy } from "./compose.ts"
-import { drop, migrate, prepareDatabase } from "./database.ts"
+import { drop, prepareDatabase } from "./database.ts"
 import { environment } from "./environment.ts"
 import { app } from "./names.ts"
 import { baseUrl, register, rootCa, unregister } from "./proxy.ts"
@@ -82,7 +82,6 @@ export const start = Effect.gen(function* () {
   yield* Effect.all([startPostgres, startProxy], { concurrency: 1 })
   yield* register({ server: serverPort, web: webPort })
   yield* prepareDatabase
-  yield* migrate
   yield* Effect.raceAllFirst([
     server(serverPort),
     hasWeb ? web(webPort) : Effect.never,
