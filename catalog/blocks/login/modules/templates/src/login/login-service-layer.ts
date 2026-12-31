@@ -10,7 +10,7 @@ import { DrizzleLoginProcessRepositoryLayer } from "./infrastructure/drizzle-log
 import {
   AllowedDomainPolicyLayer,
   RegistrationPolicyLayer,
-  SamePersonPolicyLayer,
+  SameUserPolicyLayer,
 } from "./login-policy-layers.ts"
 
 export const LoginServiceLayerNoDeps = Layer.effect(
@@ -32,7 +32,7 @@ export const LoginServiceLayer = Layer.mergeAll(
   LoginServiceLayerNoDeps.pipe(Layer.provide([UserServiceLayer, BetterAuthSessionServiceLayer])),
   EmailLoginLayer,
   TwoFactorLoginLayer,
-  SamePersonPolicyLayer,
+  SameUserPolicyLayer,
   AllowedDomainPolicyLayer,
   RegistrationPolicyLayer,
   TwoFactorPolicyLayer,

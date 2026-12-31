@@ -2,12 +2,12 @@ import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import {
   AllowedDomainPolicy,
   DomainNotAllowedHttpError,
-  LoggedInAsOtherPersonHttpError,
+  LoggedInAsOtherUserHttpError,
   LoginNotRecentHttpError,
   RecentLoginPolicy,
   RegistrationClosedHttpError,
   RegistrationPolicy,
-  SamePersonPolicy,
+  SameUserPolicy,
 } from "@repo/contract/login-policies"
 import { Array, DateTime, Effect, Layer, Option } from "effect"
 import { SessionService } from "../session/application/session-service.ts"
@@ -38,16 +38,16 @@ export const RegistrationPolicyLayer = AuthPolicy.layer(
   }),
 ).pipe(Layer.provide(UserServiceLayer))
 
-export const SamePersonPolicyLayer = AuthPolicy.layer(
-  SamePersonPolicy,
+export const SameUserPolicyLayer = AuthPolicy.layer(
+  SameUserPolicy,
   Effect.gen(function* () {
     const sessions = yield* SessionService
 
     return Effect.fnUntraced(function* ({ email }) {
       const session = yield* sessions.current
-      const isOtherPerson = Option.exists(session, ({ login }) => login.email !== email)
+      const isOtherUser = Option.exists(session, ({ login }) => login.email !== email)
 
-      return yield* isOtherPerson ? LoggedInAsOtherPersonHttpError.make({}) : Effect.void
+      return yield* isOtherUser ? LoggedInAsOtherUserHttpError.make({}) : Effect.void
     })
   }),
 ).pipe(Layer.provide(BetterAuthSessionServiceLayer))

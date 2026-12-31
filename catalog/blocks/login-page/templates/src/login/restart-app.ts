@@ -6,7 +6,7 @@ import { AppRoute } from "../routes.ts"
 /** Where a login at another service keeps the page that asked for it. */
 export const PAGE_BEFORE_LOGIN = "page-before-login"
 
-/** Loads the page that asked for the login. A full page load, so that nothing an earlier person saw is left in memory. */
+/** Loads the page that asked for the login. A full page load, so that nothing an earlier user saw is left in memory. */
 export class RestartApp extends Command.Service<RestartApp>()("login/RestartApp", { args: {} }) {}
 
 export const RestartAppLayer = RestartApp.toLayer(

@@ -60,7 +60,7 @@ const LoginPageMessage = UiSchema.TaggedEnum({
   FailedCommand: { refusal: LoginRefusal },
   SucceededLogin: {},
   ClickedNotNow: {},
-  ClickedOtherPerson: {},
+  ClickedOtherUser: {},
   LoggedOut: {},
 })
 
@@ -165,7 +165,7 @@ const viewWaysOut = (h: LoginPageHtml) =>
     .class("flex flex-col")
     .children(
       Button(h, { variant: "ghost", onPress: LoginPageMessage.ClickedNotNow() }).children("Not now"),
-      Button(h, { variant: "ghost", onPress: LoginPageMessage.ClickedOtherPerson() }).children(
+      Button(h, { variant: "ghost", onPress: LoginPageMessage.ClickedOtherUser() }).children(
         "Log in as someone else",
       ),
     )
@@ -242,7 +242,7 @@ export const LoginPage = Html.component({
       SucceededLogin: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)),
       ClickedNotNow: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)),
       // The session may be over already, and then the log-out is refused.
-      ClickedOtherPerson: ($) =>
+      ClickedOtherUser: ($) =>
         $.run(
           LogOut.make({}).pipe(
             Command.match({

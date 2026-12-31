@@ -7,7 +7,7 @@ import { appTest, bob, failsWith, openBrowser, stateIn, World } from "./app.ts"
 
 describe("a login at GitHub", () => {
   appTest(
-    "logs in the person with the verified address, once",
+    "logs in the user with the verified address, once",
     Effect.gen(function* () {
       const { login, account } = yield* openBrowser()
       const { url } = yield* login.Github.start({ payload: {} })
@@ -58,7 +58,7 @@ describe("a login at GitHub", () => {
 
 describe("a login in development", () => {
   appTest(
-    "comes straight back with the person, and asks no provider",
+    "comes straight back with the user, and asks no provider",
     Effect.gen(function* () {
       const { admin, account } = yield* openBrowser()
       const { url } = yield* admin.Linear.start({ payload: {} })

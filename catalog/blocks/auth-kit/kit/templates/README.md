@@ -41,7 +41,7 @@ confirm  -> AuthKit          adds AuthenticationAttempted
 | --------------------- | ---------------------------------------------------------- |
 | `AllowedDomainPolicy` | the email domains in `LOGIN_EMAIL_DOMAINS`                 |
 | `RegistrationPolicy`  | users, and with `REGISTRATION=open` everyone else          |
-| `SamePersonPolicy`    | in a browser that is logged in, only the same person       |
+| `SameUserPolicy`      | in a browser that is logged in, only the same user         |
 | `RecentLoginPolicy`   | who logged in within ten minutes, for a sensitive endpoint |
 
 The `two-factor` block adds `TwoFactorLogin` and `TwoFactorPolicy`. The `login` block is a login made of all this: read it first if you have it.
@@ -53,7 +53,7 @@ The `two-factor` block adds `TwoFactorLogin` and `TwoFactorPolicy`. The `login` 
 ```ts
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
   methods: [LinearLogin],
-  policies: [SamePersonPolicy, AllowedDomainPolicy, RegistrationPolicy],
+  policies: [SameUserPolicy, AllowedDomainPolicy, RegistrationPolicy],
 }) {}
 ```
 
@@ -141,7 +141,7 @@ export const GithubLoginLayer = OAuthLogin.layer(GithubLogin, {
 
 Add it to the flow's `methods` and its layer to the others. The `login-page` block then has a button for it. The logos of GitHub and Linear are in its `oauth-logo.ts`; a login without one there shows its name alone. At GitHub, register `${BASE_URL}/login/github` as the callback URL. `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
-In development, `layerDevelopment` stands in for the provider: the same login with the same policies, for one person and without credentials. Choose by `APP_ENVIRONMENT`, so that production never has it:
+In development, `layerDevelopment` stands in for the provider: the same login with the same policies, for one user and without credentials. Choose by `APP_ENVIRONMENT`, so that production never has it:
 
 ```ts
 const layers = {
@@ -157,7 +157,7 @@ export const GithubLoginLayer = AppEnvironment.pipe(
 
 - **`identify` says whose login it is.** `verifiedEmail` takes the address if the provider says that it is verified, and refuses the login if not.
 - **Some providers never say so**, Linear among them. Then write an `identify` of your own, and a policy that makes the address safe to trust: `examples/linear-login.ts` lets in one workspace only.
-- GitHub answers with the person's public address, or else the primary one. That may be a private one, which `AllowedDomainPolicy` refuses.
+- GitHub answers with the user's public address, or else the primary one. That may be a private one, which `AllowedDomainPolicy` refuses.
 - Write the provider with `.pipe(Config.map(…))`, as above: as an argument of `Effect.map`, `identify` loses its types.
 - A provider that sends the browser back with a POST, such as Apple, does not work with this.
 
@@ -214,7 +214,7 @@ export class AccountApi extends HttpApiGroup.make("account")
 
 `RecentLoginPolicy` asks for a login within the last ten minutes, and any login of the flow gives one: a code, GitHub, or one you add later. There is no second way to log in to build. Two policies of the flow make it safe:
 
-- `SamePersonPolicy`: logging in again never changes who is logged in. Without it, a browser that is logged in to GitHub as someone else would turn into them.
+- `SameUserPolicy`: logging in again never changes who is logged in. Without it, a browser that is logged in to GitHub as another user would turn into them.
 - `TwoFactorPolicy`: who has two-factor authentication on enters its code here too.
 
 A provider may send the browser straight back without asking anything, so GitHub alone shows that this browser is logged in to the right account, not that the right person sits there. The same goes for an emailed code and an open mailbox. What must be safe on a computer left open needs two-factor authentication.
