@@ -1,8 +1,9 @@
-import { Duration, Effect } from "effect"
+import { Array, Duration, Effect, Schema } from "effect"
 import { RateLimiter } from "effect/persistence"
 import { getClientNetwork } from "./client-network.ts"
-import type { EmailAddress } from "./login.ts"
-import { RateLimitExceededError } from "./login-error.ts"
+import { Authenticated, type EmailAddress } from "./login.ts"
+import { LoginExpiredError, RateLimitExceededError } from "./login-error.ts"
+import type { LoginProcess } from "./login-process.ts"
 
 export const loginRateLimits = Effect.map(RateLimiter.RateLimiter, (rateLimiter) => ({
   limitStarts: Effect.flatMap(getClientNetwork, (network) =>
@@ -11,6 +12,16 @@ export const loginRateLimits = Effect.map(RateLimiter.RateLimiter, (rateLimiter)
 
   limitSecondFactor: (method: string, email: EmailAddress) =>
     rateLimiter.consume({ key: `login/${method}/${email}`, limit: 20, window: "1 day" }),
+
+  /** Five for each factor of one login. Counted here and not in the process, so that a refused try stores nothing. */
+  limitAttempts: ({ id, steps }: LoginProcess) =>
+    rateLimiter
+      .consume({
+        key: `login/attempt/${id}/${Array.countBy(steps, Schema.is(Authenticated))}`,
+        limit: 5,
+        window: "15 minutes",
+      })
+      .pipe(Effect.catchReason("RateLimiterError", "RateLimitExceeded", () => LoginExpiredError.make({}))),
 }))
 
 const formatWait = (retryAfter: Duration.Duration) => {

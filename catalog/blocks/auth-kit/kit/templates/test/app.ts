@@ -144,6 +144,7 @@ const LoginProcessRepositoryLayer = Layer.effect(
           Ref.update(stored, Array.append(loginProcess.id)),
           memory.createLoginProcess(loginProcess),
         ),
+      findLoginProcess: (loginProcessId) => memory.findLoginProcess(loginProcessId),
       appendLoginStep: Effect.fnUntraced(function* (loginProcessId, step) {
         yield* Ref.update(stored, Array.append(Formatter.format(step)))
         const isBroken = yield* Ref.get(isStoreBroken)

@@ -8,9 +8,6 @@ import { AesEncryptionServiceLayer } from "../../encryption/infrastructure/aes-e
 
 const DAYS_KEPT = 30
 
-/** Far more than a login needs. Without an end, a browser could make its row grow forever. */
-const MAX_STEPS = 50
-
 const Steps = LoginStep.pipe(Schema.Array, Schema.toCodecJson)
 
 const make = Effect.gen(function* () {
@@ -29,6 +26,9 @@ const make = Effect.gen(function* () {
       steps,
     })
   })
+
+  const createLoginProcessFromFirst = (rows: ReadonlyArray<typeof loginProcessTable.$inferSelect>) =>
+    Array.head(rows).pipe(Option.map(createLoginProcessFromRow), Effect.transposeOption)
 
   const deleteOldLoginProcesses = Effect.gen(function* () {
     const now = yield* DateTime.now
@@ -53,6 +53,12 @@ const make = Effect.gen(function* () {
       })
     }, Effect.orDie),
 
+    findLoginProcess: Effect.fn("DrizzleLoginProcessRepository.findLoginProcess")(function* (loginProcessId) {
+      const rows = yield* db.select().from(loginProcessTable).where(eq(loginProcessTable.id, loginProcessId))
+
+      return yield* createLoginProcessFromFirst(rows)
+    }, Effect.orDie),
+
     // One statement, so that the database adds the steps of parallel requests one after the other.
     appendLoginStep: Effect.fn("DrizzleLoginProcessRepository.appendLoginStep")(function* (
       loginProcessId,
@@ -60,7 +66,7 @@ const make = Effect.gen(function* () {
     ) {
       const { id, steps } = loginProcessTable
       const added = yield* Schema.encodeEffect(Steps)([step])
-      const isOpen = sql`not ${steps} @> '[{"_tag": "SessionCreated"}]' and jsonb_array_length(${steps}) < ${MAX_STEPS}`
+      const isOpen = sql`not ${steps} @> '[{"_tag": "SessionCreated"}]'`
 
       const rows = yield* db
         .update(loginProcessTable)
@@ -68,7 +74,7 @@ const make = Effect.gen(function* () {
         .where(and(eq(id, loginProcessId), isOpen))
         .returning()
 
-      return yield* Array.head(rows).pipe(Option.map(createLoginProcessFromRow), Effect.transposeOption)
+      return yield* createLoginProcessFromFirst(rows)
     }, Effect.orDie),
   })
 })
