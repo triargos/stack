@@ -34,7 +34,9 @@ export const Session = Html.component({
     const { route, user } = h.props
 
     if (h.reads.loginRequired || Option.isNone(user)) {
-      return h.main(LoginPage(h, { props: AppRoute.guards.Login(route) ? route.search : {} }))
+      const props = AppRoute.guards.Login(route) ? route.search : { redirectTo: AppRoute.print(route) }
+
+      return h.main(LoginPage(h, { props }))
     }
 
     return CurrentUser(h, { props: { user: user.value }, view: () => App(h, { props: { route } }) })

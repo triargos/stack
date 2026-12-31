@@ -21,6 +21,8 @@ const openBrowserAt = Effect.fn("openBrowserAt")(function* (
     TwoFactorRequiredHttpError.make({}),
   )
 
+  const startedLogins: Array<unknown> = []
+
   const answer = Match.type<string>().pipe(
     Match.when("/api/session", () => answerSession),
     Match.whenOr("/api/login/email", "/api/login/two-factor/confirm", () =>
@@ -32,10 +34,19 @@ const openBrowserAt = Effect.fn("openBrowserAt")(function* (
     Match.orElse(() => refuse),
   )
 
-  const server = HttpClient.make((request) =>
-    answer(HttpServerRequest.fromClientRequest(request).url).pipe(
-      Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
-    ),
+  const server = HttpClient.make((clientRequest) =>
+    Effect.gen(function* () {
+      const request = HttpServerRequest.fromClientRequest(clientRequest)
+
+      if (request.url === "/api/login/email") {
+        const payload = yield* Effect.orDie(request.json)
+        startedLogins.push(payload)
+      }
+
+      const response = yield* answer(request.url)
+
+      return HttpClientResponse.fromWeb(clientRequest, response)
+    }),
   ).pipe(HttpClient.mapRequestInput(HttpClientRequest.prependUrl("http://app.test")))
 
   const services = yield* LoginHttpClientLayerNoDeps.pipe(
@@ -47,7 +58,7 @@ const openBrowserAt = Effect.fn("openBrowserAt")(function* (
 
   const play = yield* HtmlPlay.make(Session, getSessionProps).pipe(Effect.provideContext(services))
 
-  return { play, history, client: Context.get(services, HttpClient.HttpClient) }
+  return { play, history, startedLogins, client: Context.get(services, HttpClient.HttpClient) }
 })
 
 const refuse = Schema.encodeEffect(NotLoggedInError)(NotLoggedInError.make({})).pipe(
@@ -89,6 +100,39 @@ layer(TestHost.layer())("Session", (it) => {
       const { play, history } = yield* openBrowserAt("/login", refuse)
       yield* logIn(play)
       assert.deepStrictEqual(history.loaded(), ["/"])
+    }),
+  )
+
+  it.effect("emails a link back to the page where the login started", () =>
+    Effect.gen(function* () {
+      const { play, startedLogins } = yield* openBrowserAt("/security", refuse)
+      yield* play.type(textbox("Email"), "ada@example.com")
+      yield* play.click("Email me a code")
+      yield* play.expect(textbox("Code from the email")).toExist()
+      assert.deepStrictEqual(startedLogins, [{ email: "ada@example.com", redirectTo: "/security" }])
+    }),
+  )
+
+  it.effect("loads the page of the link in the email after the login", () =>
+    Effect.gen(function* () {
+      const { play, history } = yield* openBrowserAt("/login?code=12345678&redirectTo=%2Fsecurity", refuse)
+      yield* play.type(textbox("Code from your authenticator app, or a recovery code"), "123456")
+      yield* play.click(HtmlLocator.role("button", { name: "Log in" }))
+      assert.deepStrictEqual(history.loaded(), ["/security"])
+    }),
+  )
+
+  // Anyone can send a link with a code of their own: it must not lead the person to another site.
+  it.effect.each([
+    { redirectTo: "//evil.example", loaded: "/evil.example" },
+    { redirectTo: "//", loaded: "/" },
+  ])("stays in the app for a link that leads to $redirectTo", ({ redirectTo, loaded }) =>
+    Effect.gen(function* () {
+      const search = new URLSearchParams({ code: "12345678", redirectTo })
+      const { play, history } = yield* openBrowserAt(`/login?${search}`, refuse)
+      yield* play.type(textbox("Code from your authenticator app, or a recovery code"), "123456")
+      yield* play.click(HtmlLocator.role("button", { name: "Log in" }))
+      assert.deepStrictEqual(history.loaded(), [loaded])
     }),
   )
 

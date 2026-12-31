@@ -20,7 +20,7 @@ export const LoginPage = Catalog.module("login-page", {
     replaceTemplate("src/main.ts", { from: "blocks/login-page/replacements", over: "blocks/web/web" }),
     ...addPage({
       route: "Login",
-      url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String) } })',
+      url: 'Route.make("/login", { search: { code: Schema.optionalKey(Schema.String), redirectTo: Schema.optionalKey(Schema.String) } })',
       urlUsesSchema: true,
       name: "LoginPage",
       from: "./login/login-page.ts",
