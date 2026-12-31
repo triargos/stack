@@ -214,7 +214,7 @@ export const SecurityPageNoDeps = Html.component({
                     enabled &&
                     h.span
                       .class(
-                        "flex items-center gap-1 rounded-md bg-success/8 px-1.5 text-xs/5 font-medium text-success shadow-tile ring-1 ring-success/20 ring-inset",
+                        "flex items-center gap-1 rounded-md bg-success/8 px-1.5 text-xs/5 font-medium text-success ring-1 ring-success/20 ring-inset",
                       )
                       .children(
                         h.svg
@@ -266,14 +266,12 @@ export const SecurityPageNoDeps = Html.component({
               .class("unfold flex flex-col gap-6 p-1 -m-1 sm:flex-row sm:items-center")
               .on("submit", SecurityPageMessage.SubmittedCode())
               .children(
-                h.div
-                  .class("size-40 shrink-0 self-start rounded-xl border bg-white p-1 shadow-tile")
-                  .children(
-                    h.img.class("sweep-in size-full").attrs({
-                      alt: "QR code for your authenticator app",
-                      src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
-                    }),
-                  ),
+                h.div.class("size-40 shrink-0 self-start rounded-xl border bg-white p-1").children(
+                  h.img.class("sweep-in size-full").attrs({
+                    alt: "QR code for your authenticator app",
+                    src: `data:image/svg+xml,${encodeURIComponent(renderSVG(setupUri))}`,
+                  }),
+                ),
                 h.div.class("flex w-full flex-col gap-4").children(
                   h.div
                     .class("flex flex-col gap-0.5")
@@ -320,7 +318,7 @@ export const SecurityPageNoDeps = Html.component({
                     Array.map(recoveryCodes, (recoveryCode) =>
                       h.li
                         .key(recoveryCode)
-                        .class("rounded-md border bg-background py-1.5 text-center shadow-tile")
+                        .class("rounded-md border bg-background py-1.5 text-center")
                         .children(recoveryCode),
                     ),
                   ),
