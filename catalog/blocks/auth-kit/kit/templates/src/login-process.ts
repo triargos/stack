@@ -1,15 +1,10 @@
-import { Array, Context, DateTime, type Effect, Option, pipe, Schema } from "effect"
+import { Array, Context, DateTime, type Effect, Option, Schema } from "effect"
 import { Authenticated, Login } from "./login.ts"
-
-export const AuthenticationAttempted = Schema.TaggedStruct("AuthenticationAttempted", {
-  method: Schema.String,
-  at: Schema.DateTimeUtc,
-})
 
 /** The end. Written just before the session is created, so that two requests cannot both create one. */
 export const SessionCreated = Schema.TaggedStruct("SessionCreated", { at: Schema.DateTimeUtc })
 
-export const LoginStep = Schema.Union([AuthenticationAttempted, Authenticated, SessionCreated])
+export const LoginStep = Schema.Union([Authenticated, SessionCreated])
 
 export type LoginStep = typeof LoginStep.Type
 
@@ -31,10 +26,7 @@ export const findLogin = ({ steps }: LoginProcess): Option.Option<Login> => {
     : Option.none()
 }
 
-export const countAuthenticationAttempts = ({ steps }: LoginProcess): number =>
-  pipe(steps, Array.reverse, Array.takeWhile(Schema.is(AuthenticationAttempted)), Array.length)
-
-export const getLoginExpiration = (loginProcess: LoginProcess): DateTime.Utc =>
+const getLoginExpiration = (loginProcess: LoginProcess): DateTime.Utc =>
   findLogin(loginProcess).pipe(
     Option.match({
       onNone: () => loginProcess.startedAt,
@@ -43,10 +35,18 @@ export const getLoginExpiration = (loginProcess: LoginProcess): DateTime.Utc =>
     DateTime.addDuration("15 minutes"),
   )
 
+/** 15 minutes for the first factor, and again from the first confirm for the second, until `SessionCreated`. */
+export const isOpen =
+  (now: DateTime.Utc) =>
+  (loginProcess: LoginProcess): boolean =>
+    !Array.some(loginProcess.steps, Schema.is(SessionCreated)) &&
+    DateTime.isLessThan(now, getLoginExpiration(loginProcess))
+
 export class LoginProcessRepository extends Context.Service<
   LoginProcessRepository,
   {
     createLoginProcess(loginProcess: LoginProcess): Effect.Effect<void>
+    findLoginProcess(loginProcessId: string): Effect.Effect<Option.Option<LoginProcess>>
     /** Parallel requests add their steps one after the other. None when the process is unknown or has its `SessionCreated`. */
     appendLoginStep(loginProcessId: string, step: LoginStep): Effect.Effect<Option.Option<LoginProcess>>
   }

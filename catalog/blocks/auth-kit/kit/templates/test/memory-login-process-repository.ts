@@ -11,6 +11,7 @@ export const MemoryLoginProcessRepositoryLayer = Layer.effect(
     return LoginProcessRepository.of({
       createLoginProcess: (loginProcess) =>
         Ref.update(loginProcesses, HashMap.set(loginProcess.id, loginProcess)),
+      findLoginProcess: (loginProcessId) => Effect.map(Ref.get(loginProcesses), HashMap.get(loginProcessId)),
       appendLoginStep: (loginProcessId, step) =>
         Ref.modify(loginProcesses, (all) => {
           const appended = HashMap.get(all, loginProcessId).pipe(

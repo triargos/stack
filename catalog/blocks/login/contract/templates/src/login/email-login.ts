@@ -26,7 +26,7 @@ export class LoginCodeInvalidHttpError extends Schema.TaggedError<LoginCodeInval
 
 export const EmailLogin = AuthMethod.make("Email", {
   start: {
-    payload: Schema.Struct({ email: EmailAddress }),
+    payload: Schema.Struct({ email: EmailAddress, redirectTo: Schema.optional(Schema.String) }),
     error: [DomainNotAllowedHttpError, LoginEmailNotSentHttpError],
   },
   confirm: { payload: Schema.Struct({ code: LoginCode }), error: [LoginCodeInvalidHttpError] },

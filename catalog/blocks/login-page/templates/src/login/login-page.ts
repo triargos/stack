@@ -2,8 +2,8 @@ import { EmailAddress } from "@repo/auth-kit/login"
 import { Api } from "@repo/contract/api"
 import { LoginCode } from "@repo/contract/email-login"
 import { TwoFactorCode } from "@repo/domain/two-factor"
-import { Array, Layer, Option, Schema, String } from "effect"
-import { Command, Component, Head, UiHttpApi, UiSchema } from "effect/ui"
+import { Array, Effect, Layer, Option, Schema, String } from "effect"
+import { Command, Component, Head, Router, UiHttpApi, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { ApiClient, ApiClientLayer } from "../api-client.ts"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
@@ -18,8 +18,8 @@ import {
   StartOAuthLogin,
   toLoginRefusal,
 } from "./oauth-login.ts"
+import { AppRoute } from "../routes.ts"
 import { OAuthLogo } from "./oauth-logo.ts"
-import { RestartApp, RestartAppLayer } from "./restart-app.ts"
 
 class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
   api: Api,
@@ -48,6 +48,41 @@ class LogOut extends UiHttpApi.CommandService<LogOut>()("login/LogOutToLogin", {
   group: "session",
   endpoint: "logOut",
 }) {}
+
+/** A full page load, so that nothing an earlier user saw is left in memory. */
+class RestartApp extends Command.Service<RestartApp>()("login/RestartApp", {
+  args: { redirectTo: Schema.optional(Schema.String) },
+}) {}
+
+/** Anyone can write a link to `/login`: printing the parsed route always gives a page of this app, never another site. */
+const RestartAppLayer = RestartApp.toLayer(
+  Effect.map(
+    Router.Router,
+    (router) =>
+      ({ redirectTo }) =>
+        Option.fromUndefinedOr(redirectTo).pipe(
+          Option.flatMap(AppRoute.parse),
+          Option.match({ onNone: () => "/", onSome: AppRoute.print }),
+          router.load,
+        ),
+  ),
+)
+
+const OAuthCallback = Schema.Struct({
+  slug: Schema.String,
+  code: Schema.optionalKey(Schema.String),
+  state: Schema.optionalKey(Schema.String),
+  error: Schema.optionalKey(Schema.String),
+})
+
+const LoginPageProps = Schema.Struct({
+  code: Schema.optional(Schema.String),
+  /** The page to load after the login. */
+  redirectTo: Schema.optional(Schema.String),
+  /** Who is logged in, when they are asked to confirm that it is them. */
+  email: Schema.optional(Schema.String),
+  callback: Schema.optional(OAuthCallback),
+})
 
 const FormStep = Schema.Literals(["Email", "Code", "TwoFactorCode"])
 
@@ -84,9 +119,9 @@ const steps = {
     back: "",
     attributes: { type: "email", autocomplete: "email", placeholder: "you@example.com" },
     incomplete: "This email address is not complete. Please enter one such as ada@example.com.",
-    submit: (text: string): Option.Option<LoginCommand> =>
+    submit: (text: string, { redirectTo }: typeof LoginPageProps.Type): Option.Option<LoginCommand> =>
       Option.map(Schema.decodeOption(EmailAddress)(text), (email) =>
-        StartLogin.make({ payload: { email } }).pipe(
+        StartLogin.make({ payload: { email, redirectTo } }).pipe(
           Command.match({ onSuccess: () => LoginPageMessage.ChangedStep({ step: "Code" }), onFailure }),
         ),
       ),
@@ -121,13 +156,6 @@ const steps = {
 }
 
 const TextInput = Html.ref("TextInput", "input")
-
-const OAuthCallback = Schema.Struct({
-  slug: Schema.String,
-  code: Schema.optionalKey(Schema.String),
-  state: Schema.optionalKey(Schema.String),
-  error: Schema.optionalKey(Schema.String),
-})
 
 const confirmOAuthLogin = ({ slug, code, state }: typeof OAuthCallback.Type) =>
   code === undefined || state === undefined
@@ -172,12 +200,7 @@ const viewWaysOut = (h: LoginPageHtml) =>
 
 export const LoginPage = Html.component({
   name: "LoginPage",
-  props: Schema.Struct({
-    code: Schema.optional(Schema.String),
-    /** Who is logged in, when they are asked to confirm that it is them. */
-    email: Schema.optional(Schema.String),
-    callback: Schema.optional(OAuthCallback),
-  }),
+  props: LoginPageProps,
   model: Schema.Struct({
     step: Schema.Union([FormStep, Schema.Literal("Callback")]),
     text: Schema.String,
@@ -213,7 +236,7 @@ export const LoginPage = Html.component({
 
         const { incomplete, submit } = steps[step]
 
-        return Option.match(submit($.model.text), {
+        return Option.match(submit($.model.text, $.props), {
           onNone: () => $.evolve({ error: incomplete }),
           onSome: (command) => $.evolve({ error: "" }).run(command),
         })
@@ -225,7 +248,7 @@ export const LoginPage = Html.component({
           .viewTransition(),
       ChoseOAuthLogin: ($, { slug }) =>
         $.evolve({ error: "" }).run(
-          StartOAuthLogin.make({ slug }).pipe(
+          StartOAuthLogin.make({ slug, redirectTo: $.props.redirectTo }).pipe(
             Command.match({ onSuccess: () => LoginPageMessage.LeftForProvider(), onFailure: onRefusal }),
           ),
         ),
@@ -239,8 +262,8 @@ export const LoginPage = Html.component({
               step: $.model.step === "Callback" ? "Email" : $.model.step,
               error: refusal.message,
             }),
-      SucceededLogin: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)),
-      ClickedNotNow: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)),
+      SucceededLogin: ($) => $.run(RestartApp.make({ redirectTo: $.props.redirectTo }).pipe(Command.asNoop)),
+      ClickedNotNow: ($) => $.run(RestartApp.make({ redirectTo: $.props.redirectTo }).pipe(Command.asNoop)),
       // The session may be over already, and then the log-out is refused.
       ClickedOtherUser: ($) =>
         $.run(
@@ -251,7 +274,7 @@ export const LoginPage = Html.component({
             }),
           ),
         ),
-      LoggedOut: ($) => $.run(RestartApp.make({}).pipe(Command.asNoop)),
+      LoggedOut: ($) => $.run(RestartApp.make({ redirectTo: $.props.redirectTo }).pipe(Command.asNoop)),
     },
     head: () => [Head.title("Log in")],
     view: (h, { step, text, error }) => {

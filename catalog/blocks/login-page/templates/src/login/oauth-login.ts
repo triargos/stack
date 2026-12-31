@@ -7,8 +7,6 @@ import { HttpApiClient } from "effect/http-api"
 import { KeyValueStore } from "effect/persistence"
 import { Command, Router } from "effect/ui"
 import { getErrorMessage } from "../error-message.ts"
-import { AppRoute } from "../routes.ts"
-import { PAGE_BEFORE_LOGIN } from "./restart-app.ts"
 
 export const oauthLogins = OAuthLogin.fromFlow(LoginService)
 
@@ -35,9 +33,16 @@ const makeClients = Effect.gen(function* () {
     )
 })
 
+const REDIRECT_TO = "login/redirectTo"
+
+/** A provider sends the browser back to a fixed URL, so the tab remembers the page to load after the login. */
+export const findRedirectTo = Effect.flatMap(KeyValueStore.KeyValueStore, (tabStorage) =>
+  tabStorage.get(REDIRECT_TO).pipe(Effect.orElseSucceed(() => undefined)),
+)
+
 /** Leaves for the provider, which sends the browser back to `/login/:slug`. */
 export class StartOAuthLogin extends Command.Service<StartOAuthLogin>()("login/StartOAuthLogin", {
-  args: { slug: Schema.String },
+  args: { slug: Schema.String, redirectTo: Schema.optional(Schema.String) },
   error: LoginRefusal,
 }) {}
 
@@ -47,16 +52,10 @@ const StartOAuthLoginLayer = StartOAuthLogin.toLayer(
     const router = yield* Router.Router
     const tabStorage = yield* KeyValueStore.KeyValueStore
 
-    return Effect.fnUntraced(function* ({ slug }) {
+    return Effect.fnUntraced(function* ({ slug, redirectTo = "/" }) {
       const client = yield* findClient(slug)
       const { url } = yield* client.start({ payload: {} })
-      const page = router.location()
-
-      // After a refused login this is the way back already.
-      yield* AppRoute.guards.OAuthLogin(page.route)
-        ? Effect.void
-        : tabStorage.set(PAGE_BEFORE_LOGIN, page.url)
-
+      yield* tabStorage.set(REDIRECT_TO, redirectTo)
       yield* router.load(url)
     }, Effect.mapError(toLoginRefusal))
   }),

@@ -3,8 +3,8 @@ import { Console, Effect, FileSystem, Option, Schedule, Stdio } from "effect"
 import { Argument, CliConfig, Command, GlobalFlag } from "effect/cli"
 import { Digest } from "effect/crypto"
 import * as os from "node:os"
-import { proxyDown as removeProxy, servicesDown as removeServices, startPostgres } from "./compose.ts"
-import { migrate, prepareDatabase, psql, reset } from "./database.ts"
+import { proxyDown as removeProxy } from "./compose.ts"
+import { migrate, psql, reset } from "./database.ts"
 import { describe } from "./describe.ts"
 import { environment } from "./environment.ts"
 import { baseUrl, rootCa } from "./proxy.ts"
@@ -36,11 +36,13 @@ const stop = Command.make("stop", {}, () =>
           }),
       }),
     )
-    yield* Console.log(`Stopped \`pnpm dev\` (process ${pid}); the machine's services keep running.`)
+    yield* Console.log(
+      `Stopped \`pnpm dev\` (process ${pid}); this checkout's PostgreSQL and the machine's proxy keep running.`,
+    )
   }),
 ).pipe(
   Command.withDescription(
-    "Stop this checkout's running `pnpm dev`, as Ctrl-C does; the machine's services keep running.",
+    "Stop this checkout's running `pnpm dev`, as Ctrl-C does; this checkout's PostgreSQL and the machine's proxy keep running.",
   ),
 )
 
@@ -85,15 +87,6 @@ const proxy = Command.make("proxy").pipe(
   ]),
 )
 
-const services = Command.make("services").pipe(
-  Command.withDescription("The machine's PostgreSQL that every checkout shares; `pnpm dev` starts it."),
-  Command.withSubcommands([
-    Command.make("down", {}, () => removeServices).pipe(
-      Command.withDescription("Remove the machine's PostgreSQL and every checkout's database on it."),
-    ),
-  ]),
-)
-
 const status = Effect.gen(function* () {
   const pid = yield* runningPid
   const url = yield* baseUrl
@@ -109,30 +102,32 @@ const psqlArgs = Argument.String("args").pipe(Argument.variadic())
 const command = Argument.String("command").pipe(Argument.variadic({ min: 1 }))
 
 const dev = Command.make("dev", {}, () => start).pipe(
-  Command.withDescription("Start the machine's services, migrate this checkout's database and run the app."),
+  Command.withDescription(
+    "Start the machine's proxy and this checkout's PostgreSQL, migrate it and run the app.",
+  ),
   Command.withSubcommands([
     stop,
     Command.make("down", {}, () => down).pipe(
-      Command.withDescription("Remove this checkout's database and route. Stop `pnpm dev` first."),
+      Command.withDescription(
+        "Remove this checkout's PostgreSQL, its data and its route. Stop `pnpm dev` first.",
+      ),
     ),
-    Command.make("migrate", {}, () => Effect.andThen(startPostgres, migrate)).pipe(
+    Command.make("migrate", {}, () => migrate).pipe(
       Command.withDescription("Apply the pending migrations to this checkout's database."),
     ),
-    Command.make("reset", {}, () => Effect.andThen(startPostgres, reset)).pipe(
+    Command.make("reset", {}, () => reset).pipe(
       Command.withDescription("Replace this checkout's database with an empty one and migrate it."),
     ),
-    Command.make("psql", { args: psqlArgs }, ({ args }) => Effect.andThen(startPostgres, psql(args))).pipe(
+    Command.make("psql", { args: psqlArgs }, ({ args }) => psql(args)).pipe(
       Command.withDescription("psql on this checkout's database (`pnpm dev psql -c '\\dt'`)."),
     ),
     Command.make("run", { command }, ({ command: [executable = "", ...rest] }) =>
-      startPostgres.pipe(
-        Effect.andThen(prepareDatabase),
+      migrate.pipe(
         Effect.andThen(environment),
         Effect.flatMap((env) => attached(executable, rest, { env })),
       ),
     ).pipe(Command.withDescription("Run a command with the app's environment (`pnpm dev run pnpm test`).")),
     proxy,
-    services,
     describe((): Command.Command.Any => dev, status),
   ]),
 )

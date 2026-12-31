@@ -65,7 +65,7 @@ Queries on `Db` fail with tagged errors that name the constraints of their table
 Requests act for a `CurrentUser { id, email, name }` (`@repo/contract/identity`), which `IdentityMiddleware` provides. A new app has one fixed user under `pnpm dev` and refuses everyone anywhere else (`apps/server/src/identity.ts`); the `auth-kit` block replaces that file.
 
 - `--target server/:login`: login with an emailed code, sessions, and two-factor authentication for who turns it on.
-- `--target web/:login-page` (brings the `ui` block): puts the whole web app behind the login, and adds `/security`. Every URL shows the login page to who is not logged in. A login loads the URL again, and Back never shows what the last person saw; unsaved input is lost too. A page gets the user with `reads: { user: CurrentUser }`.
+- `--target web/:login-page` (brings the `ui` block): puts the whole web app behind the login, and adds `/security`. Every URL shows the login page to who is not logged in. A login loads the URL again, also from the link in the email, which leads only to a page of the app; Back never shows what the last person saw; unsaved input is lost too. A page gets the user with `reads: { user: CurrentUser }`.
 
 The app's login is one declaration, in code it owns. Another method or rule is one more entry:
 
@@ -139,7 +139,7 @@ pnpm lint && pnpm format:check && pnpm typecheck
 3. Creates a second app with `auth-kit` and `example`, for a login of its own: `pnpm check` passes, and `pnpm db:generate` finds nothing to migrate.
 4. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 5. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
-6. Runs `pnpm dev down`, which must remove the app's database and route. Then the second app's tests pass on a database of its own. The machine's `dev-postgres` and `dev-proxy` stay if they ran before, and go if this run started them.
+6. Runs `pnpm dev down`, which must remove the app's PostgreSQL and route. Then the second app's tests pass on a PostgreSQL of its own, which its `pnpm dev down` removes too. The machine's `dev-proxy` stays if it ran before, and goes if this run started it.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 
