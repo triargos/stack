@@ -13,6 +13,7 @@ import { Button, buttonVariants } from "../components/ui/button.ts"
 import { Field, FieldError, FieldLabel, FieldPrimitive, FieldSeparator } from "../components/ui/field.ts"
 import { Input } from "../components/ui/input.ts"
 import { getErrorMessage } from "../error-message.ts"
+import { cn } from "../lib/utils.ts"
 import { OAuthLogo } from "./oauth-logo.ts"
 
 export class StartLogin extends UiHttpApi.CommandService<StartLogin>()("login/StartLogin", {
@@ -194,7 +195,7 @@ export const LoginFormNoDeps = Html.component({
             Array.map(oauthLogins, ({ slug, title }) =>
               h.a
                 .key(slug)
-                .class(buttonVariants({ variant: "outline" }))
+                .class(cn(buttonVariants({ variant: "outline" })))
                 .attrs({ href: `/login/${slug}`, target: "_blank" })
                 .children(OAuthLogo(h, slug), `Continue with ${title}`),
             ),

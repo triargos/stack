@@ -8,6 +8,7 @@ import { Html } from "effect/ui/html"
 import { Alert, AlertDescription } from "../components/ui/alert.ts"
 import { buttonVariants } from "../components/ui/button.ts"
 import { getErrorMessage } from "../error-message.ts"
+import { cn } from "../lib/utils.ts"
 import { AppRoute } from "../routes.ts"
 import { CloseLoginPrompt, CloseLoginPromptLayer } from "./login-dialog.ts"
 import { LoginForm } from "./login-form.ts"
@@ -157,7 +158,7 @@ export const OAuthLoginPageNoDeps = Html.component({
           h.div.class("flex flex-col gap-4").children(
             Alert(h, { variant: "destructive" }).children(AlertDescription(h).children(reason)),
             h.a
-              .class(buttonVariants({ variant: "outline" }))
+              .class(cn(buttonVariants({ variant: "outline" })))
               .attr("href", "/login")
               .children("Back to the login"),
           ),
