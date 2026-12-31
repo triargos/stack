@@ -7,18 +7,14 @@ import type { PolicyCheck } from "./auth-policy.ts"
 import { Authenticated, CurrentLogin, type EmailAddress, type Login } from "./login.ts"
 import { LoginExpiredError } from "./login-error.ts"
 import {
-  AuthenticationAttempted,
-  countAuthenticationAttempts,
-  getLoginExpiration,
   findLogin,
+  isOpen,
   LoginProcess,
   LoginProcessRepository,
   type LoginStep,
   SessionCreated,
 } from "./login-process.ts"
 import { catchRateLimitExceeded, loginRateLimits } from "./login-rate-limits.ts"
-
-const MAX_ATTEMPTS = 5
 
 const LoginCookie = HttpApiSecurity.apiKey({ in: "cookie", key: "__Host-login" })
 
@@ -34,7 +30,7 @@ export const createLoginHandlers = Effect.fnUntraced(function* ({
   readonly onSuccess: (login: Login) => Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>
 }) {
   const loginProcesses = yield* LoginProcessRepository
-  const { limitStarts, limitSecondFactor } = yield* loginRateLimits
+  const { limitStarts, limitSecondFactor, limitAttempts } = yield* loginRateLimits
   const digest = yield* Digest.Digest
   const secureRandom = yield* SecureRandom.SecureRandom
 
@@ -49,21 +45,19 @@ export const createLoginHandlers = Effect.fnUntraced(function* ({
   })
 
   /** Before the method checks the answer, so that parallel guesses count too. */
-  const recordAuthenticationAttempt = Effect.fnUntraced(function* (method: string) {
+  const takeAttempt = Effect.gen(function* () {
     const { cookies } = yield* HttpServerRequest.HttpServerRequest
     const loginProcessId = yield* getLoginProcessId(cookies[LoginCookie.key] ?? "")
     const now = yield* DateTime.now
+    const found = yield* loginProcesses.findLoginProcess(loginProcessId)
 
-    const loginProcess = yield* appendLoginStep(
-      loginProcessId,
-      AuthenticationAttempted.make({ method, at: now }),
+    const loginProcess = yield* Effect.fromOption(Option.filter(found, isOpen(now)), () =>
+      LoginExpiredError.make({}),
     )
 
-    const isOpen =
-      countAuthenticationAttempts(loginProcess) <= MAX_ATTEMPTS &&
-      DateTime.isLessThan(now, getLoginExpiration(loginProcess))
+    yield* limitAttempts(loginProcess)
 
-    return isOpen ? loginProcess : yield* LoginExpiredError.make({})
+    return loginProcess
   })
 
   const checkPolicies = (login: Login) =>
@@ -102,7 +96,7 @@ export const createLoginHandlers = Effect.fnUntraced(function* ({
       }, catchRateLimitExceeded),
 
       confirm: Effect.fn(`${name}.confirm`)(function* ({ payload }: WithPayload) {
-        const loginProcess = yield* recordAuthenticationAttempt(name)
+        const loginProcess = yield* takeAttempt
         const isAwaitingFirstFactor = loginProcess.method === name && Option.isNone(findLogin(loginProcess))
         yield* isAwaitingFirstFactor ? Effect.void : LoginExpiredError.make({})
 
@@ -114,7 +108,7 @@ export const createLoginHandlers = Effect.fnUntraced(function* ({
   const handleSecondFactor = ({ name, handlers }: AnySecondFactor) =>
     Effect.map(handlers, (method) => ({
       confirm: Effect.fn(`${name}.confirm`)(function* ({ payload }: WithPayload) {
-        const loginProcess = yield* recordAuthenticationAttempt(name)
+        const loginProcess = yield* takeAttempt
         const login = yield* Effect.fromOption(findLogin(loginProcess), () => LoginExpiredError.make({}))
         yield* limitSecondFactor(name, login.email)
 

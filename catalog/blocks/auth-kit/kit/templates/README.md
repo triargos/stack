@@ -14,7 +14,7 @@ Parts to build this app's login from. It is a starting point: change the code as
 start    -> your start       sends the code, returns the challenge
          -> AuthKit          creates the LoginProcess, sets the __Host-login cookie
 
-confirm  -> AuthKit          adds AuthenticationAttempted
+confirm  -> AuthKit          takes one of the five tries
          -> your confirm     compares, says who it is
          -> AuthKit          adds Authenticated
          -> policies         in order; one that refuses ends the request with its error,
@@ -145,11 +145,10 @@ It gets the login so far. One that needs no services is `Effect.succeed((login) 
 
 ## What is saved
 
-A `LoginProcess` is everything that happened in one login. Steps are only added:
+A `LoginProcess` is how far one login got. Steps are only added:
 
 ```json
 [
-  { "_tag": "AuthenticationAttempted", "method": "Email", "at": "…" },
   { "_tag": "Authenticated", "method": "Email", "email": "ada@example.com", "details": {}, "at": "…" },
   { "_tag": "SessionCreated", "at": "…" }
 ]
@@ -157,7 +156,7 @@ A `LoginProcess` is everything that happened in one login. Steps are only added:
 
 `SessionCreated` is added just before `onSuccess` runs, so that two requests cannot both create a session.
 
-They are in the `login_process` table, with the challenge encrypted. The app deletes them after 30 days, because they hold email addresses. `LoginProcessRepository` is a port with two methods: write another layer for another store.
+They are in the `login_process` table, with the challenge encrypted. The app deletes them after 30 days, because they hold email addresses. `LoginProcessRepository` is a port with three methods: write another layer for another store.
 
 ## Protect an endpoint
 
@@ -193,7 +192,7 @@ Always on:
 - Five attempts and 15 minutes for the first factor, and again for the second. Then the login is over, and the person starts again.
 - 300 starts per network in 15 minutes, as an office can be one network, and 20 second factors per person a day (`src/login-rate-limits.ts`).
 
-Right codes count too, because an attempt is counted before the code is looked at.
+The tries are counted by the rate limiter, and not in the `LoginProcess`, so that a refused one stores nothing. Right codes count too, because a try is counted before the code is looked at.
 
 ## Test it
 

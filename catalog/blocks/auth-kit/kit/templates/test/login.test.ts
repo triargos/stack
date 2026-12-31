@@ -108,6 +108,24 @@ describe("a login", () => {
       yield* confirmEmail(login, bob)
     }),
   )
+
+  appTest(
+    "stores nothing for a try, nor for one after the 5",
+    Effect.gen(function* () {
+      const { login } = yield* openBrowser()
+      yield* login.Email.start({ payload: { email: bob } })
+      const { stored } = yield* World
+      const before = yield* Ref.get(stored)
+
+      const confirm = login.Email.confirm({ payload: { code: wrongCode } })
+
+      yield* failsWith(confirm, CodeInvalidError.make({})).pipe(Effect.repeat({ times: 4 }))
+      yield* failsWith(confirm, LoginExpiredError.make({})).pipe(Effect.repeat({ times: 9 }))
+
+      const after = yield* Ref.get(stored)
+      assert.deepStrictEqual(after, before)
+    }),
+  )
 })
 
 appTest(
