@@ -3,6 +3,13 @@
 @import "shadcn/tailwind.css";
 @import "./motion.css";
 
+/* Soft and faint: `key` for a filled button, `tile` for an outlined one, `panel` for what floats over the page. */
+@theme {
+  --shadow-key: 0 1px 2px rgb(0 0 0 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-tile: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -8px rgb(0 0 0 / 0.12);
+}
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -144,6 +151,18 @@
 }
 
 @layer components {
+  .group\/button {
+    &:is(.bg-primary, .bg-destructive\/10) {
+      @apply shadow-key;
+    }
+    &:is(.bg-background, .bg-secondary) {
+      @apply shadow-tile;
+    }
+    &:active {
+      @apply shadow-none;
+    }
+  }
+
   /* On touch screens a button takes taps 4px above and below it: two that are stacked 8px apart don't overlap. */
   @media (pointer: coarse) {
     .group\/button:is(.h-8, .size-8):not([data-slot="button-group"] *) {
@@ -167,7 +186,7 @@
   }
 }
 
-/* Buttons are flat, and stay where they are when pressed. */
+/* A pressed button loses its shadow, and stays where it is. */
 .group\/button:active {
   translate: none;
 }
