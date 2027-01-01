@@ -7,14 +7,13 @@ import {
   LoginCodeInvalidHttpError,
   LoginEmailNotSentHttpError,
 } from "@repo/contract/email-login"
-import { DomainNotAllowedHttpError } from "@repo/contract/login-policies"
 import { Config, Effect, Layer, Schema, String } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { RateLimiter } from "effect/persistence"
+import { LoginEmailDomains, requireAllowedDomain } from "./allowed-domain.ts"
 import { PostgresRateLimiterLayer } from "./infrastructure/postgres-rate-limiter.ts"
 import { EmailService } from "../email/application/email-service.ts"
 import { EmailServiceLayer } from "../email/infrastructure/email-service-layer.ts"
-import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
 
 const loginEmail = (code: LoginCode, link: string) => ({
   subject: `${code} is your login code`,
@@ -33,16 +32,14 @@ export const EmailLoginLayerNoDeps = AuthMethod.layer(
   EmailChallenge,
   Effect.gen(function* () {
     const baseUrl = yield* Config.URL("BASE_URL")
-    const users = yield* UserService
+    const domains = yield* LoginEmailDomains
     const emails = yield* EmailService
     const secureRandom = yield* SecureRandom.SecureRandom
     const withRateLimit = yield* RateLimiter.makeWithRateLimiter
 
     return {
       start: Effect.fnUntraced(function* ({ email, redirectTo }) {
-        yield* users
-          .requireAllowedDomain(email)
-          .pipe(Effect.catchTag("DomainNotAllowedError", () => DomainNotAllowedHttpError.make({})))
+        yield* requireAllowedDomain({ email, domains })
 
         const network = yield* getClientNetwork
         const number = yield* secureRandom.intBetween(0, 99_999_999)
@@ -75,5 +72,5 @@ export const EmailLoginLayerNoDeps = AuthMethod.layer(
 )
 
 export const EmailLoginLayer = EmailLoginLayerNoDeps.pipe(
-  Layer.provide([UserServiceLayer, EmailServiceLayer, SecureRandom.layerWebCrypto, PostgresRateLimiterLayer]),
+  Layer.provide([EmailServiceLayer, SecureRandom.layerWebCrypto, PostgresRateLimiterLayer]),
 )
