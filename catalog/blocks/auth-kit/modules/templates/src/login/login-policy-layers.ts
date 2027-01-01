@@ -2,12 +2,16 @@ import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import {
   AllowedDomainPolicy,
   DomainNotAllowedHttpError,
+  LoggedInAsOtherUserHttpError,
   LoginNotRecentHttpError,
   RecentLoginPolicy,
   RegistrationClosedHttpError,
   RegistrationPolicy,
+  SameUserPolicy,
 } from "@repo/contract/login-policies"
-import { Array, DateTime, Effect, Layer } from "effect"
+import { Array, DateTime, Effect, Layer, Option } from "effect"
+import { SessionService } from "../session/application/session-service.ts"
+import { BetterAuthSessionServiceLayer } from "../session/infrastructure/better-auth-session-service.ts"
 import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
 
 export const AllowedDomainPolicyLayer = AuthPolicy.layer(
@@ -33,6 +37,20 @@ export const RegistrationPolicyLayer = AuthPolicy.layer(
         .pipe(Effect.catchTag("RegistrationClosedError", () => RegistrationClosedHttpError.make({})))
   }),
 ).pipe(Layer.provide(UserServiceLayer))
+
+export const SameUserPolicyLayer = AuthPolicy.layer(
+  SameUserPolicy,
+  Effect.gen(function* () {
+    const sessions = yield* SessionService
+
+    return Effect.fnUntraced(function* ({ email }) {
+      const session = yield* sessions.current
+      const isOtherUser = Option.exists(session, ({ login }) => login.email !== email)
+
+      return yield* isOtherUser ? LoggedInAsOtherUserHttpError.make({}) : Effect.void
+    })
+  }),
+).pipe(Layer.provide(BetterAuthSessionServiceLayer))
 
 export const RecentLoginPolicyLayer = AuthPolicy.layer(
   RecentLoginPolicy,

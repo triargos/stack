@@ -8,13 +8,12 @@ import {
   Effect,
   Formatter,
   Layer,
-  Match,
+  MutableRef,
   Number,
   Option,
   Ref,
   Schema,
   type Scope,
-  String,
   Struct,
 } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -36,14 +35,15 @@ import {
   AuthenticatorLogin,
   AuthenticatorService,
 } from "../examples/authenticator-login.ts"
-import { CodeInvalidError } from "../examples/code-invalid-error.ts"
+import { LinearLogin } from "../examples/linear-login.ts"
 import { LoginCode } from "../examples/login-code.ts"
 import * as AuthFlow from "../src/auth-flow.ts"
 import * as AuthMethod from "../src/auth-method.ts"
-import { LinearService } from "../examples/linear-login.ts"
+import * as OAuthLogin from "../src/oauth-login.ts"
 import { EmailAddress } from "../src/login.ts"
 import { LoginProcessRepository } from "../src/login-process.ts"
 import { MemoryLoginProcessRepositoryLayer } from "./memory-login-process-repository.ts"
+import { fakeProvidersLayer } from "./fake-providers.ts"
 import { MemorySessionServiceLayer } from "./memory-session-service.ts"
 
 const baseUrl = "https://app.test"
@@ -68,7 +68,7 @@ export class World extends Context.Service<World>()("@repo/auth-kit/test/app/Wor
       isStoreBroken: yield* Ref.make(false),
       sessions: yield* Ref.make(0),
       codes: yield* Ref.make<ReadonlyArray<LoginCode>>([]),
-      linearCalls: yield* Ref.make(0),
+      providerCalls: MutableRef.make(0),
       stored: yield* Ref.make<ReadonlyArray<string>>([]),
       users: yield* Ref.make<ReadonlyArray<User>>([]),
     }
@@ -81,27 +81,9 @@ const codeSender = World.useSync(({ codes }) => ({
 
 const EmailServiceLayer = Layer.effect(EmailService, codeSender)
 
-const LinearServiceLayer = Layer.effect(
-  LinearService,
-  Effect.gen(function* () {
-    const { linearCalls } = yield* World
-
-    return {
-      loginUrl: (state) => `https://linear.test/authorize?state=${state}`,
-      findUser: Effect.fnUntraced(function* (code) {
-        yield* Ref.update(linearCalls, Number.increment)
-
-        return yield* Match.value(code).pipe(
-          Match.when("anna", () =>
-            Effect.succeed(Struct.assign({ email: anna, workspaceId: "our-workspace" }, { accessToken })),
-          ),
-          Match.when("anna-elsewhere", () => Effect.succeed({ email: anna, workspaceId: "other-workspace" })),
-          Match.orElse(() => CodeInvalidError.make({})),
-        )
-      }),
-    }
-  }),
-)
+const ProvidersLayer = World.useSync(({ providerCalls }) =>
+  fakeProvidersLayer(() => MutableRef.increment(providerCalls)),
+).pipe(Layer.unwrap)
 
 const AuthenticatorServiceLayer = Layer.succeed(AuthenticatorService, {
   isEnabled: (email) => Effect.succeed(email === anna),
@@ -187,7 +169,7 @@ const CarelessLoginLayer = AuthMethod.layer(
 )
 
 export class AdminLoginService extends AuthFlow.Service<AdminLoginService>()("AdminLoginService", {
-  methods: [EmailLogin, AuthenticatorLogin, CarelessLogin],
+  methods: [EmailLogin, LinearLogin, AuthenticatorLogin, CarelessLogin],
   policies: [],
 }) {}
 
@@ -214,11 +196,16 @@ const Routes = Layer.mergeAll(
   RoutesLayer,
   HttpApiBuilder.layer(AdminApi).pipe(
     Layer.provide(AuthFlow.layerHttpApi(AdminLoginService, AdminApi)),
-    Layer.provide([AuthLayer, AdminLoginServiceLayer, CarelessLoginLayer]),
+    Layer.provide([
+      OAuthLogin.layerDevelopment(LinearLogin, { email: bob, workspaceId: "development" }),
+      AdminLoginServiceLayer,
+      CarelessLoginLayer,
+    ]),
+    Layer.provide(AuthLayer),
   ),
 ).pipe(
   Layer.provide([CountedSessionServiceLayer, LoginProcessRepositoryLayer, RateLimiterLayer]),
-  Layer.provide([EmailServiceLayer, LinearServiceLayer, AuthenticatorServiceLayer, UserServiceLayer]),
+  Layer.provide([EmailServiceLayer, ProvidersLayer, AuthenticatorServiceLayer, UserServiceLayer]),
   Layer.provide(SecureRandom.layerWebCrypto),
 )
 
@@ -242,6 +229,11 @@ const AppFetchLayer = Layer.effect(
     ConfigProvider.layer(
       ConfigProvider.fromUnknown({
         LOGIN_EMAIL_DOMAINS: "Example.com, example.org",
+        BASE_URL: baseUrl,
+        GITHUB_CLIENT_ID: "github-client",
+        GITHUB_CLIENT_SECRET: "github-secret",
+        LINEAR_CLIENT_ID: "linear-client",
+        LINEAR_CLIENT_SECRET: "linear-secret",
         LOGIN_LINEAR_WORKSPACE_ID: "our-workspace",
       }),
     ),
@@ -262,11 +254,13 @@ export const openBrowser = Effect.fnUntraced(function* () {
   return {
     login: {
       Email: api["Login.Email"],
+      Github: api["Login.Github"],
       Linear: api["Login.Linear"],
       Authenticator: api["Login.Authenticator"],
     },
     admin: {
       Email: adminApi["Login.Email"],
+      Linear: adminApi["Login.Linear"],
       Authenticator: adminApi["Login.Authenticator"],
       Careless: adminApi["Login.Careless"],
     },
@@ -292,7 +286,7 @@ export const confirmEmail = Effect.fnUntraced(function* (login: Browser["login"]
   yield* login.Email.confirm({ payload: { code } })
 })
 
-export const linearState = (url: string) => String.replace(url, /^.*state=/, "")
+export const stateIn = (url: string) => new URL(url).searchParams.get("state") ?? ""
 
 export const failsWith = Effect.fnUntraced(function* <A, E, R>(effect: Effect.Effect<A, E, R>, error: E) {
   const actual = yield* Effect.flip(effect)

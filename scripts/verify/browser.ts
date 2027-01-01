@@ -124,6 +124,9 @@ export const useTwoFactor = (url: string) => async (page: Page) => {
   await page.evaluate(() => Object.assign(globalThis, { leftInMemory: true }))
   await page.context().clearCookies()
   await page.getByRole("button", { name: "Log out others" }).click()
+  await page.getByRole("heading", { name: "Confirm that it's you" }).waitFor()
+  await page.getByRole("button", { name: "Log in as someone else" }).click()
+  await page.getByRole("heading", { name: "Log in" }).waitFor()
   const nextEmail = `bob-${Date.now()}@example.com`
   await confirmEmail(page, nextEmail)
   await page.getByText(`You are logged in as ${nextEmail}.`).waitFor()

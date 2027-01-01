@@ -26,6 +26,19 @@ export class RegistrationClosedHttpError extends Schema.TaggedError<Registration
 
 export const RegistrationPolicy = AuthPolicy.make("Registration", { error: [RegistrationClosedHttpError] })
 
+export class LoggedInAsOtherUserHttpError extends Schema.TaggedError<LoggedInAsOtherUserHttpError>()(
+  "LoggedInAsOtherUserHttpError",
+  {
+    message: errorMessage(
+      "This is not the account you are logged in with, and it cannot confirm that it is you. Please use your own, or log out first.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
+/** Logging in again confirms who it is, and never changes it. */
+export const SameUserPolicy = AuthPolicy.make("SameUser", { error: [LoggedInAsOtherUserHttpError] })
+
 export class LoginNotRecentHttpError extends Schema.TaggedError<LoginNotRecentHttpError>()(
   "LoginNotRecentHttpError",
   {

@@ -1,6 +1,8 @@
 /** Compiled by `pnpm typecheck`, never run: what an app author may not write, and the types the author sees. */
 import { Config, Effect, Layer, type Option, Schema } from "effect"
 import type { SecureRandom } from "effect/crypto"
+import type { HttpClient } from "effect/http"
+import type { HttpServerRequest } from "effect/http"
 import { HttpApi, type HttpApiClient, type HttpApiEndpoint } from "effect/http-api"
 import { expectTypeOf } from "vitest"
 import type { RateLimiter } from "effect/persistence"
@@ -14,7 +16,13 @@ import {
 } from "../examples/authenticator-login.ts"
 import { EmailLoginLayer, type EmailNotSentError, type EmailService } from "../examples/email-login.ts"
 import type { LoginCode } from "../examples/login-code.ts"
-import { LinearLogin } from "../examples/linear-login.ts"
+import type { GithubLogin } from "../examples/github-login.ts"
+import {
+  LinearLogin,
+  type LinearLoginLayer,
+  LinearWorkspacePolicyLayer,
+  type WorkspaceNotAllowedError,
+} from "../examples/linear-login.ts"
 import {
   AllowedDomainPolicyLayer,
   DomainNotAllowedError,
@@ -27,7 +35,13 @@ import * as AuthMethod from "../src/auth-method.ts"
 import * as AuthPolicy from "../src/auth-policy.ts"
 import { CurrentLogin, type EmailAddress, type Login, findAuthentication } from "../src/login.ts"
 import type { CodeInvalidError } from "../examples/code-invalid-error.ts"
-import type { LoginExpiredError, RateLimitExceededError } from "../src/login-error.ts"
+import type {
+  EmailNotVerifiedError,
+  LoginExpiredError,
+  OAuthLoginFailedError,
+  RateLimitExceededError,
+} from "../src/login-error.ts"
+import * as OAuthLogin from "../src/oauth-login.ts"
 import type { MethodLayer } from "../src/auth-method.ts"
 import type { PolicyLayer } from "../src/auth-policy.ts"
 
@@ -42,6 +56,7 @@ type Endpoints<Name extends keyof (typeof Api)["groups"]> = (typeof Api)["groups
 type ConfirmErrors =
   | CodeInvalidError
   | DomainNotAllowedError
+  | WorkspaceNotAllowedError
   | TwoFactorRequiredError
   | LoginExpiredError
   | RateLimitExceededError
@@ -130,6 +145,19 @@ expectTypeOf<Needs<typeof TwoFactorPolicyLayer>>().toEqualTypeOf<AuthenticatorSe
 
 expectTypeOf<Needs<typeof LoginServiceLayer>>().toEqualTypeOf<UserService | SessionService>()
 
+expectTypeOf<(typeof GithubLogin)["confirm"]["error"][number]["Type"]>().toEqualTypeOf<
+  OAuthLoginFailedError | EmailNotVerifiedError
+>()
+
+expectTypeOf<Needs<typeof LinearLoginLayer>>().toEqualTypeOf<
+  SecureRandom.SecureRandom | HttpClient.HttpClient
+>()
+
+declare const provider: Effect.Effect<OAuthLogin.OAuthProvider<unknown, unknown>>
+
+// @ts-expect-error -- the declared `workspaceId` is missing
+OAuthLogin.layer(LinearLogin, { provider, identify: OAuthLogin.verifiedEmail })
+
 // @ts-expect-error -- `payload` takes a Schema.Struct, not its fields
 AuthMethod.make("Fields", { confirm: { payload: { code: Schema.String } } })
 
@@ -153,9 +181,11 @@ type Needs<L> = L extends Layer.Layer<infer _A, infer _E, infer R> ? R : never
 type Everything =
   | LoginService
   | MethodLayer<"Email">
+  | MethodLayer<"Github">
   | MethodLayer<"Linear">
   | MethodLayer<"Authenticator">
   | PolicyLayer<"AllowedDomain">
+  | PolicyLayer<"LinearWorkspace">
   | PolicyLayer<"TwoFactor">
   | LoginProcessRepository
   | RateLimiter.RateLimiter
@@ -164,7 +194,10 @@ const HttpApiHandlers = AuthFlow.layerHttpApi(LoginService, Api)
 
 expectTypeOf<Needs<typeof HttpApiHandlers>>().toEqualTypeOf<Everything>()
 
-const WithoutTwoFactor = Layer.provide(HttpApiHandlers, [AllowedDomainPolicyLayer])
+const WithoutTwoFactor = Layer.provide(HttpApiHandlers, [
+  AllowedDomainPolicyLayer,
+  LinearWorkspacePolicyLayer,
+])
 
 expectTypeOf<Extract<Needs<typeof WithoutTwoFactor>, PolicyLayer<string>>>().toEqualTypeOf<
   PolicyLayer<"TwoFactor">
@@ -178,5 +211,5 @@ const twoFactorCheck = Effect.flatMap(TwoFactorPolicy, ({ check }) => check)
 expectTypeOf<Effect.Error<typeof twoFactorCheck>>().toEqualTypeOf<TwoFactorRequiredError>()
 
 expectTypeOf<Effect.Services<typeof twoFactorCheck>>().toEqualTypeOf<
-  CurrentLogin | PolicyLayer<"TwoFactor">
+  CurrentLogin | HttpServerRequest.HttpServerRequest | PolicyLayer<"TwoFactor">
 >()

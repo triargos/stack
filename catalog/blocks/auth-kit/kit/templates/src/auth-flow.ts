@@ -52,7 +52,7 @@ type ConfirmEndpoint<M extends AnyMethod, P extends AnyPolicy> = Endpoint<
   | typeof RateLimitExceededError
 >
 
-type Group<M extends AnyMethod, P extends AnyPolicy> = M extends AnyMethod
+export type Group<M extends AnyMethod, P extends AnyPolicy> = M extends AnyMethod
   ? HttpApiGroup.HttpApiGroup<
       `Login.${M["name"]}`,
       ConfirmEndpoint<M, P> | (M extends AnyFirstFactor ? StartEndpoint<M["start"]> : never)
@@ -61,7 +61,7 @@ type Group<M extends AnyMethod, P extends AnyPolicy> = M extends AnyMethod
 
 type FlowHandlers = { readonly onSuccess: (login: Login) => Effect.Effect<void, never, Request> }
 
-type FlowParts = {
+export type FlowParts = {
   readonly methods: Array.NonEmptyReadonlyArray<AnyMethod>
   readonly policies: ReadonlyArray<AnyPolicy>
 }
@@ -91,7 +91,7 @@ const createConfirmEndpoint = ({ name, confirm }: AnyMethod, policies: ReadonlyA
   })
 }
 
-const createFirstFactorGroup = (method: AnyFirstFactor, policies: ReadonlyArray<AnyPolicy>) => {
+export const createFirstFactorGroup = (method: AnyFirstFactor, policies: ReadonlyArray<AnyPolicy>) => {
   const { payload, success, error } = method.start
 
   return HttpApiGroup.make(`Login.${method.name}`).add(

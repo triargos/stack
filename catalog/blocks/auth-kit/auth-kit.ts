@@ -23,8 +23,10 @@ const AuthKitCore = Catalog.module("auth-kit-core", {
     exportFile("./login", "./src/login.ts"),
     exportFile("./login-error", "./src/login-error.ts"),
     exportFile("./login-process", "./src/login-process.ts"),
+    exportFile("./oauth-login", "./src/oauth-login.ts"),
     Catalog.packageJson().dependency("effect", "4.2.2"),
     Catalog.packageJson().devDependency("@effect/platform-node", "4.2.2"),
+    Catalog.packageJson().devDependency("better-auth", "1.7.32"),
   ],
 })
 

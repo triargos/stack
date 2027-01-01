@@ -1,12 +1,29 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Effect, Exit, Formatter, Logger, MutableList, Record, Ref, Schema, Tracer } from "effect"
+import {
+  Array,
+  Effect,
+  Exit,
+  Formatter,
+  Logger,
+  MutableList,
+  MutableRef,
+  Record,
+  Ref,
+  Schema,
+  Tracer,
+} from "effect"
 import { Cookies, HttpClientError, HttpClientRequest } from "effect/http"
 import { TestClock } from "effect/testing"
 import { CodeInvalidError } from "../examples/code-invalid-error.ts"
 import { WorkspaceNotAllowedError } from "../examples/linear-login.ts"
 import { DomainNotAllowedError, TwoFactorRequiredError } from "../examples/policies.ts"
 import type { EmailAddress } from "../src/login.ts"
-import { LoginExpiredError, NotLoggedInError, RateLimitExceededError } from "../src/login-error.ts"
+import {
+  LoginExpiredError,
+  NotLoggedInError,
+  OAuthLoginFailedError,
+  RateLimitExceededError,
+} from "../src/login-error.ts"
 import {
   anna,
   appTest,
@@ -16,7 +33,7 @@ import {
   eve,
   failsWith,
   lastCode,
-  linearState,
+  stateIn,
   openBrowser,
   withApp,
   World,
@@ -54,11 +71,11 @@ describe("a login", () => {
       const { login, account } = yield* openBrowser()
 
       const { url } = yield* login.Linear.start({ payload: {} })
-      const confirmation = { state: linearState(url), code: "anna" }
+      const confirmation = { state: stateIn(url), code: "anna" }
 
       yield* failsWith(
         login.Linear.confirm({ payload: { ...confirmation, state: "forged" } }),
-        CodeInvalidError.make({}),
+        OAuthLoginFailedError.make({}),
       )
 
       yield* failsWith(login.Linear.confirm({ payload: confirmation }), TwoFactorRequiredError.make({}))
@@ -175,7 +192,7 @@ describe("policies", () => {
       const { url } = yield* login.Linear.start({ payload: {} })
 
       yield* failsWith(
-        login.Linear.confirm({ payload: { state: linearState(url), code: "anna-elsewhere" } }),
+        login.Linear.confirm({ payload: { state: stateIn(url), code: "anna-elsewhere" } }),
         WorkspaceNotAllowedError.make({}),
       )
 
@@ -224,7 +241,7 @@ describe("a pending login", () => {
       )
 
       yield* failsWith(
-        login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
+        login.Linear.confirm({ payload: { state: stateIn(url), code: "anna" } }),
         TwoFactorRequiredError.make({}),
       )
 
@@ -242,7 +259,7 @@ describe("a pending login", () => {
       const { url } = yield* login.Linear.start({ payload: {} })
 
       yield* failsWith(
-        login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
+        login.Linear.confirm({ payload: { state: stateIn(url), code: "anna" } }),
         TwoFactorRequiredError.make({}),
       )
 
@@ -346,7 +363,7 @@ describe("tries", () => {
         const { login } = yield* openBrowser()
         const { url } = yield* login.Linear.start({ payload: {} })
         yield* failsWith(
-          login.Linear.confirm({ payload: { state: linearState(url), code: "anna" } }),
+          login.Linear.confirm({ payload: { state: stateIn(url), code: "anna" } }),
           TwoFactorRequiredError.make({}),
         )
         yield* Effect.repeat(
@@ -379,15 +396,14 @@ describe("tries", () => {
 
       const errors = yield* Effect.forEach(
         Array.range(1, 20),
-        () => Effect.flip(login.Linear.confirm({ payload: { state: linearState(url), code: "guess" } })),
+        () => Effect.flip(login.Linear.confirm({ payload: { state: stateIn(url), code: "guess" } })),
         { concurrency: 20 },
       )
 
       assert.lengthOf(Array.filter(errors, isLoginExpired), 15)
 
-      const { linearCalls } = yield* World
-      const calls = yield* Ref.get(linearCalls)
-      assert.strictEqual(calls, 5)
+      const { providerCalls } = yield* World
+      assert.strictEqual(MutableRef.get(providerCalls), 5)
     }),
   )
 })

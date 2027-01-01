@@ -72,7 +72,7 @@ const onFailure = (error: { readonly message: string }) =>
 const viewOnBadge = <Message>(h: Html.H<Message>) =>
   h.span
     .class(
-      "flex items-center gap-1 rounded-md bg-success/8 px-1.5 text-xs/5 font-medium text-success shadow-tile ring-1 ring-success/20 ring-inset",
+      "flex items-center gap-1 rounded-md bg-success/8 px-1.5 text-xs/5 font-medium text-success ring-1 ring-success/20 ring-inset",
     )
     .children(
       h.svg
@@ -91,7 +91,7 @@ const viewOnBadge = <Message>(h: Html.H<Message>) =>
     )
 
 const viewQrCode = <Message>(h: Html.H<Message>, uri: string) =>
-  h.div.class("size-40 shrink-0 self-start rounded-xl border bg-white p-1 shadow-tile").children(
+  h.div.class("size-40 shrink-0 self-start rounded-xl border bg-white p-1").children(
     h.img.class("sweep-in size-full").attrs({
       alt: "QR code for your authenticator app",
       src: `data:image/svg+xml,${encodeURIComponent(renderSVG(uri))}`,
@@ -110,7 +110,7 @@ const viewRecoveryCodes = <Message>(h: Html.H<Message>, recoveryCodes: ReadonlyA
           Array.map(recoveryCodes, (recoveryCode) =>
             h.li
               .key(recoveryCode)
-              .class("rounded-md border bg-background py-1.5 text-center shadow-tile")
+              .class("rounded-md border bg-background py-1.5 text-center")
               .children(recoveryCode),
           ),
         ),

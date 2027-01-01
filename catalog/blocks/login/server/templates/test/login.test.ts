@@ -6,6 +6,7 @@ import { AuthenticatorApi } from "@repo/contract/authenticator-api"
 import { LoginCode, LoginCodeInvalidHttpError } from "@repo/contract/email-login"
 import {
   DomainNotAllowedHttpError,
+  LoggedInAsOtherUserHttpError,
   LoginNotRecentHttpError,
   RegistrationClosedHttpError,
 } from "@repo/contract/login-policies"
@@ -265,6 +266,24 @@ layer(testLayer())("Login", (it) => {
 
       yield* logIn(browser, email)
       yield* browser.authenticator.setUpAuthenticator()
+    }),
+  )
+
+  it.effect("logs in another user only after a log-out", () =>
+    Effect.gen(function* () {
+      const browser = yield* openBrowser
+      const [email, otherEmail] = yield* Effect.all([freshEmail, freshEmail], { concurrency: 1 })
+      yield* logIn(browser, email)
+
+      const refusal = yield* Effect.flip(logIn(browser, otherEmail))
+      assert.deepStrictEqual(refusal, LoggedInAsOtherUserHttpError.make({}))
+      const user = yield* browser.session.getCurrentUser()
+      assert.strictEqual(user.email, email)
+
+      yield* browser.session.logOut()
+      yield* logIn(browser, otherEmail)
+      const nextUser = yield* browser.session.getCurrentUser()
+      assert.strictEqual(nextUser.email, otherEmail)
     }),
   )
 

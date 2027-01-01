@@ -3,12 +3,11 @@
 @import "shadcn/tailwind.css";
 @import "./motion.css";
 
-/* Small, hard-edged shadows, lit from above: `key` for what is pressed, `tile` for what lies on the page. */
+/* Soft and faint: `key` for a filled button, `tile` for an outlined one, `panel` for what floats over the page. */
 @theme {
-  --shadow-key: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 0 rgb(0 0 0 / 0.3), 0 2px 1px -1px rgb(0 0 0 / 0.3);
-  --shadow-tile: 0 1px 0 rgb(0 0 0 / 0.1), 0 2px 1px -1px rgb(0 0 0 / 0.1);
-  --shadow-field: inset 0 1px 0 rgb(0 0 0 / 0.05);
-  --shadow-panel: 0 1px 0 rgb(0 0 0 / 0.1), 0 2px 2px -1px rgb(0 0 0 / 0.12), 0 6px 8px -4px rgb(0 0 0 / 0.14);
+  --shadow-key: 0 1px 2px rgb(0 0 0 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-tile: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -8px rgb(0 0 0 / 0.12);
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -50,11 +49,6 @@
 }
 
 .dark {
-  /* A dark page hides a shadow, so a lit top edge does the work. */
-  --shadow-key: inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 1px 0 rgb(0 0 0 / 0.6);
-  --shadow-tile: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 0 rgb(0 0 0 / 0.6);
-  --shadow-field: inset 0 1px 0 rgb(0 0 0 / 0.4);
-  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 0 rgb(0 0 0 / 0.6), 0 6px 8px -4px rgb(0 0 0 / 0.6);
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -168,9 +162,6 @@
       @apply shadow-none;
     }
   }
-  [data-slot="input"] {
-    @apply shadow-field;
-  }
 
   /* On touch screens a button takes taps 4px above and below it: two that are stacked 8px apart don't overlap. */
   @media (pointer: coarse) {
@@ -193,6 +184,11 @@
   .group\/button:where(.border-transparent) {
     background-clip: border-box;
   }
+}
+
+/* A pressed button loses its shadow, and stays where it is. */
+.group\/button:active {
+  translate: none;
 }
 
 /* Red buttons are solid, in both themes. Outside the layers, so it wins over the button's own classes. */

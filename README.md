@@ -72,11 +72,13 @@ The app's login is one declaration, in code it owns. Another method or rule is o
 ```ts
 export class LoginService extends AuthFlow.Service<LoginService>()("LoginService", {
   methods: [EmailLogin, TwoFactorLogin],
-  policies: [AllowedDomainPolicy, RegistrationPolicy, TwoFactorPolicy],
+  policies: [SameUserPolicy, AllowedDomainPolicy, RegistrationPolicy, TwoFactorPolicy],
 }) {}
 ```
 
-An endpoint that needs a login within the last ten minutes says so; the web app does the rest, on every page:
+A login at GitHub, Google, Linear or another service in Better Auth's `social-providers` is an `OAuthLogin`: a declaration, a layer of two lines, and the web app has its button (`packages/auth-kit/README.md`).
+
+An endpoint that needs a login within the last ten minutes says so. The web app then asks the user to confirm that it is them, with any login method, on every page:
 
 ```ts
 HttpApiEndpoint.post("disableAuthenticator", "/authenticator/disable", {

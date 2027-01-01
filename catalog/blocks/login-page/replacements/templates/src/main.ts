@@ -1,4 +1,4 @@
-import { BrowserRuntime, BrowserStream } from "@effect/platform-browser"
+import { BrowserKeyValueStore, BrowserRuntime, BrowserStream } from "@effect/platform-browser"
 import { Effect, Layer, Stream } from "effect"
 import { BrowserHost, BrowserRouter } from "effect/ui/html"
 import { LoginHttpClientLayer } from "./login/login-http-client.ts"
@@ -22,6 +22,8 @@ const Platform = Layer.mergeAll(
   // What is saved to restore outlives the page load of a logout, and Back would show it.
   BrowserRouter.layer({ routes: AppRoute, restore: false }),
   LoginHttpClientLayer,
+  // Of this tab alone, for the way back from a login at another service.
+  BrowserKeyValueStore.layerSessionStorage,
 )
 
 Layer.launch(Mounted.pipe(Layer.provide(Platform), Layer.merge(ReloadOnWake))).pipe(BrowserRuntime.runMain)
