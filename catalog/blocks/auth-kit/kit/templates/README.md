@@ -136,7 +136,7 @@ export const GithubLogin = OAuthLogin.make("Github", { title: "GitHub" })
 export const GithubLoginLayer = OAuthLogin.layer(GithubLogin, {
   provider: OAuthLogin.credentials("GITHUB").pipe(Config.map(github)),
   identify: OAuthLogin.verifiedEmail,
-})
+}).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 ```
 
 Add it to the flow's `methods` and its layer to the others. The `login-page` block then has a button for it. The logos of GitHub and Linear are in its `oauth-logo.ts`; a login without one there shows its name alone. At GitHub, register `${BASE_URL}/login/github` as the callback URL. `credentials("GITHUB")` reads `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
@@ -152,6 +152,7 @@ const layers = {
 export const GithubLoginLayer = AppEnvironment.pipe(
   Effect.map((environment) => layers[environment]),
   Layer.unwrap,
+  Layer.provide(SecureRandom.layerWebCrypto),
 )
 ```
 
