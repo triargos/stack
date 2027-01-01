@@ -1,7 +1,6 @@
 import * as AuthPolicy from "@repo/auth-kit/auth-policy"
 import {
   AllowedDomainPolicy,
-  DomainNotAllowedHttpError,
   LoggedInAsOtherUserHttpError,
   LoginNotRecentHttpError,
   RecentLoginPolicy,
@@ -9,34 +8,40 @@ import {
   RegistrationPolicy,
   SameUserPolicy,
 } from "@repo/contract/login-policies"
-import { Array, DateTime, Effect, Layer, Option } from "effect"
+import { Array, Config, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { LoginEmailDomains, requireAllowedDomain } from "./allowed-domain.ts"
 import { SessionService } from "../session/application/session-service.ts"
 import { BetterAuthSessionServiceLayer } from "../session/infrastructure/better-auth-session-service.ts"
 import { UserService, UserServiceLayer } from "../user/application/user-service.ts"
 
 export const AllowedDomainPolicyLayer = AuthPolicy.layer(
   AllowedDomainPolicy,
-  Effect.gen(function* () {
-    const users = yield* UserService
+  Effect.map(
+    LoginEmailDomains,
+    (domains) =>
+      ({ email }) =>
+        requireAllowedDomain({ email, domains }),
+  ),
+)
 
-    return ({ email }) =>
-      users
-        .requireAllowedDomain(email)
-        .pipe(Effect.catchTag("DomainNotAllowedError", () => DomainNotAllowedHttpError.make({})))
-  }),
-).pipe(Layer.provide(UserServiceLayer))
+const Registration = Schema.Literals(["open", "closed"])
 
-export const RegistrationPolicyLayer = AuthPolicy.layer(
+export const RegistrationPolicyLayerNoDeps = AuthPolicy.layer(
   RegistrationPolicy,
   Effect.gen(function* () {
     const users = yield* UserService
+    const registration = yield* Config.schema(Registration, "REGISTRATION")
 
-    return ({ email }) =>
-      users
-        .requireRegistration(email)
-        .pipe(Effect.catchTag("RegistrationClosedError", () => RegistrationClosedHttpError.make({})))
+    return Effect.fnUntraced(function* ({ email }) {
+      const user = yield* users.findByEmail(email)
+      const isAllowed = registration === "open" || Option.isSome(user)
+
+      return yield* isAllowed ? Effect.void : RegistrationClosedHttpError.make({})
+    })
   }),
-).pipe(Layer.provide(UserServiceLayer))
+)
+
+export const RegistrationPolicyLayer = RegistrationPolicyLayerNoDeps.pipe(Layer.provide(UserServiceLayer))
 
 export const SameUserPolicyLayer = AuthPolicy.layer(
   SameUserPolicy,
