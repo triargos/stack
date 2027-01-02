@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node dev/cli.ts",
+    "dev": "node dev/run.ts pnpm -r --parallel --stream dev",
+    "dev:run": "node dev/run.ts",
+    "dev:trust": "node dev/run.ts sh -c 'security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db \"$NODE_EXTRA_CA_CERTS\"'",
     "prepare": "effect-tsgo patch --typescript && ([ -e .claude/skills ] || (mkdir -p .claude && ln -s ../.agents/skills .claude/skills))",
     "build": "pnpm -r --no-bail --stream --if-present build",
     "start": "pnpm --filter ./apps/server start",

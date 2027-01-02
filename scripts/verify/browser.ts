@@ -1,15 +1,17 @@
 import { Effect } from "effect"
+import { execFile } from "node:child_process"
 import { createHash, createHmac, X509Certificate } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { setTimeout } from "node:timers/promises"
+import { promisify } from "node:util"
 import { chromium, type Page } from "playwright"
 import { logPath, step, StepFailed } from "./command.ts"
 
-const proxyIssuer = `${homedir()}/.local/state/dev-proxy/data/caddy/pki/authorities/local/intermediate.crt`
+const proxyIssuer = "/data/caddy/pki/authorities/local/intermediate.crt"
 
 const trustingTheProxy = async () => {
-  const key = new X509Certificate(await readFile(proxyIssuer)).publicKey.export({
+  const { stdout } = await promisify(execFile)("docker", ["exec", "dev-proxy-caddy-1", "cat", proxyIssuer])
+  const key = new X509Certificate(stdout).publicKey.export({
     type: "spki",
     format: "der",
   })

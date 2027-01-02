@@ -135,9 +135,9 @@ pnpm lint && pnpm format:check && pnpm typecheck
 1. Creates a bare app, which passes `pnpm check` and `pnpm test` and answers `/api/health` without a database.
 2. Adds every block to it, one after the other, which gives the same app as `create` with every block; `pnpm check` and `pnpm build` pass, and `pnpm db:generate` finds nothing to migrate.
 3. Creates a second app with `auth-kit` and `example`, for a login of its own: `pnpm check` passes, and `pnpm db:generate` finds nothing to migrate.
-4. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
+4. Runs `pnpm dev`: in Chromium the notes page asks for a login and creates a note over HTTPS, and `pnpm dev:run pnpm test` passes. The blocks' own tests cover the rest, such as the typed database errors.
 5. Starts the built app on the same database: its notes page works in Chromium, two-factor authentication guards a login, and an unknown path shows the not-found page.
-6. Runs `pnpm dev down`, which must remove the app's PostgreSQL and route. Then the second app's tests pass on a PostgreSQL of its own, which its `pnpm dev down` removes too. The machine's `dev-proxy` stays if it ran before, and goes if this run started it.
+6. Runs the second app's tests on a PostgreSQL of its own, beside the first. Then it deletes both folders, which must stop both databases. The machine's `dev-proxy` stays if it ran before, and goes if this run started it.
 
 The app is in a fresh temp folder. A run that passes removes it; a failed one keeps it and prints its path. Everything the commands print is in `dist/verify.log`. CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and verify on every push and pull request.
 

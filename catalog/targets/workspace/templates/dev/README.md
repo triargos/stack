@@ -1,63 +1,25 @@
 # dev/
 
-`pnpm dev` starts this checkout's stage: the machine's HTTPS proxy and this checkout's PostgreSQL 18 in Docker
-Compose, its migrations, and the server and the web app in watch mode on the host. It needs Node, pnpm,
-and Docker with Compose v2.24 or newer. There is no `.env`: a command that needs the app's environment runs under
-`pnpm dev run`, which needs no running `pnpm dev`. The app's other settings have the values in `apps/server/.env.example`, unless the shell sets others.
+`run.ts` starts this checkout's PostgreSQL and the machine's HTTPS proxy, migrates, and becomes the command it is given,
+with the app's environment. `pnpm dev` gives it the `dev` script of every package, so a new app or worker only needs a
+`dev` script of its own. `pnpm dev:run` gives it yours:
 
 ```sh
-pnpm dev                  # start; wait for `<app> answers at <url>`; Ctrl-C stops the app, PostgreSQL and the proxy keep running
-pnpm dev stop             # stop the running `pnpm dev` from anywhere, as Ctrl-C does
-pnpm dev down             # remove this checkout's PostgreSQL, its data and its route
-pnpm dev describe         # this checkout's state and every command; works while stopped too
-pnpm dev migrate          # apply the pending migrations to this checkout's database
-pnpm dev reset            # replace this checkout's database with an empty one and migrate it
-pnpm dev psql [args…]     # psql on this checkout's database (`pnpm dev psql -c '\dt'`)
-pnpm dev run <command…>   # any command with the app's environment (`pnpm dev run pnpm test`)
-pnpm dev proxy trust      # once per machine: trust the proxy's certificates (macOS keychain)
-pnpm dev proxy down       # remove the HTTPS proxy that `pnpm dev` started
+pnpm dev:run pnpm test
+pnpm dev:run docker compose exec postgres psql -U postgres
+pnpm dev:run docker compose logs postgres
+pnpm dev:run docker compose down         # stop PostgreSQL; its data stays in .dev/postgres
 ```
 
-`run` and `psql` pass everything after their name on as typed; `pnpm dev run -- --help` passes `--help` on.
+For an empty database, stop PostgreSQL and delete `.dev/postgres`.
 
-## What runs where
-
-- `postgres.yaml` runs this checkout's PostgreSQL 18 in a Compose project of its own, named after the app, the
-  checkout's folder and a hash of its path; switching branches keeps it and its data. `pnpm dev` and `pnpm dev run`
-  start it and run `pnpm db:migrate` every time, so a pulled migration applies before the next command. Docker picks
-  its loopback port, and only this machine reaches it. `pnpm dev` removes the PostgreSQL of a checkout whose folder is
-  gone.
-- `proxy.yaml` runs Caddy, the Compose project `dev-proxy`, on port 443. On Linux `proxy.linux.yaml` puts it on the
-  host's network, as your user, to reach the app on loopback.
-- The server runs on the host (`node --watch`) on a loopback port drawn at every start, behind the proxy. When there is
-  an `apps/web`, Vite runs on another: the proxy sends `/api` to the server and every other path to Vite. Without one,
-  the server gets everything.
-- `.dev/` holds the process ids of the running `pnpm dev` and of a running migration; git ignores it.
-
-## HTTPS
-
-The app answers at `https://<branch>.<app>.localhost`: `https://<app>.localhost` on `main`, and the checkout's folder
-name in place of the branch when there is none.
-
-One proxy serves every checkout on the machine. Its routes and certificate authority are in
-`~/.local/state/dev-proxy/`, one route file per checkout, written at every start and removed by `pnpm dev down`.
-`pnpm dev` uses any running proxy that serves that folder, whichever project started it, and starts `proxy.yaml`'s only
-when none runs. Port 443 on `127.0.0.1` (on macOS also on `::1`) must be free for it, or held by such a proxy.
-
-Node trusts the proxy through `NODE_EXTRA_CA_CERTS`, which is in the app's environment; curl takes
-`--cacert "$NODE_EXTRA_CA_CERTS"` under `pnpm dev run`. Browsers need `pnpm dev proxy trust` once (macOS); elsewhere,
-add `~/.local/state/dev-proxy/data/caddy/pki/authorities/local/root.crt` to the browser's trust store by hand.
-
-## When something is off
-
-- **"already runs in this checkout"**: one `pnpm dev` per checkout; stop the other one (`pnpm dev stop`).
-- **Nothing answers after a reboot**: containers don't restart on their own; run `pnpm dev`.
-- **The proxy fails with "port is already allocated"**: something else holds port 443
-  (`docker ps --filter publish=443`, `lsof -nP -iTCP:443`).
-- **The proxy exits with "mkdir /data/caddy: permission denied"** (Linux): its folders belong to root, made by Docker
-  before `pnpm dev` made them itself; `sudo chown -R "$USER" ~/.local/state/dev-proxy`, then `pnpm dev`.
-- **"… is routed by another checkout already"**: another clone on the same branch runs; stop it, or remove its file
-  in the proxy's routes folder if that checkout is gone.
-- **A 502 from the proxy**: the checkout's server is not running; run `pnpm dev`.
-- **Removing a checkout**: run `pnpm dev down` first, or its route stays behind; the next `pnpm dev` of any checkout
-  removes its PostgreSQL.
+- **Settings** come from the shell, or else from `apps/server/.env.example`. One that is empty there gets a made-up
+  secret. The ports come from the checkout's path, so they never change and nothing is saved.
+- **Another service** goes into `compose.yaml`, its address into `environment` in `run.ts`.
+- **A deleted checkout** leaves nothing running: PostgreSQL stops within a minute of losing its folder, and its route
+  goes with it. `docker container prune` removes the stopped container.
+- **HTTPS**: one proxy per machine (`proxy.yaml`, port 443) serves every checkout. It reads the routes from the labels in
+  each `compose.yaml`, for which it has access to Docker. `docker compose -p dev-proxy down` stops it. `pnpm dev:trust`
+  makes a Mac's browsers trust it; elsewhere, add
+  `~/.local/state/dev-proxy/root.crt` to the browser's trust store.
+- **Two clones of one app in folders of the same name** share a URL. Rename one.

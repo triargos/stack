@@ -4,11 +4,8 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Commands
 
-- `pnpm dev`: starts the machine's PostgreSQL and HTTPS proxy with Docker Compose, creates and migrates this checkout's database, and runs the server and, when there is an `apps/web`, Vite in watch mode at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C or `pnpm dev stop` stops them; the services keep running. It needs Docker with Compose v2.24 or newer, port 443 free or held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
-- `pnpm dev run <command…>`: runs a command with the app's environment (`APP_ENVIRONMENT`, `DATABASE_URL`, `BASE_URL`, `NODE_EXTRA_CA_CERTS`, and `apps/server/.env.example`); `pnpm dev` need not run. Tests that use the database run as `pnpm dev run pnpm test`.
-- `pnpm dev psql`: opens psql on the app's database; its arguments pass to psql (`pnpm dev psql -c '\dt'`). `pnpm dev migrate` applies pending migrations; `pnpm dev reset` replaces the database with an empty one and migrates it.
-- `pnpm dev down`: removes this checkout's database and route. Stop `pnpm dev` first. `pnpm dev describe` lists every dev command.
-- `pnpm dev proxy trust`: once per machine, so browsers trust the HTTPS URL (macOS keychain).
+- `pnpm dev`: starts this checkout's PostgreSQL and the machine's HTTPS proxy with Docker Compose, migrates, and runs the `dev` script of every package: the server and, when there is an `apps/web`, Vite, in watch mode at `https://<app>.localhost` (`https://<folder>.<app>.localhost` when the checkout's folder has another name). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C stops the apps; the containers keep running. It needs Docker with Compose v2.24 or newer, port 443 free or held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
+- `pnpm dev:run <command…>`: runs a command with the app's environment, on a started and migrated database; `pnpm dev` need not run. Tests that use the database run as `pnpm dev:run pnpm test`, psql as `pnpm dev:run docker compose exec postgres psql -U postgres`.
 - `pnpm check`: format check and lint (Vite+, with the Effect rules), then typecheck. No tests.
 - `pnpm format`, `pnpm lint`, `pnpm typecheck` run one of those; `pnpm integrity` fails a branch that weakens the checks.
 - `pnpm test`: vitest in every package.
@@ -37,7 +34,7 @@ Persistence is Drizzle where the skill's pages use `SqlClient`, so an adapter is
 
 ## Tests
 
-Tests live in each package's `test/`. An adapter's test imports its layer from `packages/modules`, which already includes the database, and runs as `pnpm dev run pnpm test`. It keeps the rows it writes, so give them fresh IDs and assert only on those.
+Tests live in each package's `test/`. An adapter's test imports its layer from `packages/modules`, which already includes the database, and runs as `pnpm dev:run pnpm test`. It keeps the rows it writes, so give them fresh IDs and assert only on those.
 
 ## Web
 

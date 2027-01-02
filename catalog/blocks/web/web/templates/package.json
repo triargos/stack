@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite --host 127.0.0.1 --port $WEB_PORT --strictPort --logLevel warn",
     "build": "vite build",
     "typecheck": "effect-tsgo tsrs -b",
     "test": "vitest run --passWithNoTests"
