@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "echo \"{{stack:projectName}} answers at $BASE_URL\"",
     "typecheck": "effect-tsgo tsrs -b"
   }
 }

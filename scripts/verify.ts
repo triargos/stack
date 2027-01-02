@@ -1,8 +1,7 @@
 import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node"
-import { Console, Effect, Exit, FileSystem } from "effect"
+import { Console, Effect, Exit, FileSystem, Schedule } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import { createServer } from "node:http"
-import { homedir } from "node:os"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 import { buildCatalogDocument, catalogDocumentPath } from "./catalog-document.ts"
@@ -11,8 +10,6 @@ import { serveCatalog } from "./verify/catalog-server.ts"
 import { capture, logPath, run, start, step, StepFailed } from "./verify/command.ts"
 
 const stackEffectBinary = fileURLToPath(new URL("../node_modules/.bin/stack-effect", import.meta.url))
-
-const proxyHome = `${homedir()}/.local/state/dev-proxy`
 
 /** Compares two apps' files, whatever the order of the lines, and of the words in one: a structured edit adds an import, a key or an argument at the end. `pnpm install` writes `pnpm-*.yaml`. */
 const sameLines = `
@@ -77,21 +74,18 @@ const verify = Effect.gen(function* () {
     return `http://127.0.0.1:${port}`
   })
 
-  const docker = (...args: ReadonlyArray<string>) => capture("docker", args, { cwd })
-  const project = '{{.Label "com.docker.compose.project"}}'
-  // Every app of this run is named `${name}…`, and so is the Compose project of each checkout's PostgreSQL.
-  const devContainers = Effect.all({
-    postgres: Effect.map(
-      docker("ps", "--all", "--filter", "label=dev.postgres", "--format", project),
-      (projects) => projects.split("\n").filter((found) => found.startsWith(name)).length,
-    ),
-    proxy: docker("ps", "--quiet", "--filter", "label=com.docker.compose.project=dev-proxy"),
-  })
-
-  const devTraces = Effect.gen(function* () {
-    const { postgres } = yield* devContainers
-    const routes = yield* fs.glob(`compose-routes/${name}*`, { root: proxyHome })
-    return { postgres, routes: routes.length }
+  const docker = (...args: ReadonlyArray<string>) => capture("docker", args, { cwd: folder })
+  const proxyContainer = docker("ps", "--quiet", "--filter", "label=com.docker.compose.project=dev-proxy")
+  // Every app of this run is named `${name}…`, and so is the Compose project of each checkout.
+  const databases = (...flags: ReadonlyArray<string>) =>
+    Effect.map(docker("ps", "--quiet", "--filter", `name=^${name}`, ...flags), (ids) =>
+      ids.split("\n").filter((id) => id !== ""),
+    )
+  const removeDatabases = Effect.gen(function* () {
+    const ids = yield* databases("--all")
+    if (ids.length > 0) yield* docker("rm", "--force", "--volumes", ...ids)
+    const networks = yield* docker("network", "ls", "--quiet", "--filter", `name=^${name}`)
+    if (networks !== "") yield* docker("network", "rm", ...networks.split("\n"))
   })
 
   const create = (directory: string, app: string, ...targets: ReadonlyArray<string>) => {
@@ -161,32 +155,39 @@ const verify = Effect.gen(function* () {
   yield* pnpmInAuthKit("db:generate")
   yield* expect("AuthKit's migration makes its tables", authKitMigrations, authKitMigrationsBefore)
 
-  const containersBefore = yield* step("find the dev containers that run already", devContainers)
+  const proxyBefore = yield* step("find the dev proxy that runs already", proxyContainer)
   yield* Effect.gen(function* () {
-    const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
-    yield* inChromium("the notes page of `pnpm dev` creates a note", createNote(devUrl))
-    yield* pnpm("dev", "run", "pnpm", "test")
-    const builtUrl = yield* startServer("dev", "run", "pnpm", "start")
-    yield* inChromium("the notes page of the built app creates a note", createNote(builtUrl))
-    yield* inChromium("two-factor authentication guards a login", useTwoFactor(builtUrl))
-    const unknownPage = `${builtUrl}/no/such/page`
-    yield* inChromium("an unknown path shows the not-found page", showsHeading(unknownPage, "Page not found"))
+    yield* Effect.gen(function* () {
+      const devUrl = yield* start("pnpm", ["dev"], { cwd, ready: /answers at (https:\/\/\S+)/ })
+      yield* inChromium("the notes page of `pnpm dev` creates a note", createNote(devUrl))
+      yield* pnpm("dev:run", "pnpm", "test")
+      const builtUrl = yield* startServer("dev:run", "pnpm", "start")
+      yield* inChromium("the notes page of the built app creates a note", createNote(builtUrl))
+      yield* inChromium("two-factor authentication guards a login", useTwoFactor(builtUrl))
+      const unknownPage = `${builtUrl}/no/such/page`
+      yield* inChromium(
+        "an unknown path shows the not-found page",
+        showsHeading(unknownPage, "Page not found"),
+      )
+    }).pipe(Effect.scoped)
 
-    yield* expect("`pnpm dev` made one PostgreSQL and one route", devTraces, { postgres: 1, routes: 1 })
-    yield* pnpm("dev", "stop")
-    yield* pnpm("dev", "down")
-    yield* expect("`pnpm dev down` removed both", devTraces, { postgres: 0, routes: 0 })
-
-    yield* pnpmInAuthKit("dev", "run", "pnpm", "test").pipe(
-      Effect.ensuring(Effect.ignore(pnpmInAuthKit("dev", "down"))),
+    yield* pnpmInAuthKit("dev:run", "pnpm", "test")
+    const running = Effect.map(databases(), (ids) => ids.length)
+    yield* expect("each app has a PostgreSQL of its own", running, 2)
+    yield* fs.remove(cwd, { recursive: true })
+    yield* fs.remove(`${folder}/${authKitName}`, { recursive: true })
+    yield* step(
+      "a deleted app's PostgreSQL stops by itself",
+      running.pipe(
+        Effect.repeat({ until: (count) => count === 0, schedule: Schedule.spaced("1 second") }),
+        Effect.timeout("90 seconds"),
+      ),
     )
   }).pipe(
-    Effect.onError(() => pnpm("dev", "stop").pipe(Effect.andThen(pnpm("dev", "down")), Effect.ignore)),
-    Effect.scoped,
     Effect.ensuring(
       Effect.gen(function* () {
-        if (containersBefore.proxy === "") yield* pnpm("dev", "proxy", "down")
-        yield* expect("no other dev containers run than before", devContainers, containersBefore)
+        yield* removeDatabases
+        if (proxyBefore === "") yield* docker("compose", "--project-name", "dev-proxy", "down")
       }).pipe(Effect.orDie),
     ),
   )

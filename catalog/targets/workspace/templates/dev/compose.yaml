@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    user: ${HOST_USER}
+    command: -c fsync=off -c full_page_writes=off -c shared_buffers=32MB
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_INITDB_ARGS: --no-sync
+    ports: ["127.0.0.1:${POSTGRES_PORT}:5432"]
+    # PostgreSQL stops by itself once this folder is gone: a deleted checkout leaves no process and no route.
+    volumes: ["../.dev/postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres
+      start_period: 60s
+      start_interval: 100ms
+    # This checkout's route: the proxy (`proxy.yaml`) reads it for as long as this container runs.
+    labels:
+      caddy: ${BASE_URL}
+      caddy.reverse_proxy_0: /api/* ${APP_HOST}:${SERVER_PORT}
+      caddy.reverse_proxy_0.lb_try_duration: 30s
+      caddy.reverse_proxy_1: ${APP_HOST}:${WEB_PORT}
+      caddy.reverse_proxy_1.lb_try_duration: 30s

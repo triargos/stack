@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "PORT=$SERVER_PORT node --watch src/main.ts",
     "start": "node src/main.ts",
     "typecheck": "effect-tsgo tsrs -b",
     "test": "vitest run"

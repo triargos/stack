@@ -1,17 +1,17 @@
-# The machine's HTTPS proxy, shared by every checkout (`proxy.ts`). No `container_name`: `pnpm dev` finds the running
-# proxy by the routes folder it mounts.
+# The machine's HTTPS proxy, one for every checkout. It finds their routes in the labels of their containers.
 name: dev-proxy
 services:
   caddy:
-    image: caddy:2.10@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
+    image: lucaslorentz/caddy-docker-proxy:2.11-alpine@sha256:9c09e5915c7a92435c9963c38d6a74625f246570570983af6d06618ebcac6a55
     ports: ["127.0.0.1:443:443", "[::1]:443:443"]
     volumes:
-      - ${PROXY_HOME}/compose-routes:/routes:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ${PROXY_HOME}/data:/data
-      - ${PROXY_HOME}/config:/config
-      - ${PROXY_HOME}/Caddyfile:/etc/caddy/Caddyfile:ro
+    labels:
+      caddy.local_certs:
+      caddy.skip_install_trust:
+      caddy.auto_https: disable_redirects
     healthcheck:
-      # The certificate outlives the container, so it alone does not say that Caddy answers.
-      test: [CMD, test, -S, /tmp/caddy-admin.sock, -a, -f, /data/caddy/pki/authorities/local/root.crt]
-      interval: 1s
-      retries: 30
+      test: test -f /data/caddy/pki/authorities/local/root.crt && nc -z 127.0.0.1 443
+      start_period: 60s
+      start_interval: 100ms

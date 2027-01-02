@@ -1,19 +1,41 @@
 # {{stack:projectName}}
 
-An Effect 4 monorepo. It needs Node 26.15.1 or later, pnpm, git, and Docker with Compose v2.24 or newer.
+An Effect 4 monorepo: an `HttpApi` server in `apps/`, one package per layer in `packages/`. `AGENTS.md` has the
+packages and the rules for changing them.
+
+## Start
+
+You need Node 26.15.1 or later, pnpm, Docker with Compose v2.24 or newer, and port 443 free. There is no `.env` to write.
 
 ```sh
 pnpm install
-pnpm dev                     # PostgreSQL in Docker Compose, migrations, the server and web app in watch mode; prints the app's HTTPS URL
-pnpm dev proxy trust         # once per machine: browsers trust the URL (macOS)
-pnpm dev run pnpm test       # the tests, on the dev database
-pnpm dev psql                # psql on the dev database; `pnpm dev reset` empties and migrates it
-pnpm dev down                # remove this checkout's database and route
-pnpm check                   # format check, lint and typecheck
-pnpm build && pnpm start     # production: one process serves the API and the built web app; needs APP_ENVIRONMENT=production, DATABASE_URL and the settings of `apps/server/.env.example`
+pnpm dev          # wait for `{{stack:projectName}} answers at https://…`; Ctrl-C stops the apps
+pnpm dev:trust    # once per Mac: browsers trust the URL. Elsewhere, trust ~/.local/state/dev-proxy/root.crt
 ```
 
-The app answers at `https://<branch>.<app>.localhost` (`https://<app>.localhost` on `main`), through one HTTPS proxy
-per machine on port 443: that port must be free, or held by this proxy already. `dev/README.md` has the details.
+`pnpm dev:run` runs any command with the app's environment, on a started and migrated database:
 
-`AGENTS.md` describes the packages, the commands and the rules they follow.
+```sh
+pnpm dev:run pnpm test
+pnpm dev:run docker compose exec postgres psql -U postgres
+pnpm dev:run docker compose down    # stop PostgreSQL; delete .dev/postgres too for an empty database
+```
+
+`pnpm check` checks format, lint and types.
+
+## How `pnpm dev` works
+
+`dev/run.ts` starts PostgreSQL (`dev/compose.yaml`) and an HTTPS proxy, migrates, and runs the `dev` script of every package.
+
+- Each checkout has its own database, and its own URL from its folder's name: `https://<app>.localhost`, or
+  `https://<folder>.<app>.localhost` when the two differ. Two folders of the same name share a URL.
+- The proxy (`dev/proxy.yaml`) serves every checkout on the machine, and finds them through Docker.
+  `docker compose -p dev-proxy down` stops it.
+- Settings come from the shell, or else from `apps/server/.env.example`; an empty one gets a made-up secret.
+- To add an app, give it a `dev` script. To add a service, put it in `dev/compose.yaml` and its address in `dev/run.ts`.
+- To remove a checkout, delete its folder: its PostgreSQL stops within a minute.
+
+## Production
+
+`pnpm build && pnpm start` serves the API and the web app from one process. It needs `APP_ENVIRONMENT=production`,
+`DATABASE_URL`, and the settings in `apps/server/.env.example`. `pnpm db:migrate` migrates `DATABASE_URL`.
