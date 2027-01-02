@@ -4,8 +4,8 @@ An Effect 4 monorepo. Design and build features with the effect-ddd skill in `.a
 
 ## Commands
 
-- `pnpm dev`: starts this checkout's PostgreSQL and the machine's HTTPS proxy with Docker Compose, migrates, and runs the `dev` script of every package: the server and, when there is an `apps/web`, Vite, in watch mode at `https://<app>.localhost` (`https://<folder>.<app>.localhost` when the checkout's folder has another name). Run it in the background and wait for the line `<app> answers at <url>`. Ctrl-C stops the apps; the containers keep running. It needs Docker with Compose v2.24 or newer, port 443 free or held by the machine's dev proxy, and no `.env` file. `dev/README.md` has the details.
-- `pnpm dev:run <command…>`: runs a command with the app's environment, on a started and migrated database; `pnpm dev` need not run. Tests that use the database run as `pnpm dev:run pnpm test`, psql as `pnpm dev:run docker compose exec postgres psql -U postgres`.
+- `pnpm dev`: the database, migrations, the server and the web app in watch mode, on one HTTPS URL. Run it in the background and wait for the line `<app> answers at <url>`. `README.md` says how it works.
+- `pnpm dev:run <command…>`: runs a command with the app's environment, on a started and migrated database; `pnpm dev` need not run. Tests: `pnpm dev:run pnpm test`. SQL: `pnpm dev:run docker compose exec postgres psql -U postgres`.
 - `pnpm check`: format check and lint (Vite+, with the Effect rules), then typecheck. No tests.
 - `pnpm format`, `pnpm lint`, `pnpm typecheck` run one of those; `pnpm integrity` fails a branch that weakens the checks.
 - `pnpm test`: vitest in every package.
